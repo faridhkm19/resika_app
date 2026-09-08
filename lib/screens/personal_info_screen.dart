@@ -452,7 +452,7 @@ class _PersonalInfoScreenState extends State<PersonalInfoScreen> {
 
   // Dropdown pemilihan jenis kelamin
   Widget _buildGenderField() {
-    final options = ['Laki-laki', 'Perempuan'];
+    final options = ['Laki-laki', 'Perempuan', 'Tidak ingin memberi tahu'];
     final isSelected = options.contains(_genderController.text);
 
     final borderColor = _genderController.text.isNotEmpty

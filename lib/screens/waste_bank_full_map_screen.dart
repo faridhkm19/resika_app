@@ -471,7 +471,7 @@ class _WasteBankFullMapScreenState extends State<WasteBankFullMapScreen> {
                 child: Image.network(
                   imageUrl,
                   fit: BoxFit.cover,
-                  errorBuilder: (_, __, ___) => Container(
+                  errorBuilder: (_, e2, err) => Container(
                     color: const Color(0xFFD0E8F5),
                     child: const Center(
                       child: Icon(

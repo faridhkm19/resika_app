@@ -1,8 +1,11 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'personal_info_screen.dart';
 
@@ -20,7 +23,8 @@ class ProfileScreen extends StatefulWidget {
 
 class _ProfileScreenState extends State<ProfileScreen> {
   Map<String, dynamic>? _userData;
-  bool _isFetching = true;
+  bool _isFetching        = true;
+  bool _isUploadingPhoto  = false;
 
   // Subscription realtime Firestore agar nama pengguna selalu sinkron
   StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>? _userSub;
@@ -63,6 +67,184 @@ class _ProfileScreenState extends State<ProfileScreen> {
   void dispose() {
     _userSub?.cancel();
     super.dispose();
+  }
+
+  // Menampilkan bottom sheet pilihan sumber foto (galeri / kamera)
+  void _showPhotoSourceSheet() {
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) {
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                // Handle bar
+                Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: Colors.grey.shade300,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+                const SizedBox(height: 20),
+                const Text(
+                  'Ubah Foto Profil',
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                    color: Color(0xFF1A1A1A),
+                  ),
+                ),
+                const SizedBox(height: 20),
+                // Opsi: Ambil dari Galeri
+                _buildPhotoSourceOption(
+                  icon: Icons.photo_library_outlined,
+                  label: 'Pilih dari Galeri',
+                  onTap: () {
+                    Navigator.of(ctx).pop();
+                    _pickAndUploadPhoto(ImageSource.gallery);
+                  },
+                ),
+                const SizedBox(height: 12),
+                // Opsi: Ambil dari Kamera
+                _buildPhotoSourceOption(
+                  icon: Icons.camera_alt_outlined,
+                  label: 'Ambil Foto dari Kamera',
+                  onTap: () {
+                    Navigator.of(ctx).pop();
+                    _pickAndUploadPhoto(ImageSource.camera);
+                  },
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  // Satu baris opsi sumber foto di bottom sheet
+  Widget _buildPhotoSourceOption({
+    required IconData icon,
+    required String label,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(14),
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        decoration: BoxDecoration(
+          color: const Color(0xFFF5F5F5),
+          borderRadius: BorderRadius.circular(14),
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 40,
+              height: 40,
+              decoration: const BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [_kBlue, _kGreen],
+                ),
+              ),
+              child: Icon(icon, color: Colors.white, size: 20),
+            ),
+            const SizedBox(width: 14),
+            Text(
+              label,
+              style: const TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
+                color: Color(0xFF1A1A1A),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // Mengambil foto lalu upload ke Supabase Storage dan update Firestore
+  Future<void> _pickAndUploadPhoto(ImageSource source) async {
+    final XFile? file = await ImagePicker().pickImage(
+      source: source,
+      imageQuality: 85,
+      maxWidth: 800,
+    );
+    if (file == null || !mounted) return;
+
+    setState(() => _isUploadingPhoto = true);
+
+    try {
+      final Uint8List bytes = await file.readAsBytes();
+      final uid = FirebaseAuth.instance.currentUser?.uid;
+      if (uid == null) throw Exception('User tidak ditemukan');
+
+      // Nama file unik per upload agar tidak perlu UPDATE policy di Supabase
+      // Pola sama dengan pickup_waste_screen.dart yang sudah terbukti berjalan
+      final timestamp = DateTime.now().millisecondsSinceEpoch;
+      final String fileName = 'profile_${uid}_$timestamp.jpg';
+
+      // Upload ke Supabase Storage bucket 'resika-photo' (INSERT saja, tanpa upsert)
+      await Supabase.instance.client.storage
+          .from('resika-photo')
+          .uploadBinary(
+            fileName,
+            bytes,
+            fileOptions: const FileOptions(contentType: 'image/jpeg'),
+          );
+
+      // Ambil URL publik foto yang baru diupload
+      final String publicUrl = Supabase.instance.client.storage
+          .from('resika-photo')
+          .getPublicUrl(fileName);
+
+      // Simpan URL foto ke Firestore users/{uid}
+      await FirebaseFirestore.instance
+          .collection('users')
+          .doc(uid)
+          .set({'profile_photo_url': publicUrl}, SetOptions(merge: true));
+
+      // Realtime stream otomatis memperbarui tampilan — tidak perlu setState manual
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: const Text('Foto profil berhasil diperbarui!'),
+            backgroundColor: const Color(0xFF66B054),
+            behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10)),
+          ),
+        );
+      }
+    } catch (e) {
+      debugPrint('ProfileScreen: upload foto gagal — $e');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Gagal mengupload foto: $e'),
+            backgroundColor: Colors.red.shade600,
+            behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10)),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isUploadingPhoto = false);
+    }
   }
 
   // Menampilkan dialog "Segera Hadir" untuk fitur yang belum tersedia
@@ -369,12 +551,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ),
             ),
 
-            // Tombol edit foto (coming soon)
+            // Tombol edit foto — buka pilihan galeri / kamera
             Positioned(
               bottom: 2,
               right: 2,
               child: GestureDetector(
-                onTap: () => _showComingSoon('Edit Foto Profil'),
+                onTap: _isUploadingPhoto ? null : _showPhotoSourceSheet,
                 child: Container(
                   width: 28,
                   height: 28,
@@ -386,8 +568,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       colors: [_kBlue, _kGreen],
                     ),
                   ),
-                  child: const Icon(Icons.edit_rounded,
-                      color: Colors.white, size: 14),
+                  child: _isUploadingPhoto
+                      ? const Padding(
+                          padding: EdgeInsets.all(6),
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            valueColor:
+                                AlwaysStoppedAnimation<Color>(Colors.white),
+                          ),
+                        )
+                      : const Icon(Icons.edit_rounded,
+                          color: Colors.white, size: 14),
                 ),
               ),
             ),

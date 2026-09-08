@@ -14,7 +14,7 @@ void main() async {
     ),
     Supabase.initialize(
       url: 'https://eznrvkkfldeeipsdlkoh.supabase.co',
-      anonKey:
+      publishableKey:
           'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImV6bnJ2a2tmbGRlZWlwc2Rsa29oIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODM4Njc5MzMsImV4cCI6MjA5OTQ0MzkzM30.DsdhY9gExRoCK-NyXD2TstABdH1n95xFqvsp9StgjV8',
     ),
   ]);

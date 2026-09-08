@@ -53,6 +53,7 @@ resika_app/
 │   │   ├── sign_up_otp_screen.dart  <- OTP simulasi; kode digenerate random & dioper via constructor
 │   │   ├── sign_up_email_screen.dart
 │   │   ├── sign_up_password_screen.dart
+│   │   ├── sign_up_pin_screen.dart   <- Buat PIN 6-digit (SHA-256 hash → Firestore pin_hash), single-screen 2 langkah
 │   │   ├── verify_success_screen.dart
 │   │   ├── login_screen.dart        <- Entry point sign up #2 via tombol "Create New Account"
 │   │   ├── login_success_screen.dart
@@ -71,8 +72,11 @@ resika_app/
 │   │   ├── pickup_confirmation_screen.dart <- Placeholder konfirmasi (file ada, belum menjadi tujuan navigasi aktif)
 │   │   ├── pickup_booking_success_screen.dart <- Status pending_acceptance real-time via StreamBuilder
 │   │   ├── live_tracking_screen.dart <- Peta pelacakan real-time, rute dinamis, dialog pembatalan
-│   │   ├── recycling_screen.dart    <- Placeholder
-│   │   ├── resi_coin_screen.dart    <- Placeholder
+│   │   ├── recycling_screen.dart    <- Laporan daur ulang: pilih kategori (7 jenis), upload foto ke Supabase, simpan ke `recycling_reports` (status pending)
+│   │   ├── resi_coin_screen.dart    <- Saldo ResiCoin (realtime stream), breakdown per kategori, riwayat transaksi (resicoin_transactions)
+│   │   ├── voucher_screen.dart      <- Daftar voucher aktif dari `vouchers`, penukaran koin dengan Firestore Transaction
+│   │   ├── transfer_resicoin_screen.dart <- Transfer koin antar pengguna via nomor HP, Firestore Transaction atomik
+│   │   ├── sign_up_pin_screen.dart  <- Buat PIN 6-digit (SHA-256) pada alur registrasi, disisipkan sebelum VerifySuccessScreen
 │   │   └── green_tips_screen.dart  <- Placeholder
 │   └── widgets/                     <- Komponen UI reusable — 7 file
 │       ├── gradient_continue_button.dart

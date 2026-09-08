@@ -260,7 +260,7 @@ class _PickupAddressMapScreenState extends State<PickupAddressMapScreen> {
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
                   colors: [
-                    Colors.black.withOpacity(0.5),
+                    Colors.black.withValues(alpha: 0.5),
                     Colors.transparent,
                   ],
                 ),
@@ -440,7 +440,7 @@ class _PickupAddressMapScreenState extends State<PickupAddressMapScreen> {
         borderRadius: BorderRadius.circular(12),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.15),
+            color: Colors.black.withValues(alpha: 0.15),
             blurRadius: 12,
             offset: const Offset(0, 4),
           ),
@@ -452,7 +452,7 @@ class _PickupAddressMapScreenState extends State<PickupAddressMapScreen> {
           shrinkWrap: true,
           padding: EdgeInsets.zero,
           itemCount: _searchResults.length,
-          separatorBuilder: (_, __) => const Divider(height: 1, indent: 16),
+          separatorBuilder: (_, idx) => const Divider(height: 1, indent: 16),
           itemBuilder: (_, index) {
             final result = _searchResults[index];
             return InkWell(
@@ -554,7 +554,7 @@ class _PickupAddressMapScreenState extends State<PickupAddressMapScreen> {
               decoration: BoxDecoration(
                 color: const Color(0xFFF0F7FF),
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: _kBlue.withOpacity(0.3), width: 1),
+                border: Border.all(color: _kBlue.withValues(alpha: 0.3), width: 1),
               ),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
@@ -612,7 +612,7 @@ class _PickupAddressMapScreenState extends State<PickupAddressMapScreen> {
                     ? []
                     : [
                         BoxShadow(
-                          color: _kBlue.withOpacity(0.3),
+                          color: _kBlue.withValues(alpha: 0.3),
                           blurRadius: 10,
                           offset: const Offset(0, 4),
                         ),

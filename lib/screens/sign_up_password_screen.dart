@@ -6,7 +6,7 @@ import '../widgets/gradient_continue_button.dart';
 import '../widgets/resika_help_button.dart';
 import '../widgets/resika_page_header.dart';
 import '../widgets/resika_text_field.dart';
-import 'verify_success_screen.dart';
+import 'sign_up_pin_screen.dart';
 
 // Layar pembuatan kata sandi untuk akun baru
 class SignUpPasswordScreen extends StatefulWidget {
@@ -69,11 +69,12 @@ class _SignUpPasswordScreenState extends State<SignUpPasswordScreen> {
 
       setState(() => _isLoading = false);
 
-      Navigator.of(context).pushAndRemoveUntil(
+      // Setelah akun Firebase dibuat, arahkan ke layar PIN
+      // PIN akan disimpan ke Firestore, lalu baru ke VerifySuccessScreen
+      Navigator.of(context).push(
         MaterialPageRoute(
-          builder: (_) => const VerifySuccessScreen(),
+          builder: (_) => const SignUpPinScreen(),
         ),
-        (route) => false,
       );
     } on FirebaseAuthException catch (e) {
       if (!mounted) return;

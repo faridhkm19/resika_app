@@ -1,27 +1,34 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 // Komponen input teks kustom dengan efek transisi border dan fokus interaktif
 class ResikaTextField extends StatefulWidget {
   const ResikaTextField({
     super.key,
-    required this.label,
+    this.label = '',
     required this.hintText,
     required this.controller,
     this.keyboardType,
     this.obscureText = false,
     this.readOnly = false,
     this.onTap,
+    this.onChanged,
     this.maxLines = 1,
+    this.inputFormatters,
+    this.suffix,
   });
 
-  final String label;
-  final String hintText;
+  final String  label;
+  final String  hintText;
   final TextEditingController controller;
-  final TextInputType? keyboardType;
-  final bool obscureText;
-  final bool readOnly;
-  final VoidCallback? onTap;
-  final int maxLines;
+  final TextInputType?  keyboardType;
+  final bool    obscureText;
+  final bool    readOnly;
+  final VoidCallback?  onTap;
+  final ValueChanged<String>? onChanged;
+  final int     maxLines;
+  final List<TextInputFormatter>? inputFormatters;
+  final Widget? suffix;
 
   @override
   State<ResikaTextField> createState() => _ResikaTextFieldState();
@@ -67,15 +74,17 @@ class _ResikaTextFieldState extends State<ResikaTextField> {
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(
-          widget.label,
-          style: const TextStyle(
-            fontSize: 13,
-            fontWeight: FontWeight.w600,
-            color: _labelColor,
+        if (widget.label.isNotEmpty) ...[
+          Text(
+            widget.label,
+            style: const TextStyle(
+              fontSize  : 13,
+              fontWeight: FontWeight.w600,
+              color     : _labelColor,
+            ),
           ),
-        ),
-        const SizedBox(height: 6),
+          const SizedBox(height: 6),
+        ],
 
         // Kontainer isian input teks utama
         AnimatedContainer(
@@ -101,20 +110,17 @@ class _ResikaTextFieldState extends State<ResikaTextField> {
               fontSize: 14,
               color: widget.readOnly ? const Color(0xFF555555) : _labelColor,
             ),
+            inputFormatters: widget.inputFormatters,
+            onChanged      : widget.onChanged,
             decoration: InputDecoration(
-              hintText: widget.hintText,
-              hintStyle: const TextStyle(
-                fontSize: 14,
-                color: _hintColor,
-              ),
+              hintText : widget.hintText,
+              hintStyle: const TextStyle(fontSize: 14, color: _hintColor),
+              suffix   : widget.suffix,
               // Menghapus dekorasi default bawaan TextField
-              border: InputBorder.none,
-              enabledBorder: InputBorder.none,
-              focusedBorder: InputBorder.none,
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: 14,
-                vertical: 14,
-              ),
+              border        : InputBorder.none,
+              enabledBorder : InputBorder.none,
+              focusedBorder : InputBorder.none,
+              contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
             ),
           ),
         ),

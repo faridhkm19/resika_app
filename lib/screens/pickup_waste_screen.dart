@@ -126,9 +126,9 @@ class _PickupWasteScreenState extends State<PickupWasteScreen> {
   int get _priceTotal {
     int total = 0;
     for (final sizeLabel in selectedWasteItems.values) {
-      if (sizeLabel == 'Kecil') total += 5000;
-      else if (sizeLabel == 'Sedang') total += 10000;
-      else if (sizeLabel == 'Besar') total += 15000;
+      if (sizeLabel == 'Kecil')         { total += 5000; }
+      else if (sizeLabel == 'Sedang')    { total += 10000; }
+      else if (sizeLabel == 'Besar')     { total += 15000; }
     }
     return total;
   }
@@ -195,7 +195,7 @@ class _PickupWasteScreenState extends State<PickupWasteScreen> {
                       shrinkWrap: true,
                       physics: const NeverScrollableScrollPhysics(),
                       itemCount: _wasteTypes.length,
-                      separatorBuilder: (_, __) => const Divider(
+                      separatorBuilder: (_, idx) => const Divider(
                         height: 1,
                         color: Color(0xFFE8E8E8),
                       ),
@@ -385,7 +385,7 @@ class _PickupWasteScreenState extends State<PickupWasteScreen> {
             ),
           );
         },
-        errorBuilder: (_, __, ___) => Container(
+        errorBuilder: (_, e2, err) => Container(
           width: 100,
           height: 100,
           decoration: BoxDecoration(

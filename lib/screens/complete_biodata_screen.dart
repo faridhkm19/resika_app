@@ -9,6 +9,8 @@ import 'pickup_address_map_screen.dart';
 import 'setting_goals_screen.dart';
 import 'verify_success_screen.dart';
 
+const Color _kBlue = Color(0xFF5DA1D2);
+
 // Layar pengisian kelengkapan biodata pengguna baru
 class CompleteBiodataScreen extends StatefulWidget {
   const CompleteBiodataScreen({super.key});
@@ -251,11 +253,7 @@ class _CompleteBiodataScreenState extends State<CompleteBiodataScreen> {
                     ),
                     const SizedBox(height: 16),
 
-                    ResikaTextField(
-                      label: 'Jenis Kelamin',
-                      hintText: 'Jenis Kelamin',
-                      controller: _genderController,
-                    ),
+                    _buildGenderField(),
                     const SizedBox(height: 16),
 
                     ResikaTextField(
@@ -368,6 +366,82 @@ class _CompleteBiodataScreenState extends State<CompleteBiodataScreen> {
             borderRadius: BorderRadius.circular(12),
             border: Border.all(color: Colors.grey.shade300, width: 1.2),
             color: Colors.grey.shade100,
+          ),
+        ),
+      ],
+    );
+  }
+
+  // Dropdown pemilihan jenis kelamin
+  Widget _buildGenderField() {
+    final options = ['Laki-laki', 'Perempuan', 'Tidak ingin memberi tahu'];
+    final isSelected = options.contains(_genderController.text);
+
+    final borderColor = _genderController.text.isNotEmpty
+        ? _kBlue
+        : Colors.grey.shade300;
+    final borderWidth = _genderController.text.isNotEmpty ? 1.8 : 1.2;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        const Text(
+          'Jenis Kelamin',
+          style: TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
+            color: Color(0xFF1A1A1A),
+          ),
+        ),
+        const SizedBox(height: 6),
+        AnimatedContainer(
+          duration: const Duration(milliseconds: 200),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: borderColor, width: borderWidth),
+            color: Colors.white,
+          ),
+          child: DropdownButtonHideUnderline(
+            child: DropdownButton<String>(
+              value: isSelected ? _genderController.text : null,
+              isExpanded: true,
+              hint: const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 14),
+                child: Text(
+                  'Pilih Jenis Kelamin',
+                  style: TextStyle(fontSize: 14, color: Color(0xFFAAAAAA)),
+                ),
+              ),
+              icon: const Padding(
+                padding: EdgeInsets.only(right: 8),
+                child: Icon(Icons.keyboard_arrow_down_rounded,
+                    color: Color(0xFFAAAAAA)),
+              ),
+              borderRadius: BorderRadius.circular(12),
+              items: options.map((option) {
+                return DropdownMenuItem<String>(
+                  value: option,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                    child: Text(
+                      option,
+                      style: const TextStyle(
+                        fontSize: 14,
+                        color: Color(0xFF1A1A1A),
+                      ),
+                    ),
+                  ),
+                );
+              }).toList(),
+              onChanged: (val) {
+                if (val != null) {
+                  setState(() {
+                    _genderController.text = val;
+                  });
+                }
+              },
+            ),
           ),
         ),
       ],

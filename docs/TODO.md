@@ -125,20 +125,20 @@ Kelompok ini adalah fitur paling sentral dari aplikasi: pengguna bisa menemukan 
 
 Kelompok ini membangun sistem ResiCoin sebagai insentif nyata bagi pengguna yang aktif mendaur ulang.
 
-- `[ ]` UI Scan/Recycling: pilih kategori barang daur ulang, upload foto
-- `[ ]` Sistem level pengguna berdasarkan eco score
-- `[ ]` Buat layar PIN: `sign_up_pin_screen.dart` dan sambungkan ke alur Sign Up (field `pin_hash` sudah ada di schema tapi screen belum dibangun)
+- `✔` UI Scan/Recycling: pilih kategori barang daur ulang, upload foto
+- `✔` Sistem level pengguna berdasarkan eco score
+- `✔` Buat layar PIN: `sign_up_pin_screen.dart` dan sambungkan ke alur Sign Up (field `pin_hash` sudah ada di schema tapi screen belum dibangun)
 - `[ ]` Cloud Function `validatePin`
-- `[ ]` Upload foto recycling ke Supabase Storage
+- `✔` Upload foto recycling ke Supabase Storage
 - `[ ]` Panel operator approve/reject laporan daur ulang — di Wave 1 menggunakan Firebase Console
 - `[ ]` Cloud Function `onRecyclingReportApproved`: tambah koin ke saldo, perbarui `recycling_breakdown`, catat ke `resicoin_transactions`
-- `[ ]` UI ResiCoin: saldo, breakdown per kategori, riwayat transaksi
-- `[ ]` UI penukaran ResiCoin dengan voucher dari master data
-- `[ ]` UI transfer ResiCoin ke pengguna lain
+- `✔` UI ResiCoin: saldo, breakdown per kategori, riwayat transaksi
+- `✔` UI penukaran ResiCoin dengan voucher dari master data
+- `✔` UI transfer ResiCoin ke pengguna lain
 - `[ ]` Cloud Function `transferResiCoin`: Firestore Transaction untuk kurangi saldo pengirim dan tambah saldo penerima secara atomik
 - `[ ]` Cloud Function `redeemVoucher`: validasi saldo, kurangi, catat
 
-**Status: BELUM DIMULAI — seluruh komponen di kelompok ini belum dikerjakan**
+**Status: HAMPIR SELESAI — Semua UI + sistem level selesai. Tersisa: Cloud Functions (Wave 2) dan Panel Operator via Firebase Console.**
 
 ---
 
@@ -158,9 +158,9 @@ Kelompok ini melengkapi pengalaman pengguna dengan konten edukasi dan halaman pr
 - `✔` Ganti app title dari `'Flutter Demo'` ke `'Resika'` di `main.dart`
 - `✔` Hapus class `MyHomePage` dan `_MyHomePageState` yang tidak dipakai dari `main.dart`
 - `✔` Implementasikan login persisten: cek `currentUser` saat startup dan langsung masuk ke `MainNavigationScreen` jika sesi masih aktif
-- `[ ]` Hapus folder `iconpendukung/` yang tidak direferensikan dari kode manapun
+- `✔` Hapus folder `iconpendukung/` yang tidak direferensikan dari kode manapun
 
-**Status: BELUM DIMULAI — seluruh komponen konten dan fitur pendukung belum dikerjakan. Pembersihan kode sudah selesai (3 dari 4 item ✔), satu item tersisa: penghapusan folder `iconpendukung/`**
+**Status: BELUM DIMULAI — seluruh komponen konten dan fitur pendukung belum dikerjakan. Pembersihan kode sudah selesai (4/4 ✔)**
 
 ---
 
@@ -211,7 +211,7 @@ Langkah teknis sebelum aplikasi bisa diterima oleh Google Play Store.
 | 3 | Firestore Security Rules | Sebagian selesai (rules `users` aktif) |
 | 4 | Fondasi: Autentikasi dan Profil | Selesai (validatePin ditunda ke Tahap 6) |
 | 5 | Transaksional: Pickup dan Direktori | Selesai (termasuk Live Tracking, Pembatalan, & Filter) |
-| 6 | Insentif: ResiCoin dan Daur Ulang | Belum dimulai |
+| 6 | Insentif: ResiCoin dan Daur Ulang | Dimulai — PIN screen selesai, 1/9 task ✔ |
 | 7 | Konten dan Fitur Pendukung | Belum dimulai (pembersihan kode 3/4 selesai) |
 | 8 | Testing Menyeluruh | Belum dimulai |
 | 9 | Persiapan Deployment | Belum dimulai |
@@ -233,3 +233,8 @@ Langkah teknis sebelum aplikasi bisa diterima oleh Google Play Store.
 - **[Wave 1]** Fitur Pembatalan Pesanan (`cancelled`) diterapkan penuh: tombol pembatalan di `LiveTrackingScreen`, penghentian total proses simulator seketika, dan pengelompokan ke filter "Tidak Selesai" pada tab Aktivitas.
 - **[Wave 1]** Pembersihan kode `main.dart` selesai: app title sudah `'Resika'`, boilerplate `MyHomePage` sudah dihapus, dan login persisten via `StreamBuilder<User?>` + `authStateChanges()` sudah aktif. Folder `iconpendukung/` belum dihapus (task terbuka).
 - **[Wave 1]** `pickup_address_map_screen.dart` sudah dibangun sebagai layar terpisah dengan peta interaktif penuh (Nominatim geocoding, GPS, reverse geocoding), dipanggil dari `pickup_location_screen.dart`. Total screen di `lib/screens/`: 28 file.
+- **[Wave 1]** `sign_up_pin_screen.dart` dibangun sebagai entry point TAHAP 6. Single-screen dua langkah (buat PIN → konfirmasi PIN) dengan numpad kustom dan 6 kotak animasi. PIN di-hash dengan SHA-256 (package `crypto`) sebelum disimpan ke field `pin_hash` di Firestore collection `users`. Disisipkan di antara `SignUpPasswordScreen` dan `VerifySuccessScreen` dalam alur Sign Up.
+- **[Wave 1]** `recycling_screen.dart` dibangun penuh: grid 7 kategori (Plastik, Kertas, Kardus, Kaca, Logam, Elektronik, Tekstil), upload foto ke Supabase Storage bucket `resika-photo` dengan path `recycling_{uid}_{timestamp}.jpg`, dan simpan laporan ke Firestore `recycling_reports` (status `pending`). Widget `ResikaTextField` diperluas dengan parameter `suffix`, `inputFormatters`, `onChanged` (label menjadi opsional).
+- **[Wave 1]** `resi_coin_screen.dart` dibangun penuh: kartu saldo realtime (stream Firestore `users`), dua tombol aksi cepat (Tukar Voucher → `VoucherScreen`, Transfer → `TransferResiCoinScreen`), grid breakdown per kategori, dan riwayat 30 transaksi terakhir dari `resicoin_transactions`.
+- **[Wave 1]** `voucher_screen.dart` dibangun: menampilkan daftar voucher aktif dari `vouchers` (is_active=true, diurutkan coin_cost), Firestore Transaction untuk penukaran (kurangi saldo + stok, catat ke `resicoin_transactions` & subcollection `used_vouchers`), tampilkan kode voucher di success sheet.
+- **[Wave 1]** `transfer_resicoin_screen.dart` dibangun: pencarian penerima via nomor HP (Firestore query), validasi saldo, Firestore Transaction atomik (kurangi pengirim + tambah penerima + catat 2 dokumen `resicoin_transactions`). Akan diganti Cloud Function Wave 2.

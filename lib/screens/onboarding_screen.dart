@@ -243,7 +243,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 gradient: LinearGradient(
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
-                  colors: const [_kGradientLeft, _kGradientRight],
+                  colors: [_kGradientLeft, _kGradientRight],
 
                 ),
                 boxShadow: [

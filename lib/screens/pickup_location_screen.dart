@@ -490,7 +490,7 @@ class _PickupLocationScreenState extends State<PickupLocationScreen> {
             ),
           );
         },
-        errorBuilder: (_, __, ___) => _buildThumbnailFallback(),
+        errorBuilder: (_, e2, err) => _buildThumbnailFallback(),
       ),
     );
   }
