@@ -45,7 +45,7 @@ resika_app/
 │   ├── firebase_options.dart        <- Konfigurasi Firebase per platform (auto-generated)
 │   ├── services/                    <- Service & Background Logic
 │   │   └── tracking_simulator.dart  <- Simulator GPS bolak-balik TPS-User, background listener, multi-timer
-│   ├── screens/                     <- Semua layar aplikasi (View + Logic) — 28 file
+│   ├── screens/                     <- Semua layar aplikasi (View + Logic) — 30 file
 │   │   ├── onboarding_screen.dart
 │   │   ├── sign_up_login_sheet.dart <- Bottom sheet dari Onboarding (entry point sign up #1)
 │   │   ├── role_selection_screen.dart <- Menampilkan 3 role; hanya Resident yang enabled
@@ -72,7 +72,9 @@ resika_app/
 │   │   ├── pickup_confirmation_screen.dart <- Placeholder konfirmasi (file ada, belum menjadi tujuan navigasi aktif)
 │   │   ├── pickup_booking_success_screen.dart <- Status pending_acceptance real-time via StreamBuilder
 │   │   ├── live_tracking_screen.dart <- Peta pelacakan real-time, rute dinamis, dialog pembatalan
-│   │   ├── recycling_screen.dart    <- Laporan daur ulang: pilih kategori (7 jenis), upload foto ke Supabase, simpan ke `recycling_reports` (status pending)
+│   │   ├── recycling_screen.dart    <- Daur ulang: level progress per-level, FAB buka kamera, upload foto ke Supabase, simpan ke `recycling_reports`
+│   │   ├── recycling_report_screen.dart <- Formulir laporan: foto fullscreen + card overlay (dropdown kategori 7 jenis, deskripsi opsional)
+│   │   ├── recycling_pending_screen.dart <- Status verifikasi real-time via StreamBuilder (pending/approved/rejected)
 │   │   ├── resi_coin_screen.dart    <- Saldo ResiCoin (realtime stream), breakdown per kategori, riwayat transaksi (resicoin_transactions)
 │   │   ├── voucher_screen.dart      <- Daftar voucher aktif dari `vouchers`, penukaran koin dengan Firestore Transaction
 │   │   ├── transfer_resicoin_screen.dart <- Transfer koin antar pengguna via nomor HP, Firestore Transaction atomik
@@ -243,6 +245,38 @@ Dua hal penting dari alur ini yang perlu diperhatikan:
 1. **State dioper lewat constructor, bukan shared state management.** Data seperti `wasteItems`, `wastePhotoUrls`, `address`, `selectedDate`, dll. dioper dari satu layar ke layar berikutnya melalui parameter constructor. Ini cukup untuk skala Wave 1 tanpa membutuhkan package state management seperti Provider atau Riverpod.
 
 2. **Upload foto terjadi lebih awal (di PickupWasteScreen), bukan saat konfirmasi.** Ini memastikan bahwa saat pengguna menekan Book, URL foto sudah tersedia dan tidak ada delay tambahan di langkah terakhir.
+
+---
+
+## 6.1 Alur Kritis: Laporan Daur Ulang End-to-End
+
+Alur ini didesain agar proses upload foto tidak memblokir tampilan. Foto tampil instan sementara upload berjalan di background.
+
+1. **RecyclingScreen — FAB Kamera diklik**: Method `_openCamera()` memanggil `ImagePicker().pickImage(source: ImageSource.camera)`. Selama kamera terbuka, FAB menampilkan `CircularProgressIndicator` kecil. Setelah foto diambil, navigasi langsung ke `RecyclingReportScreen`.
+
+2. **RecyclingReportScreen — Foto tampil instan**: Foto di-render dengan `Image.file(File(path))` tanpa perlu membaca bytes terlebih dahulu. Upload ke Supabase Storage berjalan di background via `_uploadFoto()`. Indikator kecil "Mengupload foto ke server..." muncul selama proses berlangsung.
+
+3. **RecyclingReportScreen — Isi formulir**: Pengguna memilih **Bahan Dasar** dari 7 kategori via bottom sheet dropdown, dan mengisi **Deskripsi Barang** (opsional). Tombol Send (gradien) menjadi aktif setelah upload selesai dan kategori sudah dipilih.
+
+4. **RecyclingReportScreen — Kirim laporan**: Dokumen disimpan ke Firestore collection `recycling_reports` dengan `verification_status: 'pending'`. Navigasi ke `RecyclingPendingScreen` dengan `reportId` dokumen yang baru dibuat.
+
+5. **RecyclingPendingScreen — Status real-time**: `StreamBuilder` mendengarkan perubahan dokumen `recycling_reports/{reportId}`. Tampilan berubah otomatis saat operator mengubah `verification_status` di Firebase Console:
+   - `pending` → icon berputar, teks menunggu
+   - `approved` → animasi checkmark, banner ResiCoin
+   - `rejected` → icon merah, saran mencoba ulang
+
+**Catatan desain penting:** `StackFit.expand` pada `RecyclingReportScreen` memaksa semua child non-positioned meluas ke seluruh layar. Semua widget overlay (header, card bawah) harus dibungkus `Positioned` agar tidak salah posisi akibat `StackFit.expand`.
+
+```
+RecyclingScreen
+  └─ [FAB Kamera] → ImagePicker.camera()
+      └─ RecyclingReportScreen(initialPhoto: XFile)
+          ├─ Image.file() → foto tampil instan
+          ├─ _uploadFoto() → Supabase Storage (background)
+          ├─ Dropdown kategori → ModalBottomSheet 7 pilihan
+          └─ [Send] → Firestore add() → RecyclingPendingScreen(reportId)
+              └─ StreamBuilder → real-time status verifikasi
+```
 
 ---
 

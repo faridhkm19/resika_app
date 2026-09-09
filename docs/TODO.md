@@ -125,12 +125,14 @@ Kelompok ini adalah fitur paling sentral dari aplikasi: pengguna bisa menemukan 
 
 Kelompok ini membangun sistem ResiCoin sebagai insentif nyata bagi pengguna yang aktif mendaur ulang.
 
-- `✔` UI Scan/Recycling: pilih kategori barang daur ulang, upload foto
+- `✔` UI `recycling_screen.dart`: level progress per-level (target 5/10/15/18/21 kumulatif), indikator "X/Y Daur Ulang Diperlukan" yang menyesuaikan per level, FAB kamera dengan `ImagePicker`, notch bottom bar via `ClipPath`
+- `✔` UI `recycling_report_screen.dart`: alur kamera fullscreen foto + card overlay — dropdown 7 kategori (Plastik, Kertas, Kardus, Kaca, Logam, Elektronik, Tekstil), deskripsi opsional, upload Supabase background, tombol Send aktif setelah foto selesai diupload
+- `✔` UI `recycling_pending_screen.dart`: status verifikasi real-time via `StreamBuilder` (pending/approved/rejected), animasi per-status, navigasi balik ke RecyclingScreen
 - `✔` Sistem level pengguna berdasarkan eco score
 - `✔` Buat layar PIN: `sign_up_pin_screen.dart` dan sambungkan ke alur Sign Up (field `pin_hash` sudah ada di schema tapi screen belum dibangun)
 - `[ ]` Cloud Function `validatePin`
 - `✔` Upload foto recycling ke Supabase Storage
-- `[ ]` Panel operator approve/reject laporan daur ulang — di Wave 1 menggunakan Firebase Console
+- `[ ]` Panel operator approve/reject laporan daur ulang — di Wave 1 menggunakan Firebase Console (cara penggunaannya sudah terdokumentasi di `Database_Schema.md` section 4.4)
 - `[ ]` Cloud Function `onRecyclingReportApproved`: tambah koin ke saldo, perbarui `recycling_breakdown`, catat ke `resicoin_transactions`
 - `✔` UI ResiCoin: saldo, breakdown per kategori, riwayat transaksi
 - `✔` UI penukaran ResiCoin dengan voucher dari master data
@@ -138,7 +140,7 @@ Kelompok ini membangun sistem ResiCoin sebagai insentif nyata bagi pengguna yang
 - `[ ]` Cloud Function `transferResiCoin`: Firestore Transaction untuk kurangi saldo pengirim dan tambah saldo penerima secara atomik
 - `[ ]` Cloud Function `redeemVoucher`: validasi saldo, kurangi, catat
 
-**Status: HAMPIR SELESAI — Semua UI + sistem level selesai. Tersisa: Cloud Functions (Wave 2) dan Panel Operator via Firebase Console.**
+**Status: HAMPIR SELESAI — Semua UI + sistem level selesai, termasuk alur kamera end-to-end. Tersisa: Cloud Functions (Wave 2) dan Panel Operator via Firebase Console.**
 
 ---
 
@@ -211,8 +213,8 @@ Langkah teknis sebelum aplikasi bisa diterima oleh Google Play Store.
 | 3 | Firestore Security Rules | Sebagian selesai (rules `users` aktif) |
 | 4 | Fondasi: Autentikasi dan Profil | Selesai (validatePin ditunda ke Tahap 6) |
 | 5 | Transaksional: Pickup dan Direktori | Selesai (termasuk Live Tracking, Pembatalan, & Filter) |
-| 6 | Insentif: ResiCoin dan Daur Ulang | Dimulai — PIN screen selesai, 1/9 task ✔ |
-| 7 | Konten dan Fitur Pendukung | Belum dimulai (pembersihan kode 3/4 selesai) |
+| 6 | Insentif: ResiCoin dan Daur Ulang | Hampir selesai — semua UI termasuk alur kamera end-to-end ✔ |
+| 7 | Konten dan Fitur Pendukung | Belum dimulai (pembersihan kode 4/4 selesai) |
 | 8 | Testing Menyeluruh | Belum dimulai |
 | 9 | Persiapan Deployment | Belum dimulai |
 | 10 | Rilis Publik | Belum dimulai |
@@ -238,3 +240,7 @@ Langkah teknis sebelum aplikasi bisa diterima oleh Google Play Store.
 - **[Wave 1]** `resi_coin_screen.dart` dibangun penuh: kartu saldo realtime (stream Firestore `users`), dua tombol aksi cepat (Tukar Voucher → `VoucherScreen`, Transfer → `TransferResiCoinScreen`), grid breakdown per kategori, dan riwayat 30 transaksi terakhir dari `resicoin_transactions`.
 - **[Wave 1]** `voucher_screen.dart` dibangun: menampilkan daftar voucher aktif dari `vouchers` (is_active=true, diurutkan coin_cost), Firestore Transaction untuk penukaran (kurangi saldo + stok, catat ke `resicoin_transactions` & subcollection `used_vouchers`), tampilkan kode voucher di success sheet.
 - **[Wave 1]** `transfer_resicoin_screen.dart` dibangun: pencarian penerima via nomor HP (Firestore query), validasi saldo, Firestore Transaction atomik (kurangi pengirim + tambah penerima + catat 2 dokumen `resicoin_transactions`). Akan diganti Cloud Function Wave 2.
+- **[Wave 1]** Redesain alur daur ulang menjadi alur berbasis kamera: FAB di `recycling_screen.dart` sekarang membuka kamera langsung via `ImagePicker.camera()`. Setelah foto diambil, pengguna diarahkan ke `recycling_report_screen.dart` yang menampilkan foto fullscreen + card overlay formulir (dropdown 7 kategori, deskripsi opsional). Upload Supabase berjalan di background menggunakan `Image.file()` untuk preview instan tanpa blocking. Setelah submit, pengguna diarahkan ke `recycling_pending_screen.dart` yang memantau `verification_status` secara real-time via `StreamBuilder`.
+- **[Wave 1]** Level progress recycling direfaktorisasi: indikator "X/Y Daur Ulang Diperlukan" kini menyesuaikan target per level (Level 1 = 0/5, Level 2 = 6/10, Level 3 = 11/15, Level 4 = 16/18, Level 5 = 19/21) menggunakan helper `_getLevelTarget()` dan `_getLevelProgress()`.
+- **[Wave 1]** Bottom navigation notch diimplementasikan dengan `ClipPath` dan `_SemicircleNotchClipper` (Path.combine PathOperation.difference). `CustomPainter` tidak dipakai karena tidak stabil untuk notch shape ini.
+- **[Wave 1]** Total screen di `lib/screens/`: 30 file (+2 dari sesi ini: `recycling_report_screen.dart` dan `recycling_pending_screen.dart`).

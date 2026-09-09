@@ -181,18 +181,34 @@ Di Wave 1, data ini diisi oleh service `TrackingSimulator` yang menggerakkan koo
 
 Top-level collection supaya operator bisa query semua laporan yang perlu diverifikasi, tanpa harus masuk ke subcollection tiap user satu per satu.
 
+Dokumen dibuat oleh `recycling_report_screen.dart` setelah pengguna memotret barang daur ulang dan mengisi formulir. Foto diunggah ke Supabase Storage terlebih dahulu di background, baru dokumen Firestore dibuat setelah URL foto tersedia.
+
 | Field | Tipe | Keterangan |
 |---|---|---|
 | `user_id` | reference | Merujuk ke `/users/{userId}` |
-| `user_name` | string | Didenormalisasi |
-| `item_category` | string | Plastic / Paper / Cardboard / Glass, sesuai pilihan di layar Recycling |
-| `photo_url` | string | URL foto barang daur ulang di Supabase Storage |
-| `description` | string | Catatan dari pengguna |
-| `verification_status` | string | `"pending"` / `"approved"` / `"rejected"` |
-| `verified_by` | string atau null | ID operator yang memverifikasi |
+| `user_name` | string | Didenormalisasi dari `users.full_name` untuk tampilan cepat |
+| `item_category` | string | Salah satu dari: `Plastic` / `Paper` / `Cardboard` / `Glass` / `Metal` / `Electronic` / `Textile` |
+| `photo_url` | string | URL publik foto barang daur ulang di Supabase Storage (bucket `resika-photo`) |
+| `description` | string | Keterangan dari pengguna (opsional, bisa kosong) |
+| `verification_status` | string | `"pending"` / `"approved"` / `"rejected"` — diubah manual oleh operator via Firebase Console di Wave 1 |
+| `verified_by` | string atau null | ID atau nama operator yang memverifikasi |
 | `coin_awarded` | number | Jumlah ResiCoin yang diberikan setelah disetujui (0 jika belum atau ditolak) |
-| `submitted_at` | timestamp | Waktu laporan dikirim |
+| `submitted_at` | timestamp | Waktu laporan dikirim menggunakan `FieldValue.serverTimestamp()` |
 | `verified_at` | timestamp atau null | Waktu verifikasi selesai |
+
+**Nilai `verification_status` dan efeknya di aplikasi:**
+
+| Nilai | Layar `RecyclingPendingScreen` | Keterangan |
+|---|---|---|
+| `pending` | Icon ♻️ pulsing (biru), teks "Menunggu Verifikasi Operator..." | Status awal saat laporan baru dikirim |
+| `approved` | Icon ✅ pop animation (gradien), teks "Laporan Disetujui! 🎉" + banner ResiCoin | Operator menerima laporan, koin diberikan via Cloud Function |
+| `rejected` | Icon ❌ statis (merah), teks "Laporan Ditolak" | Foto tidak sesuai atau barang tidak memenuhi syarat |
+
+**Cara operator mengubah status (Wave 1 — via Firebase Console):**
+1. Buka Firestore → collection `recycling_reports` → pilih dokumen
+2. Edit field `verification_status` → ubah ke `approved` atau `rejected`
+3. Isi juga `verified_by` (nama operator), `verified_at` (timestamp), dan `coin_awarded` (jumlah koin)
+4. Klik **Update** — aplikasi pengguna berubah real-time otomatis via `StreamBuilder`
 
 Ketika operator menyetujui laporan, Cloud Function `onRecyclingReportApproved` dipanggil untuk menambahkan koin ke `resicoin_balance` pengguna dan memperbarui `recycling_breakdown` secara atomik.
 
@@ -354,6 +370,34 @@ final docRef = await FirebaseFirestore.instance
       'created_at': FieldValue.serverTimestamp(),
       'updated_at': FieldValue.serverTimestamp(),
     });
+```
+
+**Simpan laporan daur ulang (RecyclingReportScreen):**
+```dart
+final docRef = await FirebaseFirestore.instance
+    .collection('recycling_reports')
+    .add({
+      'user_id'            : user.uid,
+      'user_name'          : userName,
+      'item_category'      : selectedKategori.id,   // e.g. 'Glass'
+      'photo_url'          : photoUrl,               // URL Supabase Storage
+      'description'        : descController.text.trim(),
+      'verification_status': 'pending',
+      'verified_by'        : null,
+      'coin_awarded'       : 0,
+      'submitted_at'       : FieldValue.serverTimestamp(),
+      'verified_at'        : null,
+    });
+```
+
+**Stream real-time status laporan (RecyclingPendingScreen):**
+```dart
+FirebaseFirestore.instance
+    .collection('recycling_reports')
+    .doc(reportId)
+    .snapshots();
+// Aplikasi merespons otomatis saat operator mengubah verification_status
+// di Firebase Console tanpa perlu refresh manual.
 ```
 
 ---
