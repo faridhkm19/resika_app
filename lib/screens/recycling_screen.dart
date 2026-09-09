@@ -7,6 +7,7 @@ import 'package:image_picker/image_picker.dart';
 
 import '../widgets/resika_page_header.dart';
 import 'recycling_report_screen.dart';
+import '../services/recycling_reward_service.dart';
 
 // ── Token warna konsisten dengan Design System ─────────────────────────────
 const Color _kBlue  = Color(0xFF5DA1D2);
@@ -627,8 +628,21 @@ class _EmptyBreakdownWidget extends StatelessWidget {
 /// Tab riwayat: menampilkan semua laporan daur ulang milik user saat ini
 /// dari collection recycling_reports, diurutkan berdasarkan submitted_at descending.
 /// Pengurutan dilakukan di sisi client untuk menghindari kebutuhan composite index.
-class _HistoryTab extends StatelessWidget {
+///
+/// Fallback reward processing: jika laporan sudah approved namun coin_awarded
+/// masih 0 (misal user menutup app sebelum melihat RecyclingPendingScreen),
+/// [RecyclingRewardService.processApproval] dipanggil sebagai cadangan.
+class _HistoryTab extends StatefulWidget {
   const _HistoryTab();
+
+  @override
+  State<_HistoryTab> createState() => _HistoryTabState();
+}
+
+class _HistoryTabState extends State<_HistoryTab> {
+  /// Set ID laporan yang sudah dipicu reward-nya di sesi ini.
+  /// Mencegah pemanggilan ganda [RecyclingRewardService] untuk laporan yang sama.
+  final Set<String> _triggeredIds = {};
 
   String _statusLabel(String status) {
     switch (status) {
@@ -712,6 +726,25 @@ class _HistoryTab extends StatelessWidget {
           return bTime.compareTo(aTime);
         });
 
+        // Fallback: proses reward untuk laporan approved yang belum diproses
+        // (kasus user menutup app sebelum melihat RecyclingPendingScreen)
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted) return;
+          for (final doc in docs) {
+            final d          = doc.data() as Map<String, dynamic>;
+            final status     = d['verification_status'] as String? ?? 'pending';
+            final coinAward  = (d['coin_awarded']       as num?)?.toInt() ?? 0;
+            if (status == 'approved' && coinAward == 0 && !_triggeredIds.contains(doc.id)) {
+              _triggeredIds.add(doc.id);
+              RecyclingRewardService.processApproval(
+                reportId : doc.id,
+                userId   : d['user_id']       as String? ?? '',
+                category : d['item_category'] as String? ?? '',
+              );
+            }
+          }
+        });
+
         if (docs.isEmpty) return const _EmptyHistoryWidget();
 
         return ListView.separated(
@@ -719,12 +752,13 @@ class _HistoryTab extends StatelessWidget {
           itemCount       : docs.length,
           separatorBuilder: (_, __) => const SizedBox(height: 10),
           itemBuilder     : (context, index) {
-            final data     = docs[index].data() as Map<String, dynamic>;
-            final category = data['item_category']       as String? ?? '';
-            final status   = data['verification_status'] as String? ?? 'pending';
-            final photoUrl = data['photo_url']           as String?;
-            final ts       = data['submitted_at']        as Timestamp?;
-            final dateStr  = ts != null ? _formatDate(ts.toDate()) : '—';
+            final data        = docs[index].data() as Map<String, dynamic>;
+            final category    = data['item_category']       as String? ?? '';
+            final status      = data['verification_status'] as String? ?? 'pending';
+            final photoUrl    = data['photo_url']           as String?;
+            final ts          = data['submitted_at']        as Timestamp?;
+            final dateStr     = ts != null ? _formatDate(ts.toDate()) : '—';
+            final coinAwarded = (data['coin_awarded']       as num?)?.toInt() ?? 0;
 
             return _HistoryCard(
               categoryLabel: _categoryLabel(category),
@@ -733,6 +767,7 @@ class _HistoryTab extends StatelessWidget {
               statusColor  : _statusColor(status),
               photoUrl     : photoUrl,
               dateStr      : dateStr,
+              coinAwarded  : coinAwarded,
             );
           },
         );
@@ -743,6 +778,9 @@ class _HistoryTab extends StatelessWidget {
 
 // ── _HistoryCard ──────────────────────────────────────────────────────────────
 
+/// Kartu satu baris riwayat laporan daur ulang.
+/// Menampilkan thumbnail foto, kategori, tanggal, badge status, dan
+/// (jika approved dan [coinAwarded] > 0) keterangan ResiCoin yang diperoleh.
 class _HistoryCard extends StatelessWidget {
   const _HistoryCard({
     required this.categoryLabel,
@@ -751,6 +789,7 @@ class _HistoryCard extends StatelessWidget {
     required this.statusColor,
     this.photoUrl,
     required this.dateStr,
+    this.coinAwarded = 0,
   });
 
   final String   categoryLabel;
@@ -759,6 +798,8 @@ class _HistoryCard extends StatelessWidget {
   final Color    statusColor;
   final String?  photoUrl;
   final String   dateStr;
+  /// Jumlah ResiCoin yang diberikan. 0 berarti belum diproses atau ditolak.
+  final int      coinAwarded;
 
   @override
   Widget build(BuildContext context) {
@@ -789,7 +830,7 @@ class _HistoryCard extends StatelessWidget {
                   )
                 : _buildPlaceholder(),
           ),
-          // Info kategori dan tanggal
+          // Info kategori, tanggal, dan coin
           Expanded(
             child: Padding(
               padding: const EdgeInsets.all(14),
@@ -809,6 +850,24 @@ class _HistoryCard extends StatelessWidget {
                     dateStr,
                     style: const TextStyle(fontSize: 11, color: Color(0xFF888888)),
                   ),
+                  // Keterangan ResiCoin: hanya tampil saat approved dan sudah diproses
+                  if (coinAwarded > 0) ...[
+                    const SizedBox(height: 4),
+                    Row(
+                      children: [
+                        const Icon(Icons.toll_rounded, size: 12, color: _kGreen),
+                        const SizedBox(width: 3),
+                        Text(
+                          '+$coinAwarded ResiCoin',
+                          style: const TextStyle(
+                            fontSize  : 11,
+                            fontWeight: FontWeight.w600,
+                            color     : _kGreen,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
                 ],
               ),
             ),

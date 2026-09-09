@@ -1,6 +1,7 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
+﻿import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
+import '../services/recycling_reward_service.dart';
 import '../widgets/gradient_continue_button.dart';
 import '../widgets/resika_page_header.dart';
 import 'main_navigation_screen.dart';
@@ -14,14 +15,30 @@ const Color _kGreen = Color(0xFF66B054);
 /// sehingga status otomatis diperbarui saat operator mengubah verification_status
 /// via Firebase Console.
 ///
+/// Saat status berubah ke [approved] dan [coin_awarded] masih 0,
+/// [RecyclingRewardService.processApproval] dipanggil sekali untuk:
+/// - Memberikan ResiCoin ke saldo user
+/// - Memperbarui recycling_breakdown di dokumen user
+/// - Mencatat transaksi di resicoin_transactions
+///
 /// Pola identik dengan PickupBookingSuccessScreen:
-/// - pending    -> pulsing hourglass icon
+/// - pending    -> pulsing recycle icon
 /// - approved   -> animated checkmark
 /// - rejected   -> icon merah
-class RecyclingPendingScreen extends StatelessWidget {
+class RecyclingPendingScreen extends StatefulWidget {
   const RecyclingPendingScreen({super.key, required this.reportId});
 
   final String reportId;
+
+  @override
+  State<RecyclingPendingScreen> createState() => _RecyclingPendingScreenState();
+}
+
+class _RecyclingPendingScreenState extends State<RecyclingPendingScreen> {
+  /// Guard sesi: mencegah pemanggilan [RecyclingRewardService] lebih dari
+  /// sekali dalam satu sesi app. Idempotency lintas-sesi dijamin oleh guard
+  /// [coin_awarded > 0] di dalam Firestore transaction.
+  bool _rewardProcessed = false;
 
   @override
   Widget build(BuildContext context) {
@@ -32,15 +49,34 @@ class RecyclingPendingScreen extends StatelessWidget {
         body: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
           stream: FirebaseFirestore.instance
               .collection('recycling_reports')
-              .doc(reportId)
+              .doc(widget.reportId)
               .snapshots(),
           builder: (context, snapshot) {
-            final status = snapshot.hasData && snapshot.data!.exists
-                ? (snapshot.data!.data()?['verification_status'] as String? ?? 'pending')
-                : 'pending';
+            final data = snapshot.hasData && snapshot.data!.exists
+                ? snapshot.data!.data()
+                : null;
+
+            final status      = data?['verification_status'] as String? ?? 'pending';
+            final coinAwarded = (data?['coin_awarded']       as num?)?.toInt() ?? 0;
+            final userId      = data?['user_id']             as String? ?? '';
+            final category    = data?['item_category']       as String? ?? '';
 
             final isPending  = status == 'pending';
             final isApproved = status == 'approved';
+
+            // Picu reward processing satu kali saat status pertama kali berubah ke approved
+            // dan coin_awarded masih 0 (belum diproses dari sesi sebelumnya)
+            if (isApproved && coinAwarded == 0 && !_rewardProcessed) {
+              _rewardProcessed = true;
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                if (!mounted) return;
+                RecyclingRewardService.processApproval(
+                  reportId : widget.reportId,
+                  userId   : userId,
+                  category : category,
+                );
+              });
+            }
 
             final judulHeader = isPending
                 ? 'Menunggu Verifikasi'
@@ -94,7 +130,7 @@ class RecyclingPendingScreen extends StatelessWidget {
                             isPending
                                 ? 'Harap tunggu, operator sedang memverifikasi laporan daur ulang kamu.'
                                 : (isApproved
-                                    ? 'Laporanmu berhasil diverifikasi! ResiCoin akan segera ditambahkan ke saldo.'
+                                    ? 'Laporanmu berhasil diverifikasi dan ResiCoin telah dikreditkan!'
                                     : 'Laporan kamu tidak dapat diverifikasi oleh operator. Pastikan foto dan kategori sudah sesuai.'),
                             textAlign: TextAlign.center,
                             style    : const TextStyle(
@@ -110,10 +146,10 @@ class RecyclingPendingScreen extends StatelessWidget {
                             _buildInfoBanner(),
                           ],
 
-                          // Kartu approved info (hanya saat approved)
+                          // Banner reward (hanya saat approved)
                           if (isApproved) ...[
                             const SizedBox(height: 24),
-                            _buildApprovedBanner(),
+                            _buildApprovedBanner(coinAwarded),
                           ],
 
                           const SizedBox(height: 20),
@@ -160,7 +196,11 @@ class RecyclingPendingScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildApprovedBanner() {
+  /// Banner reward saat approved.
+  /// Jika [coinAwarded] > 0 tampilkan jumlah coin yang diterima.
+  /// Jika masih 0 (processing in-flight), tampilkan pesan sedang diproses.
+  Widget _buildApprovedBanner(int coinAwarded) {
+    final hasCoins = coinAwarded > 0;
     return Container(
       width  : double.infinity,
       padding: const EdgeInsets.all(14),
@@ -169,16 +209,26 @@ class RecyclingPendingScreen extends StatelessWidget {
         borderRadius: BorderRadius.circular(12),
         border      : Border.all(color: _kGreen.withValues(alpha: 0.3)),
       ),
-      child: const Row(
+      child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(Icons.eco_rounded, color: _kGreen, size: 18),
-          SizedBox(width: 10),
+          const Icon(Icons.eco_rounded, color: _kGreen, size: 18),
+          const SizedBox(width: 10),
           Expanded(
-            child: Text(
-              'ResiCoin telah ditambahkan ke saldo kamu sebagai reward atas kontribusi daur ulang!',
-              style: TextStyle(fontSize: 13, color: Color(0xFF2E6B3E), height: 1.5),
-            ),
+            child: hasCoins
+                ? Text(
+                    '+$coinAwarded ResiCoin berhasil ditambahkan ke saldo kamu sebagai reward daur ulang! 🎉',
+                    style: const TextStyle(
+                      fontSize  : 13,
+                      color     : Color(0xFF2E6B3E),
+                      height    : 1.5,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  )
+                : const Text(
+                    'ResiCoin sedang diproses dan akan segera ditambahkan ke saldo kamu...',
+                    style: TextStyle(fontSize: 13, color: Color(0xFF2E6B3E), height: 1.5),
+                  ),
           ),
         ],
       ),
@@ -186,7 +236,9 @@ class RecyclingPendingScreen extends StatelessWidget {
   }
 
   Widget _buildReportIdCard() {
-    final shortId = reportId.length > 12 ? reportId.substring(0, 12) : reportId;
+    final shortId = widget.reportId.length > 12
+        ? widget.reportId.substring(0, 12)
+        : widget.reportId;
     return Container(
       width  : double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
@@ -269,7 +321,7 @@ class RecyclingPendingScreen extends StatelessWidget {
   }
 }
 
-// -- Widget Animasi --
+// ── Widget Animasi ─────────────────────────────────────────────────────────────
 
 /// Animasi pulsing saat menunggu verifikasi operator
 class _PulsingRecycleIcon extends StatefulWidget {
@@ -306,8 +358,8 @@ class _PulsingRecycleIconState extends State<_PulsingRecycleIcon>
       child: Container(
         width : 88, height: 88,
         decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          color: _kBlue.withValues(alpha: 0.12),
+          shape : BoxShape.circle,
+          color : _kBlue.withValues(alpha: 0.12),
           border: Border.all(color: _kBlue.withValues(alpha: 0.5), width: 2),
         ),
         child: const Center(
@@ -352,7 +404,7 @@ class _SuccessRecycleIconState extends State<_SuccessRecycleIcon>
       child: Container(
         width : 88, height: 88,
         decoration: BoxDecoration(
-          shape: BoxShape.circle,
+          shape   : BoxShape.circle,
           gradient: const LinearGradient(
             colors: [_kBlue, _kGreen],
             begin : Alignment.topLeft,
@@ -383,8 +435,8 @@ class _RejectedIcon extends StatelessWidget {
     return Container(
       width : 88, height: 88,
       decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        color: const Color(0xFFFFEBEE),
+        shape : BoxShape.circle,
+        color : const Color(0xFFFFEBEE),
         border: Border.all(color: const Color(0xFFE57373).withValues(alpha: 0.5), width: 2),
       ),
       child: const Center(
