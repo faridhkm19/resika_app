@@ -78,9 +78,7 @@ class _RecyclingPendingScreenState extends State<RecyclingPendingScreen> {
               });
             }
 
-            final judulHeader = isPending
-                ? 'Menunggu Verifikasi'
-                : (isApproved ? 'Laporan Disetujui' : 'Laporan Ditolak');
+            final judulHeader = 'Daur Ulang';
 
             return SafeArea(
               child: Column(
@@ -113,31 +111,14 @@ class _RecyclingPendingScreenState extends State<RecyclingPendingScreen> {
                           // Judul status
                           Text(
                             isPending
-                                ? 'Menunggu Verifikasi Operator...'
-                                : (isApproved ? 'Laporan Disetujui! 🎉' : 'Laporan Ditolak'),
+                                ? 'Menunggu Verifikasi Operator'
+                                : (isApproved ? 'Laporan Disetujui' : 'Laporan Ditolak'),
                             style: const TextStyle(
                               fontSize  : 22,
                               fontWeight: FontWeight.bold,
                               color     : Color(0xFF1A1A1A),
                             ),
                             textAlign: TextAlign.center,
-                          ),
-
-                          const SizedBox(height: 12),
-
-                          // Deskripsi status
-                          Text(
-                            isPending
-                                ? 'Harap tunggu, operator sedang memverifikasi laporan daur ulang kamu.'
-                                : (isApproved
-                                    ? 'Laporanmu berhasil diverifikasi dan ResiCoin telah dikreditkan!'
-                                    : 'Laporan kamu tidak dapat diverifikasi oleh operator. Pastikan foto dan kategori sudah sesuai.'),
-                            textAlign: TextAlign.center,
-                            style    : const TextStyle(
-                              fontSize: 14,
-                              color   : Color(0xFF888888),
-                              height  : 1.6,
-                            ),
                           ),
 
                           // Banner info (hanya saat pending)
@@ -187,7 +168,7 @@ class _RecyclingPendingScreenState extends State<RecyclingPendingScreen> {
           SizedBox(width: 10),
           Expanded(
             child: Text(
-              'Kamu bisa menutup halaman ini dan memantau status laporan lewat menu Aktivitas.',
+              'Kamu bisa menutup halaman ini dan memantau status laporan lewat menu Riwayat.',
               style: TextStyle(fontSize: 13, color: Color(0xFF1E567C), height: 1.5),
             ),
           ),
@@ -212,12 +193,12 @@ class _RecyclingPendingScreenState extends State<RecyclingPendingScreen> {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Icon(Icons.eco_rounded, color: _kGreen, size: 18),
+          const Icon(Icons.toll_rounded, color: _kGreen, size: 18),
           const SizedBox(width: 10),
           Expanded(
             child: hasCoins
                 ? Text(
-                    '+$coinAwarded ResiCoin berhasil ditambahkan ke saldo kamu sebagai reward daur ulang! 🎉',
+                    '$coinAwarded ResiCoin berhasil ditambahkan ke saldo kamu',
                     style: const TextStyle(
                       fontSize  : 13,
                       color     : Color(0xFF2E6B3E),

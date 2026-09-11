@@ -448,23 +448,23 @@ class _HomeScreenState extends State<HomeScreen> {
   // Model data banner carousel
   static const List<_BannerItem> _bannerItems = [
     _BannerItem(
-      imageUrl: '',
+      imageAsset: 'assets/banner/gambarlingkungan.webp',
       tag: 'Lingkungan',
     ),
     _BannerItem(
-      imageUrl: '',
+      imageAsset: 'assets/banner/gambardaurulang.webp',
       tag: 'Daur Ulang',
     ),
     _BannerItem(
-      imageUrl: '',
+      imageAsset: 'assets/banner/gambarzerowaste.webp',
       tag: 'Zero Waste',
     ),
     _BannerItem(
-      imageUrl: '',
+      imageAsset: 'assets/banner/gambarsampahplastik.webp',
       tag: 'Sampah Plastik',
     ),
     _BannerItem(
-      imageUrl: '',
+      imageAsset: 'assets/banner/gambargogreen.webp',
       tag: 'Go Green',
     ),
   ];
@@ -484,8 +484,8 @@ class _HomeScreenState extends State<HomeScreen> {
               child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  Image.network(
-                    item.imageUrl,
+                  Image.asset(
+                    item.imageAsset,
                     fit: BoxFit.cover,
                     errorBuilder: (context, error, stackTrace) => Container(
                       decoration: const BoxDecoration(
@@ -500,23 +500,6 @@ class _HomeScreenState extends State<HomeScreen> {
                             color: Colors.white54, size: 40),
                       ),
                     ),
-                    loadingBuilder: (_, child, progress) {
-                      if (progress == null) return child;
-                      return Container(
-                        color: const Color(0xFFD0E8F5),
-                        child: const Center(
-                          child: SizedBox(
-                            width: 24,
-                            height: 24,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              valueColor: AlwaysStoppedAnimation<Color>(
-                                  Color(0xFF5DA1D2)),
-                            ),
-                          ),
-                        ),
-                      );
-                    },
                   ),
                   Positioned(
                     bottom: 0,
@@ -725,8 +708,8 @@ class _HomeScreenState extends State<HomeScreen> {
 
 // Model data untuk item banner carousel
 class _BannerItem {
-  const _BannerItem({required this.imageUrl, required this.tag});
-  final String imageUrl;
+  const _BannerItem({required this.imageAsset, required this.tag});
+  final String imageAsset;
   final String tag;
 }
 

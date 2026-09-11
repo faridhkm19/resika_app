@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
@@ -20,47 +22,65 @@ class VoucherScreen extends StatefulWidget {
 
 class _VoucherScreenState extends State<VoucherScreen> {
   List<QueryDocumentSnapshot<Map<String, dynamic>>> _vouchers = [];
-  int  _userBalance   = 0;
+  int  _senderBalance = 0;
   bool _isLoading     = true;
   bool _isRedeeming   = false;
   String? _redeemingId;
 
+  // Stream saldo realtime — konsisten dengan ResiCoinScreen
+  StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>? _userSub;
+
   @override
   void initState() {
     super.initState();
-    _loadData();
+    _startBalanceStream();
+    _loadVouchers();
   }
 
-  // ─── Load Data ─────────────────────────────────────────────────────────────
+  @override
+  void dispose() {
+    _userSub?.cancel();
+    super.dispose();
+  }
 
-  Future<void> _loadData() async {
+  // ─── Stream saldo realtime ──────────────────────────────────────────────────
+
+  // Memantau saldo secara realtime agar selalu sinkron dengan Firestore
+  void _startBalanceStream() {
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid == null) return;
+    _userSub = FirebaseFirestore.instance
+        .collection('users')
+        .doc(uid)
+        .snapshots()
+        .listen(
+          (doc) {
+            if (mounted) {
+              setState(() {
+                _senderBalance =
+                    (doc.data()?['resicoin_balance'] as num?)?.toInt() ?? 0;
+              });
+            }
+          },
+          onError: (e) => debugPrint('VoucherScreen: balance stream error -- $e'),
+        );
+  }
+
+  // ─── Load Voucher ─────────────────────────────────────────────────────────
+
+  // Load daftar voucher aktif (one-shot, di-refresh setelah redemption)
+  Future<void> _loadVouchers() async {
     setState(() => _isLoading = true);
     try {
-      final uid = FirebaseAuth.instance.currentUser?.uid;
-
-      final results = await Future.wait([
-        // Voucher aktif yang masih tersedia
-        FirebaseFirestore.instance
-            .collection('vouchers')
-            .where('is_active', isEqualTo: true)
-            .orderBy('coin_cost')
-            .get(),
-        // Saldo pengguna
-        if (uid != null)
-          FirebaseFirestore.instance.collection('users').doc(uid).get(),
-      ]);
-
+      final snap = await FirebaseFirestore.instance
+          .collection('vouchers')
+          .where('is_active', isEqualTo: true)
+          .orderBy('coin_cost')
+          .get();
       if (!mounted) return;
-
-      final voucherSnap = results[0] as QuerySnapshot<Map<String, dynamic>>;
-      _vouchers = voucherSnap.docs;
-
-      if (uid != null && results.length > 1) {
-        final userDoc = results[1] as DocumentSnapshot<Map<String, dynamic>>;
-        _userBalance = (userDoc.data()?['resicoin_balance'] as num?)?.toInt() ?? 0;
-      }
+      setState(() => _vouchers = snap.docs);
     } catch (e) {
-      debugPrint('VoucherScreen: load error -- $e');
+      debugPrint('VoucherScreen: voucher load error -- $e');
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
@@ -70,7 +90,7 @@ class _VoucherScreenState extends State<VoucherScreen> {
 
   Future<void> _redeemVoucher(Map<String, dynamic> voucher, String voucherId) async {
     final cost = (voucher['coin_cost'] as num?)?.toInt() ?? 0;
-    if (_userBalance < cost || _isRedeeming) return;
+    if (_senderBalance < cost || _isRedeeming) return;
 
     final confirmed = await _showConfirmDialog(voucher, cost);
     if (!confirmed) return;
@@ -137,7 +157,7 @@ class _VoucherScreenState extends State<VoucherScreen> {
       setState(() {
         _isRedeeming = false;
         _redeemingId = null;
-        _userBalance -= cost;
+        _senderBalance -= cost;
       });
 
       _showSuccessSheet(voucher);
@@ -262,7 +282,7 @@ class _VoucherScreenState extends State<VoucherScreen> {
               child: ElevatedButton(
                 onPressed: () {
                   Navigator.of(context).pop();
-                  _loadData(); // refresh saldo dan stok
+                   _loadVouchers(); // refresh stok voucher (saldo auto-update via stream)
                 },
                 style: ElevatedButton.styleFrom(
                   backgroundColor: _kBlue,
@@ -303,7 +323,7 @@ class _VoucherScreenState extends State<VoucherScreen> {
             else
               Expanded(
                 child: RefreshIndicator(
-                  onRefresh: _loadData,
+                  onRefresh: _loadVouchers,
                   child    : CustomScrollView(
                     slivers: [
                       SliverToBoxAdapter(
@@ -332,7 +352,7 @@ class _VoucherScreenState extends State<VoucherScreen> {
                                           style: TextStyle(fontSize: 12, color: Colors.white70),
                                         ),
                                         Text(
-                                          '$_userBalance koin',
+                                          '$_senderBalance koin',
                                           style: const TextStyle(
                                             fontSize  : 18,
                                             fontWeight: FontWeight.bold,
@@ -393,7 +413,7 @@ class _VoucherScreenState extends State<VoucherScreen> {
                                 return _VoucherCard(
                                   voucher    : voucher,
                                   voucherId  : doc.id,
-                                  userBalance: _userBalance,
+                                  userBalance: _senderBalance,
                                   isRedeeming: _isRedeeming && _redeemingId == doc.id,
                                   onRedeem   : () => _redeemVoucher(voucher, doc.id),
                                 );

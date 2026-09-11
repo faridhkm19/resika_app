@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
@@ -16,7 +17,7 @@ const Color _kGreen = Color(0xFF66B054);
 // Target minimum barang daur ulang untuk mencapai Level 5
 const int _kLevel5Target = 21;
 
-// ── Helper functions ────────────────────────────────────────────────────────
+// ── Helper functions ─────────────────────────────────────────────────────────
 
 /// Menghitung level berdasarkan total barang didaur ulang.
 /// Level 1 = default (sejak belum ada barang pun, agar tampilan lebih ramah).
@@ -28,8 +29,17 @@ int _getLevel(int total) {
   return 1;
 }
 
-/// Progress arc dari 0.0 hingga 1.0, dikunci di 1.0 saat Level 5.
-double _getProgress(int total) => (total / _kLevel5Target).clamp(0.0, 1.0);
+/// Total item kumulatif minimum untuk MULAI level ini (batas bawah).
+/// Level 1 = 0, Level 2 = 5, Level 3 = 10, Level 4 = 15, Level 5 = 20.
+int _getLevelStart(int level) {
+  switch (level) {
+    case 2:  return 5;
+    case 3:  return 10;
+    case 4:  return 15;
+    case 5:  return 20;
+    default: return 0;
+  }
+}
 
 /// Target kumulatif untuk menyelesaikan level saat ini.
 /// Level 1 → 5, Level 2 → 10, Level 3 → 15, Level 4 → 20, Level 5 → sudah max.
@@ -43,11 +53,23 @@ int _getLevelTarget(int level) {
   }
 }
 
-/// Progress arc relatif terhadap level saat ini (0.0–1.0).
-/// Contoh: total=7 → level 2 → target 10 → progress = 7/10 = 0.7
+/// Progress arc RELATIF terhadap rentang level saat ini (0.0–1.0).
+///
+/// Arc selalu dimulai dari 0.0 saat user pertama kali masuk level baru,
+/// dan mencapai 1.0 ketika level selesai (siap naik level berikutnya).
+///
+/// Contoh:
+///   total=0  → Level 1 → (0-0)/5  = 0.0  ✅ arc kosong
+///   total=3  → Level 1 → (3-0)/5  = 0.6
+///   total=5  → Level 1 → (5-0)/5  = 1.0  ✅ arc penuh, naik level
+///   total=6  → Level 2 → (6-5)/5  = 0.2  ✅ arc reset, mulai dari awal
+///   total=10 → Level 2 → (10-5)/5 = 1.0  ✅ arc penuh lagi
+///   total=11 → Level 3 → (11-10)/5= 0.2  ✅ reset lagi
 double _getLevelProgress(int total, int level) {
   if (level >= 5) return 1.0;
-  return (total / _getLevelTarget(level)).clamp(0.0, 1.0);
+  const int itemsPerLevel = 5; // setiap level memerlukan 5 item
+  final int start = _getLevelStart(level);
+  return ((total - start) / itemsPerLevel).clamp(0.0, 1.0);
 }
 
 /// Emoji visual tanaman bertahap sesuai level.
@@ -821,12 +843,18 @@ class _HistoryCard extends StatelessWidget {
           // Thumbnail foto atau placeholder
           ClipRRect(
             borderRadius: const BorderRadius.horizontal(left: Radius.circular(14)),
-            child: photoUrl != null
-                ? Image.network(
-                    photoUrl!,
-                    width       : 80, height: 80,
+            child: photoUrl != null && photoUrl!.isNotEmpty
+                ? CachedNetworkImage(
+                    imageUrl    : photoUrl!,
+                    width       : 80,
+                    height      : 80,
                     fit         : BoxFit.cover,
-                    errorBuilder: (_, __, ___) => _buildPlaceholder(),
+                    // Batasi resolusi decode di memori GPU agar tidak OOM
+                    memCacheWidth : 160,
+                    memCacheHeight: 160,
+                    fadeInDuration: const Duration(milliseconds: 200),
+                    placeholder: (context, url) => _buildShimmer(),
+                    errorWidget: (context, url, error) => _buildPlaceholder(),
                   )
                 : _buildPlaceholder(),
           ),
@@ -858,7 +886,7 @@ class _HistoryCard extends StatelessWidget {
                         const Icon(Icons.toll_rounded, size: 12, color: _kGreen),
                         const SizedBox(width: 3),
                         Text(
-                          '+$coinAwarded ResiCoin',
+                          '$coinAwarded ResiCoin',
                           style: const TextStyle(
                             fontSize  : 11,
                             fontWeight: FontWeight.w600,
@@ -901,6 +929,56 @@ class _HistoryCard extends StatelessWidget {
       width : 80, height: 80,
       color : const Color(0xFFEBF4FB),
       child : Icon(categoryIcon, size: 32, color: _kBlue),
+    );
+  }
+
+  // Shimmer loading placeholder — animasi pulse berulang agar tidak terlihat hitam
+  Widget _buildShimmer() => const _ShimmerBox(width: 80, height: 80);
+}
+
+// ── _ShimmerBox — placeholder animasi berulang untuk gambar yang sedang dimuat ──
+class _ShimmerBox extends StatefulWidget {
+  const _ShimmerBox({required this.width, required this.height});
+  final double width;
+  final double height;
+
+  @override
+  State<_ShimmerBox> createState() => _ShimmerBoxState();
+}
+
+class _ShimmerBoxState extends State<_ShimmerBox>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _ctrl;
+  late final Animation<Color?>    _color;
+
+  @override
+  void initState() {
+    super.initState();
+    _ctrl = AnimationController(
+      vsync  : this,
+      duration: const Duration(milliseconds: 900),
+    )..repeat(reverse: true);
+    _color = ColorTween(
+      begin: const Color(0xFFCCE4F5),
+      end  : const Color(0xFFEBF4FB),
+    ).animate(_ctrl);
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _color,
+      builder  : (_, __) => Container(
+        width : widget.width,
+        height: widget.height,
+        color : _color.value ?? const Color(0xFFDDEEF8),
+      ),
     );
   }
 }

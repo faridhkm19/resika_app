@@ -101,22 +101,84 @@ class TrackingSimulator {
         timer?.cancel();
         _activeTimers.remove(requestId);
         try {
-          // Validasi kembali sebelum memperbarui status ke selesai
-          final docSnap = await FirebaseFirestore.instance
-              .collection('pickup_requests')
-              .doc(requestId)
-              .get();
-          if (docSnap.exists) {
-            final currentStatus = docSnap.data()?['status'] as String?;
-            if (currentStatus == 'in_process') {
-              await FirebaseFirestore.instance
-                  .collection('pickup_requests')
-                  .doc(requestId)
-                  .update({'status': 'finished'});
+          final db = FirebaseFirestore.instance;
+          final docRef = db.collection('pickup_requests').doc(requestId);
+
+          // Baca dokumen pickup untuk validasi status dan ambil data reward
+          final docSnap = await docRef.get();
+          if (!docSnap.exists) return;
+
+          final pickupData    = docSnap.data()!;
+          final currentStatus = pickupData['status'] as String?;
+
+          // Hanya proses jika masih in_process
+          if (currentStatus != 'in_process') return;
+
+          final rewardsCredited = pickupData['rewards_credited'];
+          final uid             = pickupData['user_id'] as String?;
+
+          // ── Hitung reward koin ────────────────────────────────────────────
+          int totalCoins = 0;
+          if (uid != null && rewardsCredited != true) {
+            final items = pickupData['waste_items'] as List<dynamic>? ?? [];
+            for (final item in items) {
+              if (item is Map) {
+                final size = item['size'] as String?;
+                if (size == 'Kecil' || size == 'Ringan') totalCoins += 10;
+                else if (size == 'Sedang')               totalCoins += 20;
+                else if (size == 'Besar' || size == 'Berat') totalCoins += 30;
+              }
             }
           }
+
+          debugPrint('[TrackingSimulator] Finishing $requestId — uid=$uid coins=$totalCoins');
+
+          // ── Jalankan Firestore transaction secara atomik ──────────────────
+          await db.runTransaction((tx) async {
+            // 1. Update status pickup ke finished + tandai reward
+            final Map<String, Object> pickupUpdates = {
+              'status'    : 'finished',
+              'updated_at': FieldValue.serverTimestamp(),
+            };
+
+            // 2. Berikan reward hanya jika belum pernah dikreditkan
+            if (uid != null && totalCoins > 0 && rewardsCredited != true) {
+              final userRef  = db.collection('users').doc(uid);
+              final userSnap = await tx.get(userRef);
+
+              if (userSnap.exists) {
+                final currentBalance =
+                    (userSnap.data()?['resicoin_balance'] as num?)?.toInt() ?? 0;
+
+                // Update saldo user
+                tx.update(userRef, {
+                  'resicoin_balance': currentBalance + totalCoins,
+                  'updated_at'      : FieldValue.serverTimestamp(),
+                });
+
+                // Catat transaksi earn_pickup
+                tx.set(db.collection('resicoin_transactions').doc(), {
+                  'user_id'   : uid,
+                  'type'      : 'earn_pickup',
+                  'amount'    : totalCoins,
+                  'status'    : 'completed',
+                  'request_id': requestId,
+                  'created_at': FieldValue.serverTimestamp(),
+                });
+
+                pickupUpdates['rewards_credited'] = true;
+                debugPrint('[TrackingSimulator] ✓ Reward $totalCoins koin dikreditkan ke $uid');
+              }
+            } else {
+              // Jika tidak ada reward, tetap tandai sebagai tidak perlu diproses ulang
+              pickupUpdates['rewards_credited'] = rewardsCredited ?? false;
+            }
+
+            tx.update(docRef, pickupUpdates);
+          });
+
         } catch (e) {
-          debugPrint('[TrackingSimulator] Gagal update status ke finished: $e');
+          debugPrint('[TrackingSimulator] Gagal finalisasi pesanan $requestId: $e');
         }
         return;
       }

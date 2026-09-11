@@ -164,6 +164,9 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
         TrackingSimulator.instance.stop(requestId: widget.requestId);
       }
 
+      // Reward ResiCoins dikreditkan oleh TrackingSimulator.dart saat
+      // status diubah ke finished — tidak perlu diproses di sini.
+
       // Mulai simulasi jika status berubah menjadi in_process
       if (newStatus == 'in_process' && oldStatus != 'in_process') {
          _listenToTrackingLogs();
@@ -185,6 +188,9 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
       }
     });
   }
+
+  // Reward ResiCoins diproses langsung oleh TrackingSimulator saat status
+  // berubah ke 'finished'. Metode ini tidak lagi digunakan.
 
   // Listener real-time ke subcollection tracking_logs.
   void _listenToTrackingLogs() {
@@ -328,7 +334,7 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
                           const SizedBox(height: 12),
 
                           // Card reward (ResiCoins).
-                          _buildRewardCard(priceEstimate),
+                          _buildRewardCard(wasteItems),
 
                           const SizedBox(height: 12),
 
@@ -829,8 +835,15 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
   }
 
   // Card reward ResiCoins.
-  Widget _buildRewardCard(int price) {
-    final coins = (price ~/ 10).clamp(100, 5000);
+  Widget _buildRewardCard(List<Map<String, dynamic>> items) {
+    int totalRewardCoins = 0;
+    for (var item in items) {
+      final size = item['size'] as String?;
+      if (size == 'Kecil' || size == 'Ringan') totalRewardCoins += 10;
+      else if (size == 'Sedang') totalRewardCoins += 20;
+      else if (size == 'Besar' || size == 'Berat') totalRewardCoins += 30;
+    }
+
     return _buildCard(
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -842,7 +855,7 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
                 color: _kBlue.withValues(alpha: 0.1),
                 shape: BoxShape.circle,
               ),
-              child: const Icon(Icons.monetization_on_outlined, color: _kBlue, size: 24),
+              child: const Icon(Icons.toll_rounded, color: _kBlue, size: 24),
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -867,7 +880,7 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
             ),
             const SizedBox(width: 8),
             Text(
-              '+$coins',
+              '+$totalRewardCoins',
               style: const TextStyle(
                 fontSize: 16,
                 fontWeight: FontWeight.bold,

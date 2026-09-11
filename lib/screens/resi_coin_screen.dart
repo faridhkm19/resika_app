@@ -4,7 +4,6 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
-import '../services/level_service.dart';
 import '../widgets/resika_page_header.dart';
 import 'transfer_resicoin_screen.dart';
 import 'voucher_screen.dart';
@@ -13,8 +12,8 @@ import 'voucher_screen.dart';
 const Color _kBlue  = Color(0xFF5DA1D2);
 const Color _kGreen = Color(0xFF66B054);
 
-// Layar saldo, breakdown per kategori, dan riwayat transaksi ResiCoin
-// Data saldo dan breakdown dibaca dari collection users (denormalisasi).
+// Layar saldo dan riwayat transaksi ResiCoin.
+// Data saldo dibaca dari collection users.
 // Riwayat transaksi dibaca dari collection resicoin_transactions.
 class ResiCoinScreen extends StatefulWidget {
   const ResiCoinScreen({super.key});
@@ -30,21 +29,23 @@ class _ResiCoinScreenState extends State<ResiCoinScreen> {
   bool _isFetchingHistory = true;
 
   StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>? _userSub;
+  StreamSubscription<QuerySnapshot<Map<String, dynamic>>>?    _txSub;
 
   @override
   void initState() {
     super.initState();
     _startUserStream();
-    _fetchTransactions();
+    _startTxStream();
   }
 
   @override
   void dispose() {
     _userSub?.cancel();
+    _txSub?.cancel();
     super.dispose();
   }
 
-  // Memantau saldo dan breakdown secara realtime dari dokumen users
+  // Memantau saldo secara realtime dari dokumen users
   void _startUserStream() {
     final uid = FirebaseAuth.instance.currentUser?.uid;
     if (uid == null) {
@@ -59,52 +60,57 @@ class _ResiCoinScreenState extends State<ResiCoinScreen> {
           (doc) {
             if (mounted) {
               setState(() {
-                _userData        = doc.data();
-                _isFetchingUser  = false;
+                _userData       = doc.data();
+                _isFetchingUser = false;
               });
-              // Sinkronkan recycling_level jika eco_score berubah
-              final score  = (_userData?['eco_score']        as num?)?.toInt() ?? 0;
-              final stored = (_userData?['recycling_level']   as num?)?.toInt() ?? 1;
-              LevelService.syncLevelIfChanged(
-                ecoScore          : score,
-                currentStoredLevel: stored,
-              );
             }
           },
           onError: (e) {
-            debugPrint('ResiCoinScreen: user stream error -- ');
+            debugPrint('ResiCoinScreen: user stream error -- $e');
             if (mounted) setState(() => _isFetchingUser = false);
           },
         );
   }
 
-  // Fetch riwayat transaksi ResiCoin milik pengguna ini
-  Future<void> _fetchTransactions() async {
+  // Memantau riwayat transaksi ResiCoin secara realtime.
+  // Sorting dilakukan di sisi client agar tidak memerlukan composite index
+  // di Firestore (yang dapat menyebabkan query gagal silent tanpa index).
+  void _startTxStream() {
     final uid = FirebaseAuth.instance.currentUser?.uid;
     if (uid == null) {
       setState(() => _isFetchingHistory = false);
       return;
     }
 
-    try {
-      final snap = await FirebaseFirestore.instance
-          .collection('resicoin_transactions')
-          .where('user_id', isEqualTo: uid)
-          .orderBy('created_at', descending: true)
-          .limit(30)
-          .get();
-
-      if (mounted) {
-        setState(() {
-          _transactions      = snap.docs.map((d) => d.data()).toList();
-          _isFetchingHistory = false;
-        });
-      }
-    } catch (e) {
-      // Jika belum ada transaksi atau index belum dibuat, tampilkan kosong
-      debugPrint('ResiCoinScreen: fetch transactions error -- ');
-      if (mounted) setState(() => _isFetchingHistory = false);
-    }
+    _txSub = FirebaseFirestore.instance
+        .collection('resicoin_transactions')
+        .where('user_id', isEqualTo: uid)
+        .limit(50)
+        .snapshots()
+        .listen(
+          (snap) {
+            if (mounted) {
+              // Urutkan descending berdasarkan created_at di sisi client
+              final docs = snap.docs.map((d) => d.data()).toList()
+                ..sort((a, b) {
+                  final aTs = a['created_at'] as Timestamp?;
+                  final bTs = b['created_at'] as Timestamp?;
+                  if (aTs == null && bTs == null) return 0;
+                  if (aTs == null) return 1;   // null ke bawah
+                  if (bTs == null) return -1;
+                  return bTs.compareTo(aTs);   // terbaru di atas
+                });
+              setState(() {
+                _transactions      = docs;
+                _isFetchingHistory = false;
+              });
+            }
+          },
+          onError: (e) {
+            debugPrint('ResiCoinScreen: tx stream error -- $e');
+            if (mounted) setState(() => _isFetchingHistory = false);
+          },
+        );
   }
 
   // ─── Helper ────────────────────────────────────────────────────────────────
@@ -112,31 +118,25 @@ class _ResiCoinScreenState extends State<ResiCoinScreen> {
   int get _balance =>
       (_userData?['resicoin_balance'] as num?)?.toInt() ?? 0;
 
-  int get _ecoScore =>
-      (_userData?['eco_score'] as num?)?.toInt() ?? 0;
-
-  int get _storedLevel =>
-      (_userData?['recycling_level'] as num?)?.toInt() ?? 1;
-
-  Map<String, dynamic> get _breakdown {
-    final raw = _userData?['recycling_breakdown'];
-    if (raw is Map) return Map<String, dynamic>.from(raw);
-    return {};
-  }
-
   // Label dan ikon per tipe transaksi sesuai Database Schema
   ({String label, IconData icon, bool isCredit}) _txMeta(String type) {
     switch (type) {
+      // ── Kredit (pemasukan) ─────────────────────────────────────────────
       case 'earn_recycling':
-        return (label: 'Daur Ulang Disetujui', icon: Icons.recycling, isCredit: true);
-      case 'redeem_voucher':
-        return (label: 'Tukar Voucher', icon: Icons.card_giftcard, isCredit: false);
-      case 'transfer_out':
-        return (label: 'Transfer Keluar', icon: Icons.send, isCredit: false);
+        return (label: 'Daur Ulang',     icon: Icons.recycling,              isCredit: true);
       case 'transfer_in':
-        return (label: 'Transfer Masuk', icon: Icons.move_to_inbox, isCredit: true);
+        return (label: 'Transfer Masuk',         icon: Icons.move_to_inbox,          isCredit: true);
+      case 'earn_pickup':
+        return (label: 'Penjemputan',     icon: Icons.local_shipping_rounded, isCredit: true);
+      // ── Debit (pengeluaran) ────────────────────────────────────────────────
+      case 'spend_pickup':
+        return (label: 'Pembayaran Penjemputan', icon: Icons.shopping_bag_rounded,   isCredit: false);
+      case 'redeem_voucher':
+        return (label: 'Tukar Voucher',          icon: Icons.card_giftcard,          isCredit: false);
+      case 'transfer_out':
+        return (label: 'Transfer Keluar',        icon: Icons.send,                   isCredit: false);
       default:
-        return (label: type, icon: Icons.toll, isCredit: true);
+        return (label: type, icon: Icons.toll_rounded, isCredit: true);
     }
   }
 
@@ -172,7 +172,8 @@ class _ResiCoinScreenState extends State<ResiCoinScreen> {
                   ? const Center(child: CircularProgressIndicator(strokeWidth: 2.5))
                   : RefreshIndicator(
                       onRefresh: () async {
-                        await _fetchTransactions();
+                        // Transaksi sudah realtime; pull-to-refresh tetap tersedia
+                        // untuk memicu user stream ulang jika diperlukan.
                       },
                       child: SingleChildScrollView(
                         physics: const AlwaysScrollableScrollPhysics(),
@@ -213,29 +214,6 @@ class _ResiCoinScreenState extends State<ResiCoinScreen> {
 
                             const SizedBox(height: 28),
 
-                            // ── Level Card ─────────────────────────────────────
-                            _LevelCard(
-                              ecoScore   : _ecoScore,
-                              storedLevel: _storedLevel,
-                            ),
-
-                            const SizedBox(height: 28),
-
-                            // ── Breakdown per Kategori ────────────────────────
-                            if (_breakdown.isNotEmpty) ...[
-                              const Text(
-                                'Kontribusi Daur Ulang',
-                                style: TextStyle(
-                                  fontSize  : 15,
-                                  fontWeight: FontWeight.w700,
-                                  color     : Color(0xFF1A1A1A),
-                                ),
-                              ),
-                              const SizedBox(height: 12),
-                              _BreakdownGrid(breakdown: _breakdown),
-                              const SizedBox(height: 28),
-                            ],
-
                             // ── Riwayat Transaksi ─────────────────────────────
                             const Text(
                               'Riwayat Transaksi',
@@ -255,7 +233,7 @@ class _ResiCoinScreenState extends State<ResiCoinScreen> {
                                 ),
                               )
                             else if (_transactions.isEmpty)
-                              _EmptyTransactions()
+                              const _EmptyTransactions()
                             else
                               ListView.separated(
                                 shrinkWrap    : true,
@@ -282,120 +260,6 @@ class _ResiCoinScreenState extends State<ResiCoinScreen> {
             ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-// ─── _LevelCard ───────────────────────────────────────────────────────────────
-
-class _LevelCard extends StatelessWidget {
-  const _LevelCard({required this.ecoScore, required this.storedLevel});
-  final int ecoScore;
-  final int storedLevel;
-
-  @override
-  Widget build(BuildContext context) {
-    final lvl      = LevelService.getLevelForScore(ecoScore);
-    final progress = LevelService.getProgressToNextLevel(ecoScore);
-    final needed   = LevelService.scoreNeededForNextLevel(ecoScore);
-    final isMax    = storedLevel >= kLevels.length;
-
-    return Container(
-      padding   : const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color       : Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border      : Border.all(color: lvl.color.withValues(alpha: 0.25), width: 1.2),
-        boxShadow   : [
-          BoxShadow(
-            color     : lvl.color.withValues(alpha: 0.08),
-            blurRadius: 10,
-            offset    : const Offset(0, 3),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Container(
-                width : 40, height: 40,
-                decoration: BoxDecoration(
-                  color       : lvl.color.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Icon(lvl.icon, size: 22, color: lvl.color),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      lvl.label,
-                      style: TextStyle(
-                        fontSize  : 14,
-                        fontWeight: FontWeight.w700,
-                        color     : lvl.color,
-                      ),
-                    ),
-                    Text(
-                      lvl.description,
-                      style: const TextStyle(fontSize: 11, color: Color(0xFF888888)),
-                    ),
-                  ],
-                ),
-              ),
-              Container(
-                padding   : const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(
-                  color       : lvl.color.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Text(
-                  'Lv.$storedLevel',
-                  style: TextStyle(
-                    fontSize  : 12,
-                    fontWeight: FontWeight.w700,
-                    color     : lvl.color,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-
-          // Progress bar
-          Row(
-            children: [
-              const Text('Eco Score', style: TextStyle(fontSize: 11, color: Color(0xFF888888))),
-              const Spacer(),
-              Text(
-                '$ecoScore poin',
-                style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: lvl.color),
-              ),
-            ],
-          ),
-          const SizedBox(height: 6),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(4),
-            child: LinearProgressIndicator(
-              value           : progress,
-              minHeight       : 8,
-              backgroundColor : const Color(0xFFE8E8E8),
-              valueColor      : AlwaysStoppedAnimation<Color>(lvl.color),
-            ),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            isMax
-                ? 'Level maksimum tercapai!'
-                : 'Butuh $needed poin lagi untuk naik level',
-            style: const TextStyle(fontSize: 11, color: Color(0xFF888888)),
-          ),
-        ],
       ),
     );
   }
@@ -461,14 +325,7 @@ class _BalanceCard extends StatelessWidget {
           begin : Alignment.topLeft,
           end   : Alignment.bottomRight,
         ),
-        borderRadius: BorderRadius.circular(20),
-        boxShadow   : [
-          BoxShadow(
-            color      : _kBlue.withValues(alpha: 0.30),
-            blurRadius : 18,
-            offset     : const Offset(0, 8),
-          ),
-        ],
+        borderRadius: BorderRadius.circular(20)
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -505,89 +362,8 @@ class _BalanceCard extends StatelessWidget {
             'koin',
             style: TextStyle(fontSize: 14, color: Colors.white.withValues(alpha: 0.80)),
           ),
-          const SizedBox(height: 20),
-          Container(
-            padding   : const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-            decoration: BoxDecoration(
-              color       : Colors.white.withValues(alpha: 0.18),
-              borderRadius: BorderRadius.circular(20),
-            ),
-            child: const Text(
-              'Daur ulang untuk menambah koin',
-              style: TextStyle(fontSize: 12, color: Colors.white, fontWeight: FontWeight.w500),
-            ),
-          ),
         ],
       ),
-    );
-  }
-}
-
-// ─── _BreakdownGrid ───────────────────────────────────────────────────────────
-
-class _BreakdownGrid extends StatelessWidget {
-  const _BreakdownGrid({required this.breakdown});
-  final Map<String, dynamic> breakdown;
-
-  static const Map<String, IconData> _icons = {
-    'plastic'   : Icons.local_drink,
-    'paper'     : Icons.description,
-    'cardboard' : Icons.inventory_2,
-    'glass'     : Icons.wine_bar,
-    'metal'     : Icons.hardware,
-    'electronic': Icons.electrical_services,
-    'textile'   : Icons.checkroom,
-  };
-
-  static const Map<String, String> _labels = {
-    'plastic'   : 'Plastik',
-    'paper'     : 'Kertas',
-    'cardboard' : 'Kardus',
-    'glass'     : 'Kaca',
-    'metal'     : 'Logam',
-    'electronic': 'Elektronik',
-    'textile'   : 'Tekstil',
-  };
-
-  @override
-  Widget build(BuildContext context) {
-    final entries = breakdown.entries.where((e) => (e.value as num?) != null && (e.value as num) > 0).toList();
-
-    return Wrap(
-      spacing   : 10,
-      runSpacing: 10,
-      children  : entries.map((e) {
-        final key   = e.key.toLowerCase();
-        final count = (e.value as num).toInt();
-        return Container(
-          padding   : const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-          decoration: BoxDecoration(
-            color       : const Color(0xFFF0F8FF),
-            borderRadius: BorderRadius.circular(12),
-            border      : Border.all(color: _kBlue.withValues(alpha: 0.20), width: 1.2),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(_icons[key] ?? Icons.recycling, size: 18, color: _kBlue),
-              const SizedBox(width: 8),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    _labels[key] ?? e.key,
-                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF1A1A1A)),
-                  ),
-                  Text(
-                    '$count item',
-                    style: const TextStyle(fontSize: 11, color: Color(0xFF888888)),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        );
-      }).toList(),
     );
   }
 }
@@ -668,6 +444,8 @@ class _TransactionTile extends StatelessWidget {
 // ─── _EmptyTransactions ───────────────────────────────────────────────────────
 
 class _EmptyTransactions extends StatelessWidget {
+  const _EmptyTransactions();
+
   @override
   Widget build(BuildContext context) {
     return Padding(
@@ -690,7 +468,7 @@ class _EmptyTransactions extends StatelessWidget {
             ),
             const SizedBox(height: 6),
             const Text(
-              'Mulai daur ulang untuk mendapatkan ResiCoin pertamamu.',
+              'Selesaikan penjemputan atau daur ulang\nuntuk mendapatkan ResiCoin pertamamu.',
               textAlign: TextAlign.center,
               style: TextStyle(fontSize: 13, color: Color(0xFF888888), height: 1.5),
             ),

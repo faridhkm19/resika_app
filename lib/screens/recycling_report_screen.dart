@@ -370,24 +370,6 @@ class _RecyclingReportScreenState extends State<RecyclingReportScreen> {
                         ),
                       ],
                     ),
-
-                    // Indikator upload kecil
-                    if (_isUploading) ...[
-                      const SizedBox(height: 8),
-                      Row(
-                        children: [
-                          SizedBox(
-                            width: 10, height: 10,
-                            child: CircularProgressIndicator(
-                              color: _kBlue.withValues(alpha: 0.6), strokeWidth: 1.5),
-                          ),
-                          const SizedBox(width: 6),
-                          const Text('Mengupload foto ke server...',
-                            style: TextStyle(fontSize: 11, color: Color(0xFFAAAAAA))),
-                        ],
-                      ),
-                    ],
-
                     const SizedBox(height: 16),
 
                     // ── Label deskripsi (tanpa garis aksen) ────────────────────

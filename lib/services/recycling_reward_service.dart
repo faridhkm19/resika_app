@@ -20,7 +20,7 @@ int _getPlantLevel(int total) {
 
 // ── RecyclingRewardService ────────────────────────────────────────────────────
 
-/// Service untuk memproses reward daur ulang setelah operator menyetujui laporan.
+/// Service untuk memproses Daur Ulang setelah operator menyetujui laporan.
 ///
 /// Satu pemanggilan [processApproval] secara atomik (Firestore transaction):
 /// 1. Membaca [recycling_reports/{reportId}] — verifikasi guard idempotency
@@ -106,6 +106,7 @@ class RecyclingRewardService {
         tx.update(userRef, {
           'recycling_breakdown': breakdown,
           'resicoin_balance'   : balance + coins,
+          'eco_score'          : FieldValue.increment(coins),
         });
 
         // ── 7. Buat record transaksi ResiCoin ──────────────────────────────
@@ -113,6 +114,7 @@ class RecyclingRewardService {
           'user_id'       : userId,
           'type'          : 'earn_recycling',
           'amount'        : coins,
+          'status'        : 'completed',
           'report_id'     : reportId,
           'category'      : category,
           'level_at_award': plantLevel,

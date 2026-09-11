@@ -42,6 +42,7 @@ class PickupSummarySheet extends StatefulWidget {
 
 class _PickupSummarySheetState extends State<PickupSummarySheet> {
   String  selectedPaymentMethod = 'Cash';
+  int     _resicoinsUsed = 0;
   bool    _isLoading = false;
 
   bool get _isBookEnabled => !_isLoading;
@@ -186,9 +187,11 @@ class _PickupSummarySheetState extends State<PickupSummarySheet> {
         'vehicle_type':              '',
         'price_estimate':            widget.priceTotal,
         'payment_method':            selectedPaymentMethod,
+        'resicoin_used':             _resicoinsUsed,
         'payment_status':            paymentStatus,
         'is_payment_simulated':      isPaymentSimulated,
         'status':                    'pending_acceptance',
+        'rewards_credited':          false,
         'assigned_operator_id':      null,
         'created_at':                FieldValue.serverTimestamp(),
         'updated_at':                FieldValue.serverTimestamp(),
@@ -198,6 +201,28 @@ class _PickupSummarySheetState extends State<PickupSummarySheet> {
       final docRef = await FirebaseFirestore.instance
           .collection('pickup_requests')
           .add(requestData);
+
+      // Potong saldo ResiCoins jika digunakan sebagai metode pembayaran
+      if (_resicoinsUsed > 0) {
+        try {
+          await FirebaseFirestore.instance
+              .collection('users')
+              .doc(uid)
+              .update({'resicoin_balance': FieldValue.increment(-_resicoinsUsed)});
+          await FirebaseFirestore.instance
+              .collection('resicoin_transactions')
+              .add({
+            'user_id':    uid,
+            'type':       'spend_pickup',
+            'amount':     _resicoinsUsed,
+            'status':     'completed',
+            'request_id': docRef.id,
+            'created_at': FieldValue.serverTimestamp(),
+          });
+        } catch (e) {
+          debugPrint('Error memotong saldo ResiCoins: $e');
+        }
+      }
 
       if (mounted) {
         Navigator.of(context).pop();
@@ -247,8 +272,13 @@ class _PickupSummarySheetState extends State<PickupSummarySheet> {
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
       builder: (_) => _PaymentSelectorSheet(
-        currentMethod: selectedPaymentMethod,
-        onSelect:      (m) => setState(() => selectedPaymentMethod = m),
+        currentMethod:        selectedPaymentMethod,
+        currentResicoinsUsed: _resicoinsUsed,
+        priceTotal:           widget.priceTotal,
+        onSelect: (method, coinsUsed) => setState(() {
+          selectedPaymentMethod = method;
+          _resicoinsUsed        = coinsUsed;
+        }),
       ),
     );
   }
@@ -334,8 +364,28 @@ class _PickupSummarySheetState extends State<PickupSummarySheet> {
     );
   }
 
-  // Row pembayaran
+  // Row pembayaran — ikon dan teks disesuaikan dengan metode terpilih
   Widget _buildPaymentRow() {
+    final bool usesCoins  = _resicoinsUsed > 0;
+    
+    // Ikon general untuk row pembayaran
+    final IconData paymentIcon = Icons.payment_outlined;
+
+    String displayMethod;
+    if (usesCoins) {
+      if (selectedPaymentMethod == 'ResiCoins') {
+        displayMethod = 'ResiCoins $_resicoinsUsed';
+      } else if (selectedPaymentMethod.startsWith('ResiCoins+')) {
+        final primary = selectedPaymentMethod.substring('ResiCoins+'.length);
+        final remaining = widget.priceTotal - _resicoinsUsed;
+        displayMethod = 'ResiCoins $_resicoinsUsed + $primary ${formatRupiah(remaining)}';
+      } else {
+        displayMethod = selectedPaymentMethod;
+      }
+    } else {
+      displayMethod = selectedPaymentMethod;
+    }
+
     return InkWell(
       onTap: _showPaymentSelector,
       splashColor: const Color(0x0A5DA1D2),
@@ -351,7 +401,7 @@ class _PickupSummarySheetState extends State<PickupSummarySheet> {
                 color: const Color(0xFFF0F7FF),
                 borderRadius: BorderRadius.circular(10),
               ),
-              child: const Icon(Icons.payment_outlined, size: 24, color: _kBlue),
+              child: Icon(paymentIcon, size: 24, color: _kBlue),
             ),
             const SizedBox(width: 14),
             Expanded(
@@ -359,12 +409,12 @@ class _PickupSummarySheetState extends State<PickupSummarySheet> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   const Text(
-                    "Metode Pembayaran",
+                    'Metode Pembayaran',
                     style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: Color(0xFF1A1A1A)),
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    selectedPaymentMethod,
+                    displayMethod,
                     style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w400, color: Color(0xFF888888)),
                   ),
                 ],
@@ -445,22 +495,32 @@ class _PickupSummarySheetState extends State<PickupSummarySheet> {
 class _PaymentSelectorSheet extends StatefulWidget {
   const _PaymentSelectorSheet({
     required this.currentMethod,
+    required this.currentResicoinsUsed,
+    required this.priceTotal,
     required this.onSelect,
   });
 
-  final String                currentMethod;
-  final void Function(String) onSelect;
+  final String                     currentMethod;
+  final int                        currentResicoinsUsed;
+  final int                        priceTotal;
+  final void Function(String, int) onSelect;
 
   @override
   State<_PaymentSelectorSheet> createState() => _PaymentSelectorSheetState();
 }
 
 class _PaymentSelectorSheetState extends State<_PaymentSelectorSheet> {
-  late String _selected;
+  // Toggle penggunaan ResiCoins sebagai metode pembayaran
+  bool    _useResicoins = false;
+  // Metode primer (Cash / QRIS) — nullable jika belum dipilih
+  String? _primaryMethod;
+  // Saldo ResiCoins aktual yang diambil dari Firestore
+  int     _resicoinsBalance = 0;
+  bool    _isLoadingBalance = true;
 
-  static const List<_PaymentOption> _activeMethods = [
+  static const List<_PaymentOption> _primaryMethods = [
     _PaymentOption(label: 'Cash', subLabel: '', icon: Icons.payments_outlined),
-    _PaymentOption(label: 'QRIS', subLabel: "Pindai kode QR pengemudi untuk membayar", icon: Icons.qr_code_2_outlined),
+    _PaymentOption(label: 'QRIS', subLabel: 'Pindai kode QR pengemudi untuk membayar', icon: Icons.qr_code_2_outlined),
   ];
 
   static const List<_PaymentOption> _additionalMethods = [
@@ -471,7 +531,65 @@ class _PaymentSelectorSheetState extends State<_PaymentSelectorSheet> {
   @override
   void initState() {
     super.initState();
-    _selected = widget.currentMethod;
+    // Inisialisasi state dari pilihan sebelumnya
+    _useResicoins = widget.currentResicoinsUsed > 0;
+    if (widget.currentMethod == 'ResiCoins') {
+      _primaryMethod = null;
+    } else if (widget.currentMethod.startsWith('ResiCoins+')) {
+      _primaryMethod = widget.currentMethod.substring('ResiCoins+'.length);
+    } else if (widget.currentMethod.isNotEmpty) {
+      _primaryMethod = widget.currentMethod;
+    } else {
+      _primaryMethod = 'Cash';
+    }
+    _fetchBalance();
+  }
+
+  // Mengambil saldo ResiCoins user dari Firestore
+  Future<void> _fetchBalance() async {
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid == null) {
+      if (mounted) setState(() { _resicoinsBalance = 0; _isLoadingBalance = false; });
+      return;
+    }
+    try {
+      final doc = await FirebaseFirestore.instance.collection('users').doc(uid).get();
+      final balance = (doc.data()?['resicoin_balance'] as num?)?.toInt() ?? 0;
+      if (mounted) setState(() { _resicoinsBalance = balance; _isLoadingBalance = false; });
+    } catch (_) {
+      if (mounted) setState(() { _resicoinsBalance = 0; _isLoadingBalance = false; });
+    }
+  }
+
+  // Sisa pembayaran setelah dikurangi koin (0 jika koin cukup)
+  int get _remainingAfterCoins =>
+      _useResicoins ? (widget.priceTotal - _resicoinsBalance).clamp(0, widget.priceTotal) : widget.priceTotal;
+
+  // Jumlah koin yang benar-benar digunakan (tidak melebihi total harga)
+  int get _coinsToUse =>
+      _useResicoins ? _resicoinsBalance.clamp(0, widget.priceTotal) : 0;
+
+  // Validasi tombol Lanjutkan
+  bool get _canProceed {
+    if (!_useResicoins) return _primaryMethod != null;
+    if (_resicoinsBalance >= widget.priceTotal) return true; // koin cukup, tidak perlu primer
+    return _primaryMethod != null; // koin tidak cukup: wajib pilih metode pelengkap
+  }
+
+  // Konfirmasi dan kembalikan hasil ke parent
+  void _onConfirm() {
+    final String method;
+    final int coinsUsed = _coinsToUse;
+
+    if (!_useResicoins) {
+      method = _primaryMethod ?? 'Cash';
+    } else if (_resicoinsBalance >= widget.priceTotal) {
+      method = 'ResiCoins';
+    } else {
+      method = 'ResiCoins+${_primaryMethod ?? 'Cash'}';
+    }
+    widget.onSelect(method, coinsUsed);
+    Navigator.of(context).pop();
   }
 
   @override
@@ -500,9 +618,11 @@ class _PaymentSelectorSheetState extends State<_PaymentSelectorSheet> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('Pilih Metode Pembayaran', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Color(0xFF1A1A1A))),
+                        Text('Pilih Metode Pembayaran',
+                            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Color(0xFF1A1A1A))),
                         SizedBox(height: 4),
-                        Text('Pilih bagaimana Anda ingin membayar penjemputan ini.', style: TextStyle(fontSize: 13, color: Color(0xFF888888), height: 1.45)),
+                        Text('Pilih bagaimana Anda ingin membayar penjemputan ini.',
+                            style: TextStyle(fontSize: 13, color: Color(0xFF888888), height: 1.45)),
                       ],
                     ),
                   ),
@@ -519,24 +639,37 @@ class _PaymentSelectorSheetState extends State<_PaymentSelectorSheet> {
               ),
             ),
             const SizedBox(height: 20),
+
+            // ── Bagian ResiCoins dengan toggle ────────────────────────────────
             _buildResiCoinsSection(),
             const SizedBox(height: 20),
-            _buildSectionLabel(title: 'Metode Pembayaran', subtitle: 'Pilih metode pembayaran utama Anda.'),
+
+            // ── Metode Pembayaran Primer ──────────────────────────────────────
+            _buildSectionLabel(
+              title: (_useResicoins && _remainingAfterCoins == 0)
+                  ? 'Metode Pembayaran (Opsional)'
+                  : 'Metode Pembayaran',
+              subtitle: (_useResicoins && _remainingAfterCoins > 0)
+                  ? 'Melunasi Rp${_formatRupiah(_remainingAfterCoins)} dari metode lain.'
+                  : 'Pilih metode pembayaran utama Anda.',
+            ),
             const SizedBox(height: 8),
             const Divider(height: 1, thickness: 1, color: Color(0xFFE8E8E8)),
-            ..._activeMethods.map((option) {
-              final bool isActive = _selected == option.label;
+            ..._primaryMethods.map((option) {
+              final bool isActive = _primaryMethod == option.label;
               return Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  _buildActiveRow(option: option, isActive: isActive),
-                  if (option != _activeMethods.last)
+                  _buildPrimaryRow(option: option, isActive: isActive),
+                  if (option != _primaryMethods.last)
                     const Divider(height: 1, thickness: 1, color: Color(0xFFE8E8E8)),
                 ],
               );
             }),
             const Divider(height: 1, thickness: 1, color: Color(0xFFE8E8E8)),
             const SizedBox(height: 20),
+
+            // ── Metode Tambahan (non-aktif) ───────────────────────────────────
             _buildSectionLabel(title: 'Metode Tambahan', subtitle: null),
             const SizedBox(height: 8),
             const Divider(height: 1, thickness: 1, color: Color(0xFFE8E8E8)),
@@ -550,12 +683,14 @@ class _PaymentSelectorSheetState extends State<_PaymentSelectorSheet> {
             )),
             const Divider(height: 1, thickness: 1, color: Color(0xFFE8E8E8)),
             const SizedBox(height: 20),
+
+            // ── Tombol Lanjutkan ─────────────────────────────────────────────
             Padding(
               padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
               child: GradientContinueButton(
                 label: 'Lanjutkan',
-                isEnabled: true,
-                onPressed: () { widget.onSelect(_selected); Navigator.of(context).pop(); },
+                isEnabled: _canProceed,
+                onPressed: _onConfirm,
               ),
             ),
           ],
@@ -564,56 +699,110 @@ class _PaymentSelectorSheetState extends State<_PaymentSelectorSheet> {
     );
   }
 
+  // ── Widget ResiCoins dengan toggle ────────────────────────────────────────
   Widget _buildResiCoinsSection() {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 24),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
+    final bool hasSufficient    = _resicoinsBalance >= widget.priceTotal;
+    final bool showInsufficient = _useResicoins && !hasSufficient;
+    final bool showSufficient   = _useResicoins && hasSufficient;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        InkWell(
+          onTap: _isLoadingBalance ? null : () => setState(() => _useResicoins = !_useResicoins),
+          splashColor: const Color(0x0A5DA1D2),
+          highlightColor: const Color(0x055DA1D2),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 200),
             decoration: BoxDecoration(
-              color: const Color(0xFFF8F8F8),
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: const Color(0xFFE8E8E8), width: 1.2),
+              color: _useResicoins ? const Color(0xFFF0F7FF) : Colors.transparent,
+              border: Border(left: BorderSide(color: _useResicoins ? _kBlue : Colors.transparent, width: 3)),
             ),
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-            child: Row(
-              children: [
-                Container(
-                  width: 40, height: 40,
-                  decoration: BoxDecoration(color: const Color(0xFFFFF8E7), borderRadius: BorderRadius.circular(10)),
-                  child: const Icon(Icons.monetization_on_outlined, size: 22, color: Color(0xFFE8A020)),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text('ResiCoins', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: Color(0xFF1A1A1A))),
-                      const SizedBox(height: 2),
-                      Text('Saldo: 0', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: Colors.grey.shade600)),
-                      const SizedBox(height: 2),
-                      Text('Otomatis diterapkan. Matikan di pengaturan', style: TextStyle(fontSize: 11, fontStyle: FontStyle.italic, color: Colors.grey.shade500, height: 1.3)),
-                    ],
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(21, 16, 24, 16),
+              child: Row(
+                children: [
+                  Container(
+                    width: 44, height: 44,
+                    decoration: BoxDecoration(
+                      color: _useResicoins ? const Color(0xFFDDEEF9) : const Color(0xFFF5F5F5),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Icon(
+                      Icons.toll_rounded,
+                      size: 24,
+                      color: _useResicoins ? _kBlue : Colors.grey.shade500,
+                    ),
                   ),
-                ),
-                GestureDetector(
-                  onTap: () {},
-                  child: Icon(Icons.info_outline_rounded, size: 20, color: Colors.grey.shade400),
-                ),
-              ],
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'ResiCoins',
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: _useResicoins ? FontWeight.w700 : FontWeight.w500,
+                            color: _useResicoins ? const Color(0xFF1A1A1A) : const Color(0xFF3A3A3A),
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        if (_isLoadingBalance)
+                          Text('Memuat saldo...', style: TextStyle(fontSize: 12, color: Colors.grey.shade500))
+                        else
+                          Text(
+                            'Saldo: $_resicoinsBalance koin (Rp${_formatRupiah(_resicoinsBalance)})',
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: showInsufficient ? const Color(0xFFE57373) : (_useResicoins ? _kBlue : const Color(0xFF888888)),
+                            ),
+                          ),
+                        if (showInsufficient) ...[
+                          const SizedBox(height: 3),
+                          Text(
+                            'Sisa yang harus dibayar: Rp${_formatRupiah(_remainingAfterCoins)}. Pilih metode pembayaran lain untuk digabung',
+                            style: const TextStyle(fontSize: 11, color: Color(0xFFE57373), height: 1.35),
+                          ),
+                        ] else if (showSufficient) ...[
+                          const SizedBox(height: 3),
+                          const Text(
+                            'Pesanan dibayar penuh dengan ResiCoins ✓',
+                            style: TextStyle(fontSize: 11, color: Color(0xFF66B054), height: 1.35),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  AnimatedContainer(
+                    duration: const Duration(milliseconds: 200),
+                    width: 42, height: 24,
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(12),
+                      color: _useResicoins ? _kBlue : Colors.grey.shade300,
+                    ),
+                    child: Stack(
+                      children: [
+                        AnimatedPositioned(
+                          duration: const Duration(milliseconds: 200),
+                          curve: Curves.easeInOut,
+                          left: _useResicoins ? 20 : 2,
+                          top: 2,
+                          child: Container(
+                            width: 20, height: 20,
+                            decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
             ),
-          ),
-          const SizedBox(height: 8),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 2),
-            child: Text(
-              '1 Resika Coin sama dengan Rp1. Anda dapat menggabungkan Resika Coins dengan metode pembayaran lain untuk transaksi Anda.',
-              style: TextStyle(fontSize: 11, color: Colors.grey.shade500, height: 1.45),
-            ),
-          ),
-        ],
-      ),
+          )
+        )
+      ],
     );
   }
 
@@ -633,9 +822,12 @@ class _PaymentSelectorSheetState extends State<_PaymentSelectorSheet> {
     );
   }
 
-  Widget _buildActiveRow({required _PaymentOption option, required bool isActive}) {
+  // Baris metode primer — klik untuk toggle (pilih/batalkan)
+  Widget _buildPrimaryRow({required _PaymentOption option, required bool isActive}) {
     return InkWell(
-      onTap: () => setState(() => _selected = option.label),
+      onTap: () => setState(() {
+        _primaryMethod = isActive ? null : option.label;
+      }),
       splashColor: const Color(0x0A5DA1D2),
       highlightColor: const Color(0x055DA1D2),
       child: AnimatedContainer(
@@ -733,6 +925,18 @@ class _PaymentSelectorSheetState extends State<_PaymentSelectorSheet> {
       ),
     );
   }
+
+  String _formatRupiah(int price) {
+    if (price == 0) return '0';
+    final s      = price.toString();
+    final buf    = StringBuffer();
+    final offset = s.length % 3;
+    for (int i = 0; i < s.length; i++) {
+      if (i != 0 && (i - offset) % 3 == 0) buf.write('.');
+      buf.write(s[i]);
+    }
+    return buf.toString();
+  }
 }
 
 // Model data opsi metode pembayaran
@@ -742,3 +946,7 @@ class _PaymentOption {
   final IconData icon;
   final String   subLabel;
 }
+
+
+
+

@@ -137,14 +137,17 @@ Tombol ini juga dipakai di `LoginScreen` dengan label `'Login'` dan di berbagai 
 
 **File:** `lib/widgets/resika_text_field.dart`
 
-Input field standar yang dipakai di seluruh layar form (login, sign up, biodata). Menerima:
-- `label`: teks di atas field
+Input field standar yang dipakai di seluruh layar form (login, sign up, biodata). Parameter yang diterima:
+- `label`: teks di atas field (opsional)
 - `hintText`: placeholder di dalam field
 - `controller`: `TextEditingController`
 - `keyboardType`: jenis keyboard opsional
 - `obscureText`: untuk field password
+- `suffix`: widget di ujung kanan field (opsional)
+- `inputFormatters`: formatter input opsional
+- `onChanged`: callback saat teks berubah (opsional)
 
-Karena field password juga butuh tombol show/hide, `ResikaTextField` dipakai di dalam `Stack` dan tombol ikon ditaruh sebagai layer di atas menggunakan `Positioned`. Tidak ada parameter built-in untuk suffix icon, tapi pola Stack ini sudah terbukti cukup di `LoginScreen` dan `SignUpPasswordScreen`.
+Karena field password juga butuh tombol show/hide, `ResikaTextField` dipakai dalam `Stack` dan tombol ikon ditaruh sebagai layer di atas menggunakan `Positioned`. Untuk kasus yang lebih sederhana, parameter `suffix` bisa digunakan langsung.
 
 ---
 
@@ -203,8 +206,6 @@ Bottom sheet kedua yang muncul di atas `PickupSummarySheet` saat pengguna menget
 | Pick Up Truck | `Icons.local_shipping` | Pickup within 1–2 hours |
 | Container Truck | `Icons.fire_truck` | Pickup within 2–4 hours |
 
-Catatan: nama kendaraan di kode adalah "3 Wheeler", bukan "Motor" seperti yang mungkin tertulis di dokumen lain.
-
 **`_PaymentSelectorSheet` (inner bottom sheet)**
 Bottom sheet ketiga untuk memilih metode pembayaran. Tiga opsi: Cash, Bank Transfer, dan E-Wallet. Default terpilih adalah Cash. Untuk Bank Transfer dan E-Wallet, ada label kecil "(simulated)" di bawah nama metode untuk menandai bahwa proses pembayarannya tidak melewati API bank sungguhan.
 
@@ -257,11 +258,11 @@ Error ditampilkan di dalam layar, tepat di bawah elemen yang relevan, bukan lewa
 
 Layar ini paling banyak komponen visualnya dan punya struktur berlapis yang perlu dipahami sebelum memodifikasinya:
 
-**Header gradien (full-width):** `Container` dengan `LinearGradient` biru ke hijau, menampung `SafeArea` supaya tidak ketabrak status bar. Di dalamnya ada avatar profil, sapaan pengguna ("Good morning, [nama]"), ikon notifikasi (belum fungsional, ada TODO), dan baris alamat. Padding dalam header adalah `fromLTRB(20, 12, 20, 24)`.
+**Header gradien (full-width):** `Container` dengan `LinearGradient` biru ke hijau, menampung `SafeArea` supaya tidak ketabrak status bar. Di dalamnya ada avatar profil, sapaan pengguna ("Good morning, [nama]"), ikon notifikasi (belum fungsional, ada TODO), dan baris alamat. Padding dalam header adalah `fromLTRB(20, 12, 20, 24)`. Data pengguna (nama, alamat) diambil secara real-time via stream Firestore.
 
 **Search bar:** Secara visual terlihat seperti input field yang bisa diketik, tapi sebenarnya `readOnly: true`. Ketika diketuk, ia memanggil `showSearch()` dengan `_ServiceSearchDelegate`. Ini adalah pola umum di Flutter untuk search overlay.
 
-**Banner carousel:** `PageView` tinggi 172px, padding horizontal 20px, radius 16px. Memuat gambar dari Unsplash via URL jaringan. Ada gradient overlay hitam di bawah setiap gambar untuk membuat label tag terbaca. Dot indicator di bawah carousel dianimasikan dengan `AnimatedContainer` (280ms).
+**Banner carousel:** `PageView` tinggi 172px, padding horizontal 20px, radius 16px. Memuat gambar dari **aset lokal** (`assets/banner/`) dalam format **WebP** menggunakan `Image.asset()`. Ada gradient overlay hitam di bawah setiap gambar untuk membuat label tag terbaca. Dot indicator di bawah carousel dianimasikan dengan `AnimatedContainer` (280ms).
 
 **Service grid:** `GridView.count` dengan 2 kolom, mainAxisSpacing dan crossAxisSpacing masing-masing 12px, `childAspectRatio: 1.0` (kartu persegi). Setiap kartu memakai `Material` + `InkWell` agar ada ripple effect saat diketuk. Gambar ikon dari `assets/icons/` ditampilkan sebesar 80x80px di tengah kartu, dengan label teks 13px w600 di bawahnya.
 
@@ -274,6 +275,7 @@ NavBar dikustomisasi dari nol, tidak memakai `BottomNavigationBar` bawaan Flutte
 - `Stack` di atas `IndexedStack` (untuk menjaga state tiap tab)
 - NavBar di-`Positioned` di bawah, `bottom: safeAreaInset + 12`
 - Latar NavBar: `Colors.grey.shade200` dengan opacity 0.85 dan radius 50px (lingkaran penuh)
+- NavBar memiliki notch (lekukan ke atas) di posisi tengah menggunakan `ClipPath` dengan `_SemicircleNotchClipper`
 - Tiap tab: `AnimatedContainer` 56x56px berbentuk lingkaran
 - Tab aktif: gradien biru-hijau dengan box shadow
 - Tab tidak aktif: solid putih tanpa shadow
@@ -301,20 +303,28 @@ Konsistensi pola ini membuat pengguna tidak perlu beradaptasi ulang saat berpind
 
 | File | Label Tampil | Dipakai di |
 |---|---|---|
-| `pick_up.png` | Pick up | Kartu grid HomeScreen |
+| `pick_up.png` | Pick Up | Kartu grid HomeScreen |
 | `recycling.png` | Recycling | Kartu grid HomeScreen |
 | `resi_coins.png` | ResiCoins | Kartu grid HomeScreen |
+| `waste_bank.png` | Waste Bank | Kartu grid HomeScreen |
 | `green_tips.png` | Green Tips | Kartu grid HomeScreen |
+| `Logo Resika App.png` | — | Logo aplikasi |
 
 Ukuran render: 80x80px dengan `BoxFit.contain`. Tidak dipakai di NavBar.
 
-### 9.2 Folder `iconpendukung/` (Sumber Asli)
+### 9.2 Gambar Banner Lokal (assets/banner/)
 
-Folder di root project yang berisi versi asli keempat file PNG di atas sebelum di-rename dan dipindahkan. Nama filenya masih menggunakan spasi ("Green Tips.png", "Pick Up.png", dst.) sehingga tidak bisa langsung didaftarkan di `pubspec.yaml`. Folder ini tidak direferensikan dari kode manapun dan perlu dihapus (task `[ ]` masih terbuka di `TODO.md`).
+Banner carousel di HomeScreen memuat gambar dari **aset lokal** (`assets/banner/`) menggunakan `Image.asset()`. Tidak ada ketergantungan pada URL jaringan.
 
-### 9.3 Gambar Banner (URL Jaringan)
+| File | Konten |
+|---|---|
+| `gambardaurulang.webp` | Tema daur ulang |
+| `gambargogreen.webp` | Tema go green |
+| `gambarlingkungan.webp` | Tema lingkungan |
+| `gambarsampahplastik.webp` | Tema sampah plastik |
+| `gambarzerowaste.webp` | Tema zero waste |
 
-Banner carousel di HomeScreen memuat gambar dari Unsplash via `Image.network`. Ini berarti gambar tidak tersedia saat offline, dan ada fallback: gradient biru-hijau dengan ikon `Icons.image_outlined` di tengahnya jika gambar gagal dimuat.
+Karena gambar bersifat lokal, banner tetap tampil dengan baik meskipun perangkat tidak terhubung ke internet.
 
 ---
 
@@ -328,9 +338,7 @@ Ini bukan daftar bug, tapi catatan desain dan teknis yang ada di kondisi Wave 1 
 | Token tipografi | Nilai `fontSize` ditulis langsung di setiap widget | Buat `TextStyle` terpusat atau extension untuk skala teks |
 | Tombol notifikasi | Ada di header HomeScreen, belum fungsional | Sambungkan ke layar notifikasi (Wave berikutnya) |
 | Tombol Help | `ResikaHelpButton` terpasang di setiap layar form tapi callbacknya kosong | Sambungkan ke halaman FAQ atau bottom sheet bantuan |
-| Folder `iconpendukung/` | Masih ada di root project, tidak direferensikan kode manapun | Hapus folder ini setelah tidak diperlukan lagi |
-| `pickup_checkout_screen.dart` | File ada sebagai placeholder, belum aktif sebagai tujuan navigasi | Tentukan: kembangkan sebagai layar review/checkout atau hapus jika tidak dipakai |
-| `pickup_confirmation_screen.dart` | File ada sebagai placeholder, belum aktif sebagai tujuan navigasi | Tentukan: kembangkan atau hapus jika tidak dipakai |
+| `green_tips_screen.dart` | File ada sebagai placeholder | Kembangkan dengan fetch data dari Firestore collection `green_tips` |
 
 ---
 

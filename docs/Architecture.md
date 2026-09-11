@@ -29,10 +29,12 @@ Dua layanan cloud yang berfungsi sebagai backend:
 - **Firebase** (Google): menangani autentikasi pengguna, database Firestore, dan push notification via FCM.
 - **Supabase**: menangani penyimpanan file foto sampah dan foto profil, menggantikan Firebase Storage yang membutuhkan Blaze Plan (kartu kredit).
 
-**Lapisan Cloud Function**
-Logika bisnis yang kritis dan tidak boleh dijalankan dari client diletakkan di Firebase Cloud Functions. Ini mencakup validasi PIN, update saldo ResiCoin, perhitungan eco score, dan transfer koin antar pengguna.
+**Lapisan Service (Client-Side)**
+Logika bisnis yang lebih kompleks dipisahkan ke dalam kelas service di `lib/services/`. Di Wave 1, ada dua service:
+- `TrackingSimulator`: mengelola simulasi pergerakan kendaraan di background dengan multi-timer asinkron.
+- `RecyclingRewardService`: memproses reward daur ulang secara atomik via Firestore Transaction, sebagai pengganti sementara Cloud Function yang belum di-deploy.
 
-Pemisahan ini penting karena: jika semua logika dijalankan langsung dari Flutter, kode di dalam APK bisa diekstrak dan dimanipulasi. Dengan memindahkan validasi kritis ke Cloud Function, keamanan data tetap terjaga meskipun APK berhasil di-decompile.
+Pemisahan ini penting agar logika yang kompleks tidak tercampur dengan kode UI layar.
 
 ---
 
@@ -41,65 +43,71 @@ Pemisahan ini penting karena: jika semua logika dijalankan langsung dari Flutter
 ```
 resika_app/
 ├── lib/
-│   ├── main.dart                    <- Entry point: inisialisasi Firebase + Supabase, router sesi via authStateChanges
-│   ├── firebase_options.dart        <- Konfigurasi Firebase per platform (auto-generated)
-│   ├── services/                    <- Service & Background Logic
-│   │   └── tracking_simulator.dart  <- Simulator GPS bolak-balik TPS-User, background listener, multi-timer
-│   ├── screens/                     <- Semua layar aplikasi (View + Logic) — 30 file
+│   ├── main.dart                     <- Entry point: inisialisasi Firebase + Supabase, router sesi via authStateChanges
+│   ├── firebase_options.dart         <- Konfigurasi Firebase per platform (auto-generated)
+│   ├── services/                     <- Service & Background Logic — 2 file
+│   │   ├── tracking_simulator.dart   <- Simulator GPS bolak-balik TPS-User, background listener, multi-timer
+│   │   └── recycling_reward_service.dart <- Firestore Transaction atomik untuk reward daur ulang
+│   ├── screens/                      <- Semua layar aplikasi (View + Logic) — 32 file
 │   │   ├── onboarding_screen.dart
-│   │   ├── sign_up_login_sheet.dart <- Bottom sheet dari Onboarding (entry point sign up #1)
+│   │   ├── sign_up_login_sheet.dart  <- Bottom sheet dari Onboarding (entry point sign up #1)
 │   │   ├── role_selection_screen.dart <- Menampilkan 3 role; hanya Resident yang enabled
 │   │   ├── sign_up_phone_screen.dart
-│   │   ├── sign_up_otp_screen.dart  <- OTP simulasi; kode digenerate random & dioper via constructor
+│   │   ├── sign_up_otp_screen.dart   <- OTP simulasi; kode digenerate random & dioper via constructor
 │   │   ├── sign_up_email_screen.dart
 │   │   ├── sign_up_password_screen.dart
 │   │   ├── sign_up_pin_screen.dart   <- Buat PIN 6-digit (SHA-256 hash → Firestore pin_hash), single-screen 2 langkah
 │   │   ├── verify_success_screen.dart
-│   │   ├── login_screen.dart        <- Entry point sign up #2 via tombol "Create New Account"
+│   │   ├── login_screen.dart         <- Entry point sign up #2 via tombol "Create New Account"
 │   │   ├── login_success_screen.dart
 │   │   ├── complete_biodata_screen.dart
+│   │   ├── personal_info_screen.dart <- Layar edit informasi personal pengguna
 │   │   ├── setting_goals_screen.dart
 │   │   ├── main_navigation_screen.dart <- 3 Tab Navigasi, inisialisasi listener global tracking
-│   │   ├── home_screen.dart
-│   │   ├── activity_screen.dart     <- 3 Tab (Riwayat, Proses, Jadwal) dengan filter kendaraan & status
-│   │   ├── profile_screen.dart      <- Placeholder Profil
+│   │   ├── home_screen.dart          <- Beranda: header gradien realtime, banner lokal WebP, grid layanan, search
+│   │   ├── activity_screen.dart      <- 3 Tab (Riwayat, Proses, Jadwal) dengan filter kendaraan & status
+│   │   ├── profile_screen.dart       <- Placeholder Profil
 │   │   ├── waste_bank_directory_screen.dart
 │   │   ├── waste_bank_full_map_screen.dart
 │   │   ├── pickup_waste_screen.dart
 │   │   ├── pickup_location_screen.dart
 │   │   ├── pickup_address_map_screen.dart <- Peta interaktif pemilihan alamat (Nominatim geocoding, GPS, reverse geocoding)
-│   │   ├── pickup_checkout_screen.dart   <- Placeholder checkout (file ada, belum menjadi tujuan navigasi aktif)
-│   │   ├── pickup_confirmation_screen.dart <- Placeholder konfirmasi (file ada, belum menjadi tujuan navigasi aktif)
 │   │   ├── pickup_booking_success_screen.dart <- Status pending_acceptance real-time via StreamBuilder
-│   │   ├── live_tracking_screen.dart <- Peta pelacakan real-time, rute dinamis, dialog pembatalan
-│   │   ├── recycling_screen.dart    <- Daur ulang: level progress per-level, FAB buka kamera, upload foto ke Supabase, simpan ke `recycling_reports`
-│   │   ├── recycling_report_screen.dart <- Formulir laporan: foto fullscreen + card overlay (dropdown kategori 7 jenis, deskripsi opsional)
+│   │   ├── live_tracking_screen.dart  <- Peta pelacakan real-time, rute dinamis, dialog pembatalan
+│   │   ├── recycling_screen.dart     <- Level progress per-level, FAB kamera, indikator daur ulang per level
+│   │   ├── recycling_report_screen.dart <- Formulir laporan: foto fullscreen + card overlay (dropdown 7 kategori)
 │   │   ├── recycling_pending_screen.dart <- Status verifikasi real-time via StreamBuilder (pending/approved/rejected)
-│   │   ├── resi_coin_screen.dart    <- Saldo ResiCoin (realtime stream), breakdown per kategori, riwayat transaksi (resicoin_transactions)
-│   │   ├── voucher_screen.dart      <- Daftar voucher aktif dari `vouchers`, penukaran koin dengan Firestore Transaction
+│   │   ├── resi_coin_screen.dart     <- Saldo ResiCoin (realtime stream), breakdown per kategori, riwayat transaksi
+│   │   ├── voucher_screen.dart       <- Daftar voucher aktif dari `vouchers`, penukaran koin dengan Firestore Transaction
 │   │   ├── transfer_resicoin_screen.dart <- Transfer koin antar pengguna via nomor HP, Firestore Transaction atomik
-│   │   ├── sign_up_pin_screen.dart  <- Buat PIN 6-digit (SHA-256) pada alur registrasi, disisipkan sebelum VerifySuccessScreen
-│   │   └── green_tips_screen.dart  <- Placeholder
-│   └── widgets/                     <- Komponen UI reusable — 7 file
+│   │   └── green_tips_screen.dart   <- Placeholder
+│   └── widgets/                      <- Komponen UI reusable — 7 file
 │       ├── gradient_continue_button.dart
 │       ├── resika_text_field.dart
 │       ├── resika_page_header.dart
 │       ├── resika_back_button.dart
 │       ├── resika_help_button.dart
 │       ├── resika_selectable_option.dart
-│       └── pickup_summary_sheet.dart <- PickupSummarySheet, _VehicleSelectorSheet, _PaymentSelectorSheet
+│       └── pickup_summary_sheet.dart  <- PickupSummarySheet, _VehicleSelectorSheet, _PaymentSelectorSheet
 ├── assets/
-│   └── icons/                       <- File ikon layanan di HomeScreen (5 file PNG)
-│       ├── Logo Resika App.png
-│       ├── pick_up.png
-│       ├── recycling.png
-│       ├── resi_coins.png
-│       └── green_tips.png
-├── android/                         <- Konfigurasi platform Android
-├── ios/                             <- Konfigurasi platform iOS
-├── pubspec.yaml                     <- Dependency management
-├── firebase.json                    <- Konfigurasi Firebase CLI
-└── analysis_options.yaml            <- Aturan lint Dart
+│   ├── icons/                        <- Ikon layanan di HomeScreen (6 file PNG)
+│   │   ├── Logo Resika App.png
+│   │   ├── pick_up.png
+│   │   ├── recycling.png
+│   │   ├── resi_coins.png
+│   │   ├── waste_bank.png
+│   │   └── green_tips.png
+│   └── banner/                       <- Gambar banner carousel lokal (5 file WebP)
+│       ├── gambardaurulang.webp
+│       ├── gambargogreen.webp
+│       ├── gambarlingkungan.webp
+│       ├── gambarsampahplastik.webp
+│       └── gambarzerowaste.webp
+├── android/                          <- Konfigurasi platform Android
+├── ios/                              <- Konfigurasi platform iOS
+├── pubspec.yaml                      <- Dependency management
+├── firebase.json                     <- Konfigurasi Firebase CLI
+└── analysis_options.yaml             <- Aturan lint Dart
 ```
 
 Pemisahan `screens/` dan `widgets/` mengikuti prinsip reusability yang sederhana: kalau sebuah komponen UI muncul di lebih dari satu layar, ia dipindahkan ke `widgets/`. Kalau hanya dipakai di satu layar, ia tetap berada di dalam file screen yang bersangkutan sebagai widget private.
@@ -129,6 +137,8 @@ Pemisahan `screens/` dan `widgets/` mengikuti prinsip reusability yang sederhana
 | `latlong2` | ^0.9.1 | Representasi koordinat geografis |
 | `image_picker` | ^1.2.3 | Akses kamera dan galeri foto |
 | `http` | ^1.2.2 | HTTP request untuk Nominatim Geocoding API |
+| `crypto` | ^3.0.3 | Hashing SHA-256 untuk PIN pengguna |
+| `cached_network_image` | ^3.4.1 | Cache gambar dari jaringan |
 | `cupertino_icons` | ^1.0.8 | Ikon gaya iOS |
 
 ### Dev Dependency
@@ -155,7 +165,7 @@ void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Future.wait([
     Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform),
-    Supabase.initialize(url: '...', anonKey: '...'),
+    Supabase.initialize(url: '...', publishableKey: '...'),
   ]);
   runApp(const MyApp());
 }
@@ -209,7 +219,7 @@ await FirebaseFirestore.instance.collection('pickup_requests').add({
   'user_id': uid,
   'waste_items': wasteItems,
   'created_at': FieldValue.serverTimestamp(),
-  'status': 'scheduled',
+  'status': 'pending_acceptance',
 });
 ```
 
@@ -262,8 +272,10 @@ Alur ini didesain agar proses upload foto tidak memblokir tampilan. Foto tampil 
 
 5. **RecyclingPendingScreen — Status real-time**: `StreamBuilder` mendengarkan perubahan dokumen `recycling_reports/{reportId}`. Tampilan berubah otomatis saat operator mengubah `verification_status` di Firebase Console:
    - `pending` → icon berputar, teks menunggu
-   - `approved` → animasi checkmark, banner ResiCoin
+   - `approved` → animasi checkmark, banner ResiCoin; `RecyclingRewardService.processApproval()` dipanggil untuk memproses reward secara atomik
    - `rejected` → icon merah, saran mencoba ulang
+
+6. **RecyclingRewardService — Atomik reward**: Satu Firestore Transaction melakukan: baca laporan (guard idempotency), baca data user, hitung level tanaman saat approval, increment `recycling_breakdown[category]`, tambah `resicoin_balance`, update `eco_score`, dan catat ke `resicoin_transactions`. Jika `coin_awarded > 0`, transaksi dibatalkan untuk mencegah reward duplikat.
 
 **Catatan desain penting:** `StackFit.expand` pada `RecyclingReportScreen` memaksa semua child non-positioned meluas ke seluruh layar. Semua widget overlay (header, card bawah) harus dibungkus `Positioned` agar tidak salah posisi akibat `StackFit.expand`.
 
@@ -275,7 +287,9 @@ RecyclingScreen
           ├─ _uploadFoto() → Supabase Storage (background)
           ├─ Dropdown kategori → ModalBottomSheet 7 pilihan
           └─ [Send] → Firestore add() → RecyclingPendingScreen(reportId)
-              └─ StreamBuilder → real-time status verifikasi
+              ├─ StreamBuilder → real-time status verifikasi
+              └─ [approved] → RecyclingRewardService.processApproval()
+                  └─ Firestore Transaction atomik (reward + breakdown + eco_score)
 ```
 
 ---
@@ -290,7 +304,7 @@ Setelah login berhasil, pengguna masuk ke `MainNavigationScreen` yang menjadi sh
 | 1 | Activity | `ActivityScreen` | `Icons.event_note` (Material) | Selesai |
 | 2 | Profile | `ProfileScreen` | `Icons.person` (Material) | Placeholder |
 
-**Catatan tentang ikon NavBar:** file PNG di `assets/icons/` (pick_up.png, recycling.png, dll.) **bukan** ikon yang dipakai di NavBar. Ikon NavBar menggunakan `Icons.*` dari Material Icons, sementara ikon PNG di `assets/icons/` dipakai sebagai ilustrasi pada grid layanan di `HomeScreen`. Ada juga folder `iconpendukung/` di root project yang berisi versi asli file PNG tersebut dengan nama yang masih menggunakan spasi ("Pick Up.png", "Recycling.png"), kemungkinan folder sumber sebelum aset di-rename dan dipindahkan ke `assets/icons/`.
+**Catatan tentang aset:** file PNG di `assets/icons/` (pick_up.png, recycling.png, dll.) **bukan** ikon yang dipakai di NavBar. Ikon NavBar menggunakan `Icons.*` dari Material Icons, sementara ikon PNG di `assets/icons/` dipakai sebagai ilustrasi pada grid layanan di `HomeScreen`.
 
 Layar-layar seperti `WasteBankDirectoryScreen`, `PickupWasteScreen`, dan seterusnya tidak masuk ke dalam tab navigation. Mereka di-push di atas stack navigasi dari dalam `HomeScreen` saat pengguna mengetuk kartu layanan yang bersangkutan.
 
@@ -304,15 +318,15 @@ Security Rules Firestore dikonfigurasi mengikuti prinsip least privilege:
 - Collection `users`: setiap pengguna hanya bisa membaca dan menulis dokumen dengan `userId` miliknya sendiri.
 - Collection `pickup_requests`: pengguna hanya bisa membuat dokumen dengan `user_id` miliknya, dan hanya bisa membaca dokumen miliknya.
 - Collection master data (`waste_banks`, `vouchers`, `level_config`, `green_tips`): bisa dibaca semua pengguna terautentikasi, tapi tidak bisa ditulis dari client.
-- Collection `resicoin_transactions`: hanya bisa ditulis lewat Cloud Function dengan Admin SDK.
+- Collection `resicoin_transactions`: hanya bisa ditulis lewat Cloud Function dengan Admin SDK (atau via `RecyclingRewardService` di Wave 1).
 
 ### Denormalisasi Data
 
 Beberapa field di duplikasi secara sengaja untuk efisiensi baca. Contoh: `user_name` dan `user_phone` di dokumen `pickup_requests` disalin dari collection `users`. Ini adalah praktik umum di Firestore (berbeda dari SQL yang menghindari duplikasi) untuk menghindari multiple read yang mahal saat menampilkan daftar.
 
-### Validasi di Server
+### Validasi di Server (dan Service)
 
-Operasi yang melibatkan uang virtual (ResiCoin) tidak pernah divalidasi murni di client Flutter. Semua transaksi koin, termasuk penambahan dari daur ulang dan transfer antar pengguna, dijalankan lewat Cloud Function yang memiliki akses Admin SDK dan bisa divalidasi dengan aman di sisi server.
+Operasi yang melibatkan uang virtual (ResiCoin) tidak divalidasi murni di client Flutter. Di Wave 1, semua transaksi koin diproses via `RecyclingRewardService` dengan Firestore Transaction yang dilengkapi guard idempotency. Di Wave 2, logika ini akan dipindahkan sepenuhnya ke Cloud Function dengan Admin SDK untuk keamanan yang lebih ketat.
 
 ---
 
@@ -330,6 +344,8 @@ Operasi yang melibatkan uang virtual (ResiCoin) tidak pernah divalidasi murni di
 Arsitektur screen-based yang dipakai di Wave 1 sudah cukup untuk skala MVP, tapi ada beberapa hal yang perlu diperhatikan saat aplikasi berkembang ke Wave berikutnya:
 
 **State Management yang Lebih Terstruktur.** Saat jumlah layar bertambah dan data perlu dibagi antar layar yang tidak memiliki hubungan langsung (misalnya saldo koin yang harus update di beberapa tempat sekaligus), pendekatan oper-lewat-constructor akan mulai terasa kaku. Perpindahan ke **Riverpod** atau **Provider** perlu dipertimbangkan di Wave 2 atau 3.
+
+**Cloud Functions untuk Logika Kritis.** `RecyclingRewardService` dan `transfer_resicoin_screen.dart` saat ini menjalankan Firestore Transaction langsung dari client. Di Wave 2, logika ini sebaiknya dipindahkan ke Cloud Function dengan Admin SDK untuk keamanan yang lebih ketat dan validasi saldo yang tidak bisa dimanipulasi dari APK.
 
 **Repository Pattern untuk Firestore.** Saat ini setiap layar mengakses Firestore langsung. Kalau suatu saat ada kebutuhan untuk testing atau mengganti sumber data, abstraksi lewat repository class akan sangat membantu.
 

@@ -63,6 +63,7 @@ class _SignUpPasswordScreenState extends State<SignUpPasswordScreen> {
         'resicoin_balance': 0,
         'eco_score': 0,
         'recycling_level': 1,
+        'recycling_breakdown': <String, dynamic>{},
       });
 
       if (!mounted) return;

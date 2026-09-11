@@ -52,6 +52,17 @@ class _ActivityScreenState extends State<ActivityScreen>
   void initState() {
     super.initState();
     _tabController = TabController(length: 3, vsync: this);
+    // Dengarkan perubahan tab untuk rebuild chip filter dan reset filterDone
+    _tabController.addListener(() {
+      if (_tabController.indexIsChanging) {
+        setState(() {
+          // Reset filter status saat user meninggalkan tab Riwayat
+          if (_tabController.index != 0) {
+            _filterDone = null;
+          }
+        });
+      }
+    });
   }
 
   @override
@@ -208,18 +219,20 @@ class _ActivityScreenState extends State<ActivityScreen>
                   emptyLabel: 'Belum ada riwayat pickup.',
                 ),
                 // Tab 2: Proses (Process - In Process)
+                // filterDone tidak relevan di tab ini, selalu null
                 _PickupList(
                   query: _buildQuery(),
                   tabStatuses: const ['in_process'],
-                  filterDone: _filterDone,
+                  filterDone: null,
                   selectedVehicles: _selectedVehicles,
                   emptyLabel: 'Tidak ada pickup yang sedang diproses.',
                 ),
                 // Tab 3: Jadwal (Schedule - Draft, Scheduled, Pending Acceptance)
+                // filterDone tidak relevan di tab ini, selalu null
                 _PickupList(
                   query: _buildQuery(),
                   tabStatuses: const ['draft', 'scheduled', 'pending_acceptance'],
-                  filterDone: _filterDone,
+                  filterDone: null,
                   selectedVehicles: _selectedVehicles,
                   emptyLabel: 'Tidak ada pickup yang dijadwalkan.',
                 ),
@@ -310,37 +323,40 @@ class _ActivityScreenState extends State<ActivityScreen>
               isSelected: _selectedVehicles.contains('Truk Kontainer'),
               onTap: () => _toggleVehicleFilter('Truk Kontainer'),
             ),
-            const SizedBox(width: 8),
-            GestureDetector(
-              onTap: _showStatusFilterSheet,
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(20),
-                  color: _filterDone != null ? _kBlue : const Color(0xFFE8E8E8),
-                ),
-                child: Row(
-                  children: [
-                    Text(
-                      _filterDone == true
-                          ? 'Selesai'
-                          : (_filterDone == false ? 'Tidak Selesai' : 'Status'),
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
+            // Chip filter status hanya ditampilkan di tab Riwayat (index 0)
+            if (_tabController.index == 0) ...[
+              const SizedBox(width: 8),
+              GestureDetector(
+                onTap: _showStatusFilterSheet,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(20),
+                    color: _filterDone != null ? _kBlue : const Color(0xFFE8E8E8),
+                  ),
+                  child: Row(
+                    children: [
+                      Text(
+                        _filterDone == true
+                            ? 'Selesai'
+                            : (_filterDone == false ? 'Tidak Selesai' : 'Status'),
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: _filterDone != null ? Colors.white : Colors.black87,
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                      Icon(
+                        _filterDone != null ? Icons.keyboard_arrow_down : Icons.keyboard_arrow_right,
+                        size: 16,
                         color: _filterDone != null ? Colors.white : Colors.black87,
                       ),
-                    ),
-                    const SizedBox(width: 4),
-                    Icon(
-                      _filterDone != null ? Icons.keyboard_arrow_down : Icons.keyboard_arrow_right,
-                      size: 16,
-                      color: _filterDone != null ? Colors.white : Colors.black87,
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
-            ),
+            ],
           ],
         ),
       ),

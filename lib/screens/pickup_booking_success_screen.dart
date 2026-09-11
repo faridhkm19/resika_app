@@ -43,7 +43,7 @@ class PickupBookingSuccessScreen extends StatelessWidget {
                   Padding(
                     padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
                     child: ResikaPageHeader(
-                      title: isPending ? 'Menunggu Konfirmasi' : 'Booking Dikonfirmasi',
+                      title: 'Penjemputan',
                       onBackPressed: () => Navigator.of(context).maybePop(),
                     ),
                   ),
@@ -66,17 +66,6 @@ class PickupBookingSuccessScreen extends StatelessWidget {
                             textAlign: TextAlign.center,
                           ),
                           const SizedBox(height: 12),
-                          Text(
-                            isPending
-                                ? 'Harap tunggu, operator sedang memproses pesanan Anda.'
-                                : 'Pesanan Anda berhasil dikonfirmasi oleh operator.',
-                            textAlign: TextAlign.center,
-                            style: const TextStyle(
-                              fontSize: 14,
-                              color: Color(0xFF888888),
-                            ),
-                          ),
-                          const SizedBox(height: 24),
                           if (isPending) _buildInfoBanner(),
                           const SizedBox(height: 20),
                           _buildBookingIdCard(),

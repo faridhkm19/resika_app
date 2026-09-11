@@ -64,8 +64,9 @@ Kelompok ini membangun fondasi identitas pengguna, dari pertama kali membuka apl
 
 ### Registrasi
 
-- `✔` UI Sign Up lengkap dan berurutan: Role Selection ke Phone ke OTP simulasi ke Email ke Password
+- `✔` UI Sign Up lengkap dan berurutan: Role Selection ke Phone ke OTP simulasi ke Email ke Password ke PIN 6-digit
 - `✔` Terhubung ke Firebase Authentication (Email dan Password)
+- `✔` PIN 6-digit di-hash SHA-256 (via package `crypto`) dan disimpan ke field `pin_hash` di Firestore
 
 ### Cloud Functions Autentikasi
 
@@ -75,11 +76,13 @@ Kelompok ini membangun fondasi identitas pengguna, dari pertama kali membuka apl
 
 - `✔` UI Complete Profile: Biodata (nama, gender, tanggal lahir, alamat) dan Goal Selection dengan logic "Everything"
 - `✔` Data profil tersimpan ke Firestore collection `users`
+- `✔` `personal_info_screen.dart`: layar edit informasi personal pengguna
 
 ### Login dan Navigasi
 
 - `✔` Halaman Login dengan validasi ke Firebase Auth dan halaman konfirmasi "All Set!" setelah berhasil
 - `✔` Bottom Navigation: 3 tab (Activity, Home, Profile) dengan posisi Home di tengah, sticky, dan indikator warna aktif
+- `✔` Bottom Navigation notch diimplementasikan dengan `ClipPath` dan `_SemicircleNotchClipper`
 
 ### Dokumentasi Design System
 
@@ -104,7 +107,7 @@ Kelompok ini adalah fitur paling sentral dari aplikasi: pengguna bisa menemukan 
 - `✔` UI **Waste Details**: pilih jenis sampah multi-select dengan ukuran (size) per jenis, dan upload foto ke Supabase
 - `✔` UI **Pickup Information**: address dan phone pre-filled dari profil, schedule, pesan tambahan, dikelompokkan dalam 3 kartu
 - `✔` **Pop-up Pick Up Summary**: menampilkan ringkasan pesanan beserta pilihan kendaraan dan metode pembayaran
-- `✔` **Pop-up Pilih Kendaraan**: 3 opsi kendaraan masing-masing dengan estimasi harga
+- `✔` **Pop-up Pilih Kendaraan**: 3 opsi kendaraan masing-masing dengan estimasi harga (3 Wheeler, Pick Up Truck, Container Truck)
 - `✔` **Pop-up Metode Pembayaran**: Cash dan QRIS fungsional; opsi ResiCoins dan Additional Method ditampilkan tapi disabled (non-fungsional di Wave 1)
 - `✔` PickupSummarySheet (pilihan kendaraan & metode pembayaran) - selesai, harga dinamis berdasarkan kendaraan
 - `✔` Perubahan alur: Status awal `pending_acceptance`, menunggu operator menerima request sebelum masuk ke `scheduled`
@@ -128,19 +131,20 @@ Kelompok ini membangun sistem ResiCoin sebagai insentif nyata bagi pengguna yang
 - `✔` UI `recycling_screen.dart`: level progress per-level (target 5/10/15/18/21 kumulatif), indikator "X/Y Daur Ulang Diperlukan" yang menyesuaikan per level, FAB kamera dengan `ImagePicker`, notch bottom bar via `ClipPath`
 - `✔` UI `recycling_report_screen.dart`: alur kamera fullscreen foto + card overlay — dropdown 7 kategori (Plastik, Kertas, Kardus, Kaca, Logam, Elektronik, Tekstil), deskripsi opsional, upload Supabase background, tombol Send aktif setelah foto selesai diupload
 - `✔` UI `recycling_pending_screen.dart`: status verifikasi real-time via `StreamBuilder` (pending/approved/rejected), animasi per-status, navigasi balik ke RecyclingScreen
-- `✔` Sistem level pengguna berdasarkan eco score
-- `✔` Buat layar PIN: `sign_up_pin_screen.dart` dan sambungkan ke alur Sign Up (field `pin_hash` sudah ada di schema tapi screen belum dibangun)
-- `[ ]` Cloud Function `validatePin`
+- `✔` Sistem level pengguna berdasarkan eco score (Level 1–5 dengan indikator progress per level)
+- `✔` Layar PIN: `sign_up_pin_screen.dart` dan disambungkan ke alur Sign Up
+- `✔` `RecyclingRewardService`: Firestore Transaction atomik untuk reward daur ulang — baca laporan (guard idempotency), hitung level tanaman saat approval, increment `recycling_breakdown[category]`, tambah `resicoin_balance`, update `eco_score`, catat ke `resicoin_transactions`
+- `[ ]` Cloud Function `validatePin` (Wave 2 — saat ini PIN belum digunakan untuk mengamankan operasi tertentu)
 - `✔` Upload foto recycling ke Supabase Storage
 - `[ ]` Panel operator approve/reject laporan daur ulang — di Wave 1 menggunakan Firebase Console (cara penggunaannya sudah terdokumentasi di `Database_Schema.md` section 4.4)
-- `[ ]` Cloud Function `onRecyclingReportApproved`: tambah koin ke saldo, perbarui `recycling_breakdown`, catat ke `resicoin_transactions`
+- `[ ]` Cloud Function `onRecyclingReportApproved` (Wave 2 — saat ini digantikan oleh `RecyclingRewardService` di client)
 - `✔` UI ResiCoin: saldo, breakdown per kategori, riwayat transaksi
 - `✔` UI penukaran ResiCoin dengan voucher dari master data
-- `✔` UI transfer ResiCoin ke pengguna lain
-- `[ ]` Cloud Function `transferResiCoin`: Firestore Transaction untuk kurangi saldo pengirim dan tambah saldo penerima secara atomik
-- `[ ]` Cloud Function `redeemVoucher`: validasi saldo, kurangi, catat
+- `✔` UI transfer ResiCoin ke pengguna lain (via nomor HP, Firestore Transaction atomik)
+- `[ ]` Cloud Function `transferResiCoin` (Wave 2 — saat ini transfer berjalan langsung dari Flutter client)
+- `[ ]` Cloud Function `redeemVoucher` (Wave 2 — saat ini redeem berjalan langsung dari Flutter client)
 
-**Status: HAMPIR SELESAI — Semua UI + sistem level selesai, termasuk alur kamera end-to-end. Tersisa: Cloud Functions (Wave 2) dan Panel Operator via Firebase Console.**
+**Status: HAMPIR SELESAI — Semua UI + sistem level + RecyclingRewardService selesai. Tersisa: Cloud Functions (Wave 2) dan Panel Operator via Firebase Console.**
 
 ---
 
@@ -155,7 +159,7 @@ Kelompok ini melengkapi pengalaman pengguna dengan konten edukasi dan halaman pr
 - `[ ]` UI pusat bantuan / FAQ
 - `[ ]` Sambungkan `ResikaHelpButton` yang saat ini ada di semua layar form tapi callbacknya masih kosong
 
-### Pembersihan Kode (bisa dikerjakan paralel)
+### Pembersihan Kode (sudah selesai)
 
 - `✔` Ganti app title dari `'Flutter Demo'` ke `'Resika'` di `main.dart`
 - `✔` Hapus class `MyHomePage` dan `_MyHomePageState` yang tidak dipakai dari `main.dart`
@@ -211,9 +215,9 @@ Langkah teknis sebelum aplikasi bisa diterima oleh Google Play Store.
 | 1 | Setup Environment | Selesai |
 | 2 | Setup Firebase dan Koneksi | Selesai |
 | 3 | Firestore Security Rules | Sebagian selesai (rules `users` aktif) |
-| 4 | Fondasi: Autentikasi dan Profil | Selesai (validatePin ditunda ke Tahap 6) |
+| 4 | Fondasi: Autentikasi dan Profil | Selesai (validatePin ditunda ke Wave 2) |
 | 5 | Transaksional: Pickup dan Direktori | Selesai (termasuk Live Tracking, Pembatalan, & Filter) |
-| 6 | Insentif: ResiCoin dan Daur Ulang | Hampir selesai — semua UI termasuk alur kamera end-to-end ✔ |
+| 6 | Insentif: ResiCoin dan Daur Ulang | Hampir selesai — semua UI + RecyclingRewardService ✔ |
 | 7 | Konten dan Fitur Pendukung | Belum dimulai (pembersihan kode 4/4 selesai) |
 | 8 | Testing Menyeluruh | Belum dimulai |
 | 9 | Persiapan Deployment | Belum dimulai |
@@ -228,19 +232,22 @@ Langkah teknis sebelum aplikasi bisa diterima oleh Google Play Store.
 - **[Wave 1]** Firebase Storage diganti Supabase Storage — menghindari kewajiban upgrade ke Blaze Plan bahkan untuk pemakaian di bawah kuota gratis. Bucket yang dipakai: `resika-photo`.
 - **[Wave 1]** OTP verifikasi telepon disimulasikan — kode ditampilkan di layar untuk keperluan testing, bukan dikirim via SMS. Firebase Phone Auth ditunda sampai ada budget untuk Blaze Plan.
 - **[Wave 1]** NavBar diimplementasikan dengan 3 tab (Activity, Home, Profile) dengan Home di posisi tengah.
-- **[Wave 1]** `validatePin` (Cloud Function) sengaja ditunda ke Kelompok C saat fitur ResiCoin dan PIN mulai dibangun, bukan karena kendala teknis.
+- **[Wave 1]** `validatePin` (Cloud Function) sengaja ditunda ke Wave 2 saat fitur ResiCoin dan PIN mulai dibangun, bukan karena kendala teknis.
 - **[Wave 1]** Metode pembayaran QRIS sudah fungsional di Pop-up Metode Pembayaran; ResiCoins dan Additional Method ditampilkan tapi disabled karena belum ada infrastrukturnya.
 - **[Wave 1]** Standarisasi bahasa UI keseluruhan ke Bahasa Indonesia telah selesai.
 - **[Wave 1]** Simulasi tracking posisi kendaraan selesai dibangun dengan `TrackingSimulator` service: mendukung background execution, multi-order concurrently, auto-resume koordinat, rute pulang-pergi TPS, dan transisi otomatis ke status `finished`.
 - **[Wave 1]** Fitur Pembatalan Pesanan (`cancelled`) diterapkan penuh: tombol pembatalan di `LiveTrackingScreen`, penghentian total proses simulator seketika, dan pengelompokan ke filter "Tidak Selesai" pada tab Aktivitas.
-- **[Wave 1]** Pembersihan kode `main.dart` selesai: app title sudah `'Resika'`, boilerplate `MyHomePage` sudah dihapus, dan login persisten via `StreamBuilder<User?>` + `authStateChanges()` sudah aktif. Folder `iconpendukung/` belum dihapus (task terbuka).
-- **[Wave 1]** `pickup_address_map_screen.dart` sudah dibangun sebagai layar terpisah dengan peta interaktif penuh (Nominatim geocoding, GPS, reverse geocoding), dipanggil dari `pickup_location_screen.dart`. Total screen di `lib/screens/`: 28 file.
+- **[Wave 1]** Pembersihan kode `main.dart` selesai: app title sudah `'Resika'`, boilerplate `MyHomePage` sudah dihapus, dan login persisten via `StreamBuilder<User?>` + `authStateChanges()` sudah aktif. Folder `iconpendukung/` sudah dihapus.
+- **[Wave 1]** `pickup_address_map_screen.dart` sudah dibangun sebagai layar terpisah dengan peta interaktif penuh (Nominatim geocoding, GPS, reverse geocoding), dipanggil dari `pickup_location_screen.dart`.
 - **[Wave 1]** `sign_up_pin_screen.dart` dibangun sebagai entry point TAHAP 6. Single-screen dua langkah (buat PIN → konfirmasi PIN) dengan numpad kustom dan 6 kotak animasi. PIN di-hash dengan SHA-256 (package `crypto`) sebelum disimpan ke field `pin_hash` di Firestore collection `users`. Disisipkan di antara `SignUpPasswordScreen` dan `VerifySuccessScreen` dalam alur Sign Up.
-- **[Wave 1]** `recycling_screen.dart` dibangun penuh: grid 7 kategori (Plastik, Kertas, Kardus, Kaca, Logam, Elektronik, Tekstil), upload foto ke Supabase Storage bucket `resika-photo` dengan path `recycling_{uid}_{timestamp}.jpg`, dan simpan laporan ke Firestore `recycling_reports` (status `pending`). Widget `ResikaTextField` diperluas dengan parameter `suffix`, `inputFormatters`, `onChanged` (label menjadi opsional).
+- **[Wave 1]** `recycling_screen.dart` dibangun penuh: grid 7 kategori (Plastik, Kertas, Kardus, Kaca, Logam, Elektronik, Tekstil), upload foto ke Supabase Storage bucket `resika-photo` dengan path `recycling_{uid}_{timestamp}.jpg`, dan simpan laporan ke Firestore `recycling_reports` (status `pending`).
 - **[Wave 1]** `resi_coin_screen.dart` dibangun penuh: kartu saldo realtime (stream Firestore `users`), dua tombol aksi cepat (Tukar Voucher → `VoucherScreen`, Transfer → `TransferResiCoinScreen`), grid breakdown per kategori, dan riwayat 30 transaksi terakhir dari `resicoin_transactions`.
 - **[Wave 1]** `voucher_screen.dart` dibangun: menampilkan daftar voucher aktif dari `vouchers` (is_active=true, diurutkan coin_cost), Firestore Transaction untuk penukaran (kurangi saldo + stok, catat ke `resicoin_transactions` & subcollection `used_vouchers`), tampilkan kode voucher di success sheet.
 - **[Wave 1]** `transfer_resicoin_screen.dart` dibangun: pencarian penerima via nomor HP (Firestore query), validasi saldo, Firestore Transaction atomik (kurangi pengirim + tambah penerima + catat 2 dokumen `resicoin_transactions`). Akan diganti Cloud Function Wave 2.
-- **[Wave 1]** Redesain alur daur ulang menjadi alur berbasis kamera: FAB di `recycling_screen.dart` sekarang membuka kamera langsung via `ImagePicker.camera()`. Setelah foto diambil, pengguna diarahkan ke `recycling_report_screen.dart` yang menampilkan foto fullscreen + card overlay formulir (dropdown 7 kategori, deskripsi opsional). Upload Supabase berjalan di background menggunakan `Image.file()` untuk preview instan tanpa blocking. Setelah submit, pengguna diarahkan ke `recycling_pending_screen.dart` yang memantau `verification_status` secara real-time via `StreamBuilder`.
+- **[Wave 1]** Redesain alur daur ulang menjadi alur berbasis kamera: FAB di `recycling_screen.dart` sekarang membuka kamera langsung via `ImagePicker.camera()`. Setelah foto diambil, pengguna diarahkan ke `recycling_report_screen.dart` yang menampilkan foto fullscreen + card overlay formulir (dropdown 7 kategori, deskripsi opsional). Upload Supabase berjalan di background. Setelah submit, pengguna diarahkan ke `recycling_pending_screen.dart` yang memantau `verification_status` secara real-time via `StreamBuilder`.
 - **[Wave 1]** Level progress recycling direfaktorisasi: indikator "X/Y Daur Ulang Diperlukan" kini menyesuaikan target per level (Level 1 = 0/5, Level 2 = 6/10, Level 3 = 11/15, Level 4 = 16/18, Level 5 = 19/21) menggunakan helper `_getLevelTarget()` dan `_getLevelProgress()`.
 - **[Wave 1]** Bottom navigation notch diimplementasikan dengan `ClipPath` dan `_SemicircleNotchClipper` (Path.combine PathOperation.difference). `CustomPainter` tidak dipakai karena tidak stabil untuk notch shape ini.
-- **[Wave 1]** Total screen di `lib/screens/`: 30 file (+2 dari sesi ini: `recycling_report_screen.dart` dan `recycling_pending_screen.dart`).
+- **[Wave 1]** `RecyclingRewardService` dibangun sebagai service client-side: Firestore Transaction atomik dengan guard idempotency (`coin_awarded > 0`), kalkulasi reward berdasarkan level tanaman saat approval (Level 1=10, 2=20, 3=30, 4=40, 5=50 koin), increment breakdown per kategori, update saldo & eco_score, catat ke `resicoin_transactions`. Dipanggil dari `RecyclingPendingScreen` saat status berubah ke `approved`. Akan digantikan Cloud Function `onRecyclingReportApproved` di Wave 2.
+- **[Wave 1]** Banner carousel HomeScreen dimigrasi dari URL Unsplash (jaringan) ke aset lokal WebP di `assets/banner/` (5 gambar): gambardaurulang.webp, gambargogreen.webp, gambarlingkungan.webp, gambarsampahplastik.webp, gambarzerowaste.webp. Banner kini tersedia offline.
+- **[Wave 1]** Ikon layanan HomeScreen bertambah menjadi 6 file: ditambahkan `waste_bank.png` untuk layar Direktori Bank Sampah. Total screen di `lib/screens/`: 32 file. Total service di `lib/services/`: 2 file.
+- **[Wave 1]** `personal_info_screen.dart` ditambahkan sebagai layar edit informasi personal pengguna.
