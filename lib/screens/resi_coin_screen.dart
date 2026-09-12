@@ -8,13 +8,11 @@ import '../widgets/resika_page_header.dart';
 import 'transfer_resicoin_screen.dart';
 import 'voucher_screen.dart';
 
-// Token warna konsisten dengan Design System
+// Warna utama halaman
 const Color _kBlue  = Color(0xFF5DA1D2);
 const Color _kGreen = Color(0xFF66B054);
 
-// Layar saldo dan riwayat transaksi ResiCoin.
-// Data saldo dibaca dari collection users.
-// Riwayat transaksi dibaca dari collection resicoin_transactions.
+// Halaman saldo dan riwayat transaksi ResiCoin
 class ResiCoinScreen extends StatefulWidget {
   const ResiCoinScreen({super.key});
 
@@ -45,7 +43,7 @@ class _ResiCoinScreenState extends State<ResiCoinScreen> {
     super.dispose();
   }
 
-  // Memantau saldo secara realtime dari dokumen users
+  // Pantau saldo pengguna secara langsung
   void _startUserStream() {
     final uid = FirebaseAuth.instance.currentUser?.uid;
     if (uid == null) {
@@ -72,9 +70,7 @@ class _ResiCoinScreenState extends State<ResiCoinScreen> {
         );
   }
 
-  // Memantau riwayat transaksi ResiCoin secara realtime.
-  // Sorting dilakukan di sisi client agar tidak memerlukan composite index
-  // di Firestore (yang dapat menyebabkan query gagal silent tanpa index).
+  // Pantau riwayat transaksi ResiCoin secara langsung
   void _startTxStream() {
     final uid = FirebaseAuth.instance.currentUser?.uid;
     if (uid == null) {
@@ -90,7 +86,7 @@ class _ResiCoinScreenState extends State<ResiCoinScreen> {
         .listen(
           (snap) {
             if (mounted) {
-              // Urutkan descending berdasarkan created_at di sisi client
+              // Urutkan transaksi terbaru di awal
               final docs = snap.docs.map((d) => d.data()).toList()
                 ..sort((a, b) {
                   final aTs = a['created_at'] as Timestamp?;
@@ -113,22 +109,18 @@ class _ResiCoinScreenState extends State<ResiCoinScreen> {
         );
   }
 
-  // ─── Helper ────────────────────────────────────────────────────────────────
-
   int get _balance =>
       (_userData?['resicoin_balance'] as num?)?.toInt() ?? 0;
 
-  // Label dan ikon per tipe transaksi sesuai Database Schema
+  // Detail tampilan untuk setiap jenis transaksi
   ({String label, IconData icon, bool isCredit}) _txMeta(String type) {
     switch (type) {
-      // ── Kredit (pemasukan) ─────────────────────────────────────────────
       case 'earn_recycling':
         return (label: 'Daur Ulang',     icon: Icons.recycling,              isCredit: true);
       case 'transfer_in':
         return (label: 'Transfer Masuk',         icon: Icons.move_to_inbox,          isCredit: true);
       case 'earn_pickup':
         return (label: 'Penjemputan',     icon: Icons.local_shipping_rounded, isCredit: true);
-      // ── Debit (pengeluaran) ────────────────────────────────────────────────
       case 'spend_pickup':
         return (label: 'Pembayaran Penjemputan', icon: Icons.shopping_bag_rounded,   isCredit: false);
       case 'redeem_voucher':
@@ -150,8 +142,6 @@ class _ResiCoinScreenState extends State<ResiCoinScreen> {
     return '';
   }
 
-  // ─── Build ────────────────────────────────────────────────────────────────
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -172,8 +162,7 @@ class _ResiCoinScreenState extends State<ResiCoinScreen> {
                   ? const Center(child: CircularProgressIndicator(strokeWidth: 2.5))
                   : RefreshIndicator(
                       onRefresh: () async {
-                        // Transaksi sudah realtime; pull-to-refresh tetap tersedia
-                        // untuk memicu user stream ulang jika diperlukan.
+                        // Perbarui data transaksi secara berkala
                       },
                       child: SingleChildScrollView(
                         physics: const AlwaysScrollableScrollPhysics(),
@@ -181,13 +170,10 @@ class _ResiCoinScreenState extends State<ResiCoinScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-
-                            // ── Kartu Saldo ───────────────────────────────────
                             _BalanceCard(balance: _balance),
 
                             const SizedBox(height: 16),
 
-                            // ── Tombol Aksi Cepat ─────────────────────────────
                             Row(
                               children: [
                                 Expanded(
@@ -214,7 +200,6 @@ class _ResiCoinScreenState extends State<ResiCoinScreen> {
 
                             const SizedBox(height: 28),
 
-                            // ── Riwayat Transaksi ─────────────────────────────
                             const Text(
                               'Riwayat Transaksi',
                               style: TextStyle(
@@ -265,8 +250,6 @@ class _ResiCoinScreenState extends State<ResiCoinScreen> {
   }
 }
 
-// ─── _ActionButton ────────────────────────────────────────────────────────────
-
 class _ActionButton extends StatelessWidget {
   const _ActionButton({
     required this.icon,
@@ -307,8 +290,6 @@ class _ActionButton extends StatelessWidget {
     );
   }
 }
-
-// ─── _BalanceCard ─────────────────────────────────────────────────────────────
 
 class _BalanceCard extends StatelessWidget {
   const _BalanceCard({required this.balance});
@@ -367,8 +348,6 @@ class _BalanceCard extends StatelessWidget {
     );
   }
 }
-
-// ─── _TransactionTile ─────────────────────────────────────────────────────────
 
 class _TransactionTile extends StatelessWidget {
   const _TransactionTile({
@@ -441,8 +420,6 @@ class _TransactionTile extends StatelessWidget {
   }
 }
 
-// ─── _EmptyTransactions ───────────────────────────────────────────────────────
-
 class _EmptyTransactions extends StatelessWidget {
   const _EmptyTransactions();
 
@@ -478,3 +455,4 @@ class _EmptyTransactions extends StatelessWidget {
     );
   }
 }
+

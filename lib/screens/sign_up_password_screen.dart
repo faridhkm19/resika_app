@@ -8,7 +8,7 @@ import '../widgets/resika_page_header.dart';
 import '../widgets/resika_text_field.dart';
 import 'sign_up_pin_screen.dart';
 
-// Layar pembuatan kata sandi untuk akun baru
+// Halaman pembuatan kata sandi
 class SignUpPasswordScreen extends StatefulWidget {
   const SignUpPasswordScreen({
     super.key,
@@ -30,10 +30,10 @@ class _SignUpPasswordScreenState extends State<SignUpPasswordScreen> {
   bool _obscurePassword = true;
   String? _errorMessage;
 
-  // Validasi panjang kata sandi minimal 8 karakter
+  // Validasi panjang kata sandi
   bool get _isPasswordValid => _passwordController.text.length >= 8;
 
-  // Membuat akun baru di Firebase Auth dan inisialisasi profil di Firestore
+  // Buat akun Firebase Auth dan data pengguna
   Future<void> _onContinue() async {
     if (!_isPasswordValid || _isLoading) return;
 
@@ -51,7 +51,7 @@ class _SignUpPasswordScreenState extends State<SignUpPasswordScreen> {
 
       final String uid = credential.user!.uid;
 
-      // Inisialisasi dokumen data pengguna awal di Firestore
+      // Inisialisasi data awal pengguna
       await FirebaseFirestore.instance.collection('users').doc(uid).set({
         'full_name': '',
         'email': widget.email,
@@ -70,8 +70,7 @@ class _SignUpPasswordScreenState extends State<SignUpPasswordScreen> {
 
       setState(() => _isLoading = false);
 
-      // Setelah akun Firebase dibuat, arahkan ke layar PIN
-      // PIN akan disimpan ke Firestore, lalu baru ke VerifySuccessScreen
+      // Lanjut ke pembuatan PIN
       Navigator.of(context).push(
         MaterialPageRoute(
           builder: (_) => const SignUpPinScreen(),
@@ -112,7 +111,6 @@ class _SignUpPasswordScreenState extends State<SignUpPasswordScreen> {
     }
   }
 
-  // Lifecycle widget.
   @override
   void initState() {
     super.initState();
@@ -125,7 +123,6 @@ class _SignUpPasswordScreenState extends State<SignUpPasswordScreen> {
     super.dispose();
   }
 
-  // Build tampilan utama.
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -136,20 +133,18 @@ class _SignUpPasswordScreenState extends State<SignUpPasswordScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Header halaman.
               ResikaPageHeader(
                 title: 'Daftar',
                 onBackPressed: () => Navigator.of(context).pop(),
                 trailing: ResikaHelpButton(
                   onPressed: () {
-                    // TODO: Buka selector bahasa
+                    // Pilih bahasa
                   },
                 ),
               ),
 
               const SizedBox(height: 20),
 
-              // Judul.
               const Text(
                 'Buat Kata Sandi Anda',
                 style: TextStyle(
@@ -160,7 +155,6 @@ class _SignUpPasswordScreenState extends State<SignUpPasswordScreen> {
               ),
               const SizedBox(height: 8),
 
-              // Subjudul.
               const Text(
                 'Untuk mengamankan akun dan mengakses seluruh fitur',
                 style: TextStyle(
@@ -172,7 +166,6 @@ class _SignUpPasswordScreenState extends State<SignUpPasswordScreen> {
 
               const SizedBox(height: 28),
 
-              // Kotak isian password dengan tombol tampilkan/sembunyikan.
               Stack(
                 children: [
                   ResikaTextField(
@@ -181,10 +174,8 @@ class _SignUpPasswordScreenState extends State<SignUpPasswordScreen> {
                     controller: _passwordController,
                     obscureText: _obscurePassword,
                   ),
-                  // Tombol visibilitas dioverlay di sisi kanan field.
                   Positioned(
                     right: 4,
-                    // Offset ke bawah untuk melewati teks label.
                     bottom: 4,
                     child: IconButton(
                       icon: Icon(
@@ -204,7 +195,6 @@ class _SignUpPasswordScreenState extends State<SignUpPasswordScreen> {
                 ],
               ),
 
-              // Peringatan panjang password.
               if (_passwordController.text.isNotEmpty &&
                   !_isPasswordValid) ...[
                 const SizedBox(height: 8),
@@ -218,7 +208,6 @@ class _SignUpPasswordScreenState extends State<SignUpPasswordScreen> {
                 ),
               ],
 
-              // Pesan error.
               if (_errorMessage != null) ...[
                 const SizedBox(height: 8),
                 Text(
@@ -233,7 +222,6 @@ class _SignUpPasswordScreenState extends State<SignUpPasswordScreen> {
 
               const Spacer(),
 
-              // Tombol lanjut atau indikator loading.
               _isLoading
                   ? const Center(
                       child: SizedBox(
@@ -256,3 +244,4 @@ class _SignUpPasswordScreenState extends State<SignUpPasswordScreen> {
     );
   }
 }
+

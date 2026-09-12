@@ -8,10 +8,10 @@ import '../widgets/resika_help_button.dart';
 import '../widgets/resika_page_header.dart';
 import 'sign_up_email_screen.dart';
 
-// Token warna konsisten dengan palet desain
+// Warna utama halaman
 const Color _kAccentBlue = Color(0xFF5DA1D2);
 
-// Layar verifikasi kode OTP pendaftaran pengguna
+// Halaman verifikasi OTP
 class SignUpOtpScreen extends StatefulWidget {
   const SignUpOtpScreen({
     super.key,
@@ -60,7 +60,7 @@ class _SignUpOtpScreenState extends State<SignUpOtpScreen> {
     super.dispose();
   }
 
-  // Memulai timer hitung mundur masa berlaku kode OTP
+  // Timer hitung mundur OTP
   void _startCountdown() {
     _timer?.cancel();
     _secondsRemaining = 58;
@@ -79,7 +79,7 @@ class _SignUpOtpScreenState extends State<SignUpOtpScreen> {
     return '${m.toString().padLeft(2, '0')}:${s.toString().padLeft(2, '0')}';
   }
 
-  // Menangani input digit OTP dan memindahkan fokus otomatis
+  // Pindah fokus otomatis saat input digit
   void _onDigitChanged(int index, String value) {
     setState(() => _errorMessage = null);
 
@@ -94,7 +94,7 @@ class _SignUpOtpScreenState extends State<SignUpOtpScreen> {
     }
   }
 
-  // Menangani tombol backspace pada keyboard
+  // Tangani hapus digit
   void _onKeyEvent(int index, KeyEvent event) {
     if (event is KeyDownEvent &&
         event.logicalKey == LogicalKeyboardKey.backspace &&
@@ -105,7 +105,7 @@ class _SignUpOtpScreenState extends State<SignUpOtpScreen> {
     }
   }
 
-  // Memvalidasi kesesuaian kode OTP yang dimasukkan
+  // Verifikasi kesesuaian OTP
   void _verifyOtp(String entered) {
     if (entered == _currentOtp) {
       Navigator.of(context).push(
@@ -126,7 +126,7 @@ class _SignUpOtpScreenState extends State<SignUpOtpScreen> {
     }
   }
 
-  // Mengirim ulang kode OTP baru
+  // Kirim ulang kode OTP
   void _resendOtp() {
     final String newOtp =
         (Random().nextInt(900000) + 100000).toString();
@@ -141,9 +141,7 @@ class _SignUpOtpScreenState extends State<SignUpOtpScreen> {
     _startCountdown();
   }
 
-  // Build helpers.
-
-  // Build kotak input satu digit.
+  // Tampilan kotak digit OTP
   Widget _buildDigitBox(int index) {
     final bool hasValue = _controllers[index].text.isNotEmpty;
     final Color borderColor =
@@ -191,7 +189,6 @@ class _SignUpOtpScreenState extends State<SignUpOtpScreen> {
     );
   }
 
-  // Build tampilan utama.
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -202,20 +199,18 @@ class _SignUpOtpScreenState extends State<SignUpOtpScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Header halaman.
               ResikaPageHeader(
                 title: 'Daftar',
                 onBackPressed: () => Navigator.of(context).pop(),
                 trailing: ResikaHelpButton(
                   onPressed: () {
-                    // TODO: Open help / FAQ
+                    // Buka bantuan
                   },
                 ),
               ),
 
               const SizedBox(height: 20),
 
-              // Judul.
               const Text(
                 'Kode OTP Terkirim!!',
                 style: TextStyle(
@@ -226,7 +221,6 @@ class _SignUpOtpScreenState extends State<SignUpOtpScreen> {
               ),
               const SizedBox(height: 8),
 
-              // Pesan dengan nomor telepon.
               Text(
                 "Kami telah mengirimkan kode OTP ke nomor "
                 'telepon Anda: ${widget.phoneNumber}',
@@ -239,7 +233,6 @@ class _SignUpOtpScreenState extends State<SignUpOtpScreen> {
 
               const SizedBox(height: 6),
 
-              // Tampilan OTP simulasi.
               Text(
                 'Kode OTP simulasi (untuk testing): $_currentOtp',
                 style: const TextStyle(
@@ -251,7 +244,6 @@ class _SignUpOtpScreenState extends State<SignUpOtpScreen> {
 
               const SizedBox(height: 32),
 
-              // Kotak isian OTP.
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: List.generate(
@@ -260,7 +252,6 @@ class _SignUpOtpScreenState extends State<SignUpOtpScreen> {
                 ),
               ),
 
-              // Pesan error.
               if (_errorMessage != null) ...[
                 const SizedBox(height: 12),
                 Text(
@@ -275,7 +266,6 @@ class _SignUpOtpScreenState extends State<SignUpOtpScreen> {
 
               const SizedBox(height: 24),
 
-              // Tombol kirim ulang (resend).
               Center(
                 child: _secondsRemaining > 0
                     ? RichText(
@@ -318,3 +308,4 @@ class _SignUpOtpScreenState extends State<SignUpOtpScreen> {
     );
   }
 }
+

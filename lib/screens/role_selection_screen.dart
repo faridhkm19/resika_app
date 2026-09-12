@@ -3,10 +3,10 @@ import '../widgets/gradient_continue_button.dart';
 import '../widgets/resika_back_button.dart';
 import 'sign_up_phone_screen.dart';
 
-// Token warna konsisten dengan palet desain
+// Warna utama halaman
 const Color _kAccentBlue  = Color(0xFF5DA1D2);
 
-// Model data kartu opsi peran pengguna
+// Model data opsi peran pengguna
 class _RoleData {
   final String id;
   final IconData icon;
@@ -23,7 +23,7 @@ class _RoleData {
   });
 }
 
-// Layar pemilihan peran pengguna saat registrasi
+// Halaman pilih peran pengguna
 class RoleSelectionScreen extends StatefulWidget {
   const RoleSelectionScreen({super.key});
 
@@ -71,7 +71,7 @@ class _RoleSelectionScreenState extends State<RoleSelectionScreen> {
     );
   }
 
-  // Widget kartu opsi peran
+  // Tampilan kartu pilihan peran
   Widget _buildRoleCard(_RoleData role) {
     final bool isSelected = _selectedRole == role.id;
 
@@ -138,7 +138,7 @@ class _RoleSelectionScreenState extends State<RoleSelectionScreen> {
       ),
     );
 
-    // Bungkus kartu yang aktif dengan GestureDetector, sisanya pakai opacity.
+    // Pembungkus kartu aktif
     if (role.enabled) {
       return GestureDetector(
         onTap: () => _selectRole(role.id),
@@ -146,14 +146,14 @@ class _RoleSelectionScreenState extends State<RoleSelectionScreen> {
       );
     }
 
-    // Kartu non-aktif: kurangi opacity dan cegah aksi klik.
+    // Pembungkus kartu nonaktif
     return Opacity(
       opacity: 0.42,
       child: AbsorbPointer(child: card),
     );
   }
 
-  // Widget grid peran 2x2.
+  // Grid pilihan peran
   Widget _buildRoleGrid() {
     const double spacing = 14.0;
 
@@ -164,7 +164,6 @@ class _RoleSelectionScreenState extends State<RoleSelectionScreen> {
         crossAxisCount: 2,
         mainAxisSpacing: spacing,
         crossAxisSpacing: spacing,
-        // Sesuaikan tinggi kartu dengan isinya.
         childAspectRatio: 1.0,
       ),
       itemCount: _roles.length,
@@ -172,7 +171,6 @@ class _RoleSelectionScreenState extends State<RoleSelectionScreen> {
     );
   }
 
-  // Build tampilan.
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -185,7 +183,6 @@ class _RoleSelectionScreenState extends State<RoleSelectionScreen> {
             children: [
               const SizedBox(height: 8),
 
-              // Tombol back.
               Align(
                 alignment: Alignment.centerLeft,
                 child: ResikaBackButton(
@@ -196,7 +193,6 @@ class _RoleSelectionScreenState extends State<RoleSelectionScreen> {
 
               const SizedBox(height: 20),
 
-              // Judul.
               const Text(
                 'Mendaftar Sebagai Apa?',
                 textAlign: TextAlign.center,
@@ -209,7 +205,6 @@ class _RoleSelectionScreenState extends State<RoleSelectionScreen> {
 
               const SizedBox(height: 10),
 
-              // Subjudul.
               const Text(
                 'Pilih peran yang paling sesuai dengan penggunaan Anda.',
                 textAlign: TextAlign.center,
@@ -222,12 +217,10 @@ class _RoleSelectionScreenState extends State<RoleSelectionScreen> {
 
               const SizedBox(height: 28),
 
-              // Grid peran.
               _buildRoleGrid(),
 
               const Spacer(),
 
-              // Tombol lanjut.
               GradientContinueButton(
                 label: 'Lanjutkan',
                 isEnabled: _selectedRole != null,
@@ -242,3 +235,4 @@ class _RoleSelectionScreenState extends State<RoleSelectionScreen> {
     );
   }
 }
+

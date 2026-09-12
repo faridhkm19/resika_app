@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 
 import 'live_tracking_screen.dart';
 
-// Normalisasi vehicle_type agar filter chip mencocokkan string UI dan Firestore
+// Normalisasi jenis kendaraan
 String _normalizeVehicle(String? raw) {
   if (raw == null || raw.isEmpty) return '';
   final lower = raw.toLowerCase().replaceAll(' ', '_');
@@ -14,11 +14,11 @@ String _normalizeVehicle(String? raw) {
   return lower;
 }
 
-// Token warna konsisten dengan design system.
+// Warna dasar antarmuka
 const Color _kBlue  = Color(0xFF5DA1D2);
 const Color _kGreen = Color(0xFF66B054);
 
-// Pemetaan vehicle_type ke ikon Material.
+// Pemetaan ikon jenis kendaraan
 IconData _vehicleIcon(String vehicleType) {
   final norm = _normalizeVehicle(vehicleType);
   switch (norm) {
@@ -32,7 +32,7 @@ IconData _vehicleIcon(String vehicleType) {
   }
 }
 
-// Halaman aktivitas menampilkan riwayat permintaan pickup user.
+// Halaman daftar aktivitas penjemputan
 class ActivityScreen extends StatefulWidget {
   const ActivityScreen({super.key});
 
@@ -42,7 +42,7 @@ class ActivityScreen extends StatefulWidget {
 
 class _ActivityScreenState extends State<ActivityScreen>
     with SingleTickerProviderStateMixin {
-  // Tab controller untuk 3 tab utama: Riwayat, Proses, Jadwal
+  // Pengontrol tab riwayat proses dan jadwal
   late final TabController _tabController;
 
   final List<String> _selectedVehicles = [];
@@ -52,11 +52,11 @@ class _ActivityScreenState extends State<ActivityScreen>
   void initState() {
     super.initState();
     _tabController = TabController(length: 3, vsync: this);
-    // Dengarkan perubahan tab untuk rebuild chip filter dan reset filterDone
+    // Pantau perubahan tab aktif
     _tabController.addListener(() {
       if (_tabController.indexIsChanging) {
         setState(() {
-          // Reset filter status saat user meninggalkan tab Riwayat
+          // Reset filter saat pindah tab
           if (_tabController.index != 0) {
             _filterDone = null;
           }
@@ -71,7 +71,7 @@ class _ActivityScreenState extends State<ActivityScreen>
     super.dispose();
   }
 
-  // Mengambil data pesanan milik pengguna aktif dari Firestore
+  // Ambil data pesanan pengguna dari database
   Query<Map<String, dynamic>> _buildQuery() {
     final uid = FirebaseAuth.instance.currentUser?.uid ?? '';
     return FirebaseFirestore.instance
@@ -196,16 +196,16 @@ class _ActivityScreenState extends State<ActivityScreen>
       backgroundColor: Colors.white,
       body: Column(
         children: [
-          // Header gradasi dipertahankan sebagai ciri khas konsistensi layar utama
+          // Header beranda
           _buildHeader(),
 
-          // Tab bar bergaya minimalis sesuai mockup (Teks hitam, garis hitam)
+          // Tab bar aktivitas
           _buildTabBar(),
 
-          // Filter chips
+          // Filter opsi
           _buildFilterChips(),
 
-          // Konten tab.
+          // Konten tab
           Expanded(
             child: TabBarView(
               controller: _tabController,
@@ -323,7 +323,7 @@ class _ActivityScreenState extends State<ActivityScreen>
               isSelected: _selectedVehicles.contains('Truk Kontainer'),
               onTap: () => _toggleVehicleFilter('Truk Kontainer'),
             ),
-            // Chip filter status hanya ditampilkan di tab Riwayat (index 0)
+            // Opsi filter pada tab riwayat
             if (_tabController.index == 0) ...[
               const SizedBox(width: 8),
               GestureDetector(
@@ -414,7 +414,7 @@ class _PickupList extends StatelessWidget {
   final bool?  filterDone; 
   final List<String> selectedVehicles;
 
-  // Status penjemputan berhasil
+  // Status penjemputan selesai
   bool _isDone(String status) => status == 'finished' || status == 'success';
 
   @override
@@ -449,7 +449,7 @@ class _PickupList extends StatelessWidget {
 
         var docs = snapshot.data?.docs ?? [];
         
-        // Filter berdasarkan kategori tab status
+        // Filter pesanan per kategori tab
         if (tabStatuses.isNotEmpty) {
           docs = docs.where((doc) {
             final status = (doc.data()['status'] as String?) ?? '';
@@ -457,7 +457,7 @@ class _PickupList extends StatelessWidget {
           }).toList();
         }
 
-        // Urutkan pesanan dari yang paling baru
+        // Urutkan pesanan dari yang terbaru
         docs.sort((a, b) {
           final tsA = a.data()['created_at'] as Timestamp?;
           final tsB = b.data()['created_at'] as Timestamp?;
@@ -467,7 +467,7 @@ class _PickupList extends StatelessWidget {
           return tsB.compareTo(tsA);
         });
         
-        // Filter berdasarkan status selesai atau belum
+        // Filter status penyelesaian pesanan
         if (filterDone != null) {
           docs = docs.where((doc) {
             final status = (doc.data()['status'] as String?) ?? '';
@@ -475,7 +475,7 @@ class _PickupList extends StatelessWidget {
           }).toList();
         }
 
-        // Filter berdasarkan pilihan jenis kendaraan
+        // Filter jenis armada kendaraan
         if (selectedVehicles.isNotEmpty) {
           final normalizedSelected = selectedVehicles.map(_normalizeVehicle).toSet();
           docs = docs.where((doc) {
@@ -517,7 +517,7 @@ class _PickupList extends StatelessWidget {
             final data   = doc.data();
             final status = (data['status'] as String?) ?? '';
 
-            // Buka layar pelacakan jika pesanan aktif atau dibatalkan
+            // Tampilkan layar pelacakan pesanan
             final isTrackable = status == 'in_process' || status == 'scheduled' || status == 'pending_acceptance' || status == 'cancelled';
 
             final card = _PickupCard(data: data);
@@ -565,7 +565,7 @@ class _PickupCard extends StatelessWidget {
         ? _formatDate(ts.toDate())
         : '-';
 
-    // Konfigurasi label dan warna status pesanan
+    // Label dan warna status pesanan
     IconData statusIcon;
     Color statusColor;
     String statusText;
@@ -606,7 +606,7 @@ class _PickupCard extends StatelessWidget {
         break;
     }
 
-    // Konfigurasi ikon lingkaran status/kendaraan
+    // Ikon status armada kendaraan
     final bool isCancelled = status == 'cancelled';
     final bool isDelayed   = status == 'delayed';
     final bool hasVehicle  = vehicleType != null && vehicleType.isNotEmpty && (status == 'in_process' || status == 'finished' || status == 'success');
@@ -638,7 +638,7 @@ class _PickupCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Baris tanggal jadwal dan estimasi harga
+            // Informasi tanggal dan estimasi biaya
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
@@ -662,11 +662,11 @@ class _PickupCard extends StatelessWidget {
             ),
             const SizedBox(height: 16),
             
-            // Baris info kendaraan dan alamat
+            // Informasi armada dan lokasi penjemputan
             Row(
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
-                // Ikon status atau armada
+                // Ikon status kendaraan
                 Container(
                   width: 50,
                   height: 50,
@@ -689,7 +689,7 @@ class _PickupCard extends StatelessWidget {
                 ),
                 const SizedBox(width: 16),
                 
-                // Address & Status
+                // Informasi alamat dan status
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -734,7 +734,7 @@ class _PickupCard extends StatelessWidget {
     );
   }
 
-  // Format tanggal ke format "28 Feb, 12:06"
+  // Format tanggal dan jam
   String _formatDate(DateTime date) {
     const months = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun',
                     'Jul', 'Agt', 'Sep', 'Okt', 'Nov', 'Des'];
@@ -742,7 +742,7 @@ class _PickupCard extends StatelessWidget {
     return '${date.day} ${months[date.month - 1]}, $timeStr';
   }
 
-  // Format angka ke format nominal rupiah ribuan
+  // Format nominal rupiah
   String _formatPrice(int price) {
     return price.toString().replaceAllMapped(
       RegExp(r'(\d)(?=(\d{3})+$)'),

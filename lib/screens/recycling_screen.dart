@@ -10,17 +10,14 @@ import '../widgets/resika_page_header.dart';
 import 'recycling_report_screen.dart';
 import '../services/recycling_reward_service.dart';
 
-// ── Token warna konsisten dengan Design System ─────────────────────────────
+// Warna utama halaman
 const Color _kBlue  = Color(0xFF5DA1D2);
 const Color _kGreen = Color(0xFF66B054);
 
-// Target minimum barang daur ulang untuk mencapai Level 5
+// Target barang daur ulang
 const int _kLevel5Target = 21;
 
-// ── Helper functions ─────────────────────────────────────────────────────────
-
-/// Menghitung level berdasarkan total barang didaur ulang.
-/// Level 1 = default (sejak belum ada barang pun, agar tampilan lebih ramah).
+/// Hitung level dari total item
 int _getLevel(int total) {
   if (total >= 21) return 5;
   if (total >= 16) return 4;
@@ -29,8 +26,7 @@ int _getLevel(int total) {
   return 1;
 }
 
-/// Total item kumulatif minimum untuk MULAI level ini (batas bawah).
-/// Level 1 = 0, Level 2 = 5, Level 3 = 10, Level 4 = 15, Level 5 = 20.
+/// Batas awal item level
 int _getLevelStart(int level) {
   switch (level) {
     case 2:  return 5;
@@ -41,8 +37,7 @@ int _getLevelStart(int level) {
   }
 }
 
-/// Target kumulatif untuk menyelesaikan level saat ini.
-/// Level 1 → 5, Level 2 → 10, Level 3 → 15, Level 4 → 20, Level 5 → sudah max.
+/// Target item per level
 int _getLevelTarget(int level) {
   switch (level) {
     case 1:  return 5;
@@ -53,18 +48,7 @@ int _getLevelTarget(int level) {
   }
 }
 
-/// Progress arc RELATIF terhadap rentang level saat ini (0.0–1.0).
-///
-/// Arc selalu dimulai dari 0.0 saat user pertama kali masuk level baru,
-/// dan mencapai 1.0 ketika level selesai (siap naik level berikutnya).
-///
-/// Contoh:
-///   total=0  → Level 1 → (0-0)/5  = 0.0  ✅ arc kosong
-///   total=3  → Level 1 → (3-0)/5  = 0.6
-///   total=5  → Level 1 → (5-0)/5  = 1.0  ✅ arc penuh, naik level
-///   total=6  → Level 2 → (6-5)/5  = 0.2  ✅ arc reset, mulai dari awal
-///   total=10 → Level 2 → (10-5)/5 = 1.0  ✅ arc penuh lagi
-///   total=11 → Level 3 → (11-10)/5= 0.2  ✅ reset lagi
+/// Perhitungan progres level
 double _getLevelProgress(int total, int level) {
   if (level >= 5) return 1.0;
   const int itemsPerLevel = 5; // setiap level memerlukan 5 item
@@ -72,7 +56,7 @@ double _getLevelProgress(int total, int level) {
   return ((total - start) / itemsPerLevel).clamp(0.0, 1.0);
 }
 
-/// Emoji visual tanaman bertahap sesuai level.
+/// Emoji tanaman per level
 String _getPlantEmoji(int level) {
   switch (level) {
     case 5:  return '🌳';
@@ -83,7 +67,7 @@ String _getPlantEmoji(int level) {
   }
 }
 
-/// Keterangan tahap pertumbuhan tanaman per level.
+/// Status tanaman per level
 String _getPlantStage(int level) {
   switch (level) {
     case 5:  return 'Pohon Penuh';
@@ -94,9 +78,7 @@ String _getPlantStage(int level) {
   }
 }
 
-/// Pemetaan kunci breakdown Firestore ke info tampilan.
-/// key    : kunci lowercase di field recycling_breakdown Firestore
-/// keyAlt : ID kategori (capitalized) yang digunakan sebagai fallback
+/// Kategori daur ulang
 const List<Map<String, dynamic>> _kBreakdownCategories = [
   {'key': 'plastic',    'keyAlt': 'Plastic',    'label': 'Plastik',    'icon': Icons.local_drink},
   {'key': 'paper',      'keyAlt': 'Paper',       'label': 'Kertas',     'icon': Icons.description},
@@ -107,13 +89,7 @@ const List<Map<String, dynamic>> _kBreakdownCategories = [
   {'key': 'textile',    'keyAlt': 'Textile',     'label': 'Tekstil',    'icon': Icons.checkroom},
 ];
 
-// ── RecyclingScreen ──────────────────────────────────────────────────────────
-
-/// Dashboard utama Daur Ulang.
-/// Menampilkan indikator level gamifikasi (visual tanaman + arc progress),
-/// statistik breakdown per kategori, dan riwayat laporan.
-/// Navigasi internal via bottom bar: Statistik Saya ↔ Riwayat.
-/// FAB kamera di tengah bottom bar membuka RecyclingReportScreen.
+/// Halaman utama daur ulang
 class RecyclingScreen extends StatefulWidget {
   const RecyclingScreen({super.key});
 
@@ -232,8 +208,7 @@ class _RecyclingScreenState extends State<RecyclingScreen> {
     );
   }
 
-  // Buka kamera langsung saat FAB diklik.
-  // Setelah foto berhasil diambil, push ke RecyclingReportScreen dengan foto tersebut.
+  // Ambil foto laporan daur ulang
   Future<void> _openCamera() async {
     if (_isCameraLoading) return;
     setState(() => _isCameraLoading = true);
@@ -280,9 +255,7 @@ class _RecyclingScreenState extends State<RecyclingScreen> {
 }
 
 
-/// Memotong semicircle dari tepi atas-tengah widget.
-/// Menggunakan Path.combine(difference) untuk mengurangi area lingkaran
-/// dari persegi panjang penuh — menghasilkan notch yang bersih dan smooth.
+/// Potongan kurva tombol kamera
 class _SemicircleNotchClipper extends CustomClipper<Path> {
   const _SemicircleNotchClipper(this.notchRadius);
   final double notchRadius;
@@ -307,10 +280,7 @@ class _SemicircleNotchClipper extends CustomClipper<Path> {
   bool shouldReclip(_SemicircleNotchClipper old) => old.notchRadius != notchRadius;
 }
 
-// ── _MyStatsTab ──────────────────────────────────────────────────────────────
-
-/// Tab utama: menampilkan kartu level tanaman dan breakdown kategori daur ulang.
-/// Data diambil dari field recycling_breakdown di collection users via StreamBuilder.
+/// Tab statistik daur ulang
 class _MyStatsTab extends StatelessWidget {
   const _MyStatsTab();
 
@@ -494,11 +464,7 @@ class _LevelCard extends StatelessWidget {
   }
 }
 
-// ── _ArcPainter ──────────────────────────────────────────────────────────────
-
-/// CustomPainter untuk arc progress indicator gaya speedometer.
-/// Busur dimulai dari sudut 135° (kiri-bawah) melingkar 270° searah jarum jam
-/// sehingga ujung busur berada di sudut 405° (kanan-bawah) membentuk gap di bawah.
+/// Gambar busur progres level
 class _ArcPainter extends CustomPainter {
   const _ArcPainter({required this.progress});
 
@@ -545,9 +511,7 @@ class _ArcPainter extends CustomPainter {
   bool shouldRepaint(_ArcPainter old) => old.progress != progress;
 }
 
-// ── _BreakdownCard ────────────────────────────────────────────────────────────
-
-/// Kartu satu baris menampilkan ikon kategori, nama kategori, dan jumlah kali.
+/// Kartu rincian kategori
 class _BreakdownCard extends StatelessWidget {
   const _BreakdownCard({
     required this.icon,
@@ -645,15 +609,7 @@ class _EmptyBreakdownWidget extends StatelessWidget {
   }
 }
 
-// ── _HistoryTab ───────────────────────────────────────────────────────────────
-
-/// Tab riwayat: menampilkan semua laporan daur ulang milik user saat ini
-/// dari collection recycling_reports, diurutkan berdasarkan submitted_at descending.
-/// Pengurutan dilakukan di sisi client untuk menghindari kebutuhan composite index.
-///
-/// Fallback reward processing: jika laporan sudah approved namun coin_awarded
-/// masih 0 (misal user menutup app sebelum melihat RecyclingPendingScreen),
-/// [RecyclingRewardService.processApproval] dipanggil sebagai cadangan.
+/// Tab riwayat laporan daur ulang
 class _HistoryTab extends StatefulWidget {
   const _HistoryTab();
 
@@ -798,11 +754,7 @@ class _HistoryTabState extends State<_HistoryTab> {
   }
 }
 
-// ── _HistoryCard ──────────────────────────────────────────────────────────────
-
-/// Kartu satu baris riwayat laporan daur ulang.
-/// Menampilkan thumbnail foto, kategori, tanggal, badge status, dan
-/// (jika approved dan [coinAwarded] > 0) keterangan ResiCoin yang diperoleh.
+/// Kartu riwayat laporan
 class _HistoryCard extends StatelessWidget {
   const _HistoryCard({
     required this.categoryLabel,

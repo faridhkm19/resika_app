@@ -11,7 +11,7 @@ import 'verify_success_screen.dart';
 
 const Color _kBlue = Color(0xFF5DA1D2);
 
-// Layar pengisian kelengkapan biodata pengguna baru
+// Halaman pengisian biodata pengguna
 class CompleteBiodataScreen extends StatefulWidget {
   const CompleteBiodataScreen({super.key});
 
@@ -33,7 +33,7 @@ class _CompleteBiodataScreenState extends State<CompleteBiodataScreen> {
   bool _isFetching   = true;
   String? _errorMessage;
 
-  // Validasi seluruh input wajib formulir biodata
+  // Validasi kelengkapan formulir
   bool get _isFormValid =>
       _fullNameController.text.trim().isNotEmpty &&
       _genderController.text.trim().isNotEmpty &&
@@ -62,7 +62,7 @@ class _CompleteBiodataScreenState extends State<CompleteBiodataScreen> {
     super.dispose();
   }
 
-  // Mengambil data nomor telepon dan email pengguna dari Firestore
+  // Ambil data kontak pengguna dari Firestore
   Future<void> _fetchUserData() async {
     try {
       final uid = FirebaseAuth.instance.currentUser?.uid;
@@ -87,7 +87,7 @@ class _CompleteBiodataScreenState extends State<CompleteBiodataScreen> {
     }
   }
 
-  // Membuka dialog pemilih tanggal lahir
+  // Tampilkan dialog tanggal lahir
   Future<void> _pickDate() async {
     final now = DateTime.now();
     final picked = await showDatePicker(
@@ -123,7 +123,7 @@ class _CompleteBiodataScreenState extends State<CompleteBiodataScreen> {
             '${picked.month.toString().padLeft(2, '0')}/'
             '${picked.year}';
 
-        // Hitung perkiraan usia secara otomatis berdasarkan tanggal lahir
+        // Hitung umur berdasarkan tanggal lahir
         final today = DateTime.now();
         int age = today.year - picked.year;
         if (today.month < picked.month ||
@@ -135,7 +135,7 @@ class _CompleteBiodataScreenState extends State<CompleteBiodataScreen> {
     }
   }
 
-  // Membuka peta pemilihan titik lokasi alamat rumah
+  // Tampilkan peta pemilihan alamat
   Future<void> _openAddressMapPicker() async {
     final result = await Navigator.of(context).push<Map<String, dynamic>>(
       MaterialPageRoute(
@@ -151,7 +151,7 @@ class _CompleteBiodataScreenState extends State<CompleteBiodataScreen> {
     }
   }
 
-  // Menyimpan kelengkapan data biodata ke Firestore
+  // Simpan data biodata ke Firestore
   Future<void> _onContinue() async {
     if (!_isFormValid || _isLoading) return;
 
@@ -345,7 +345,7 @@ class _CompleteBiodataScreenState extends State<CompleteBiodataScreen> {
     );
   }
 
-  // Widget skeleton placeholder saat memuat data profil awal
+  // Tampilan memuat data profil
   Widget _buildSkeletonField(String label) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -372,7 +372,7 @@ class _CompleteBiodataScreenState extends State<CompleteBiodataScreen> {
     );
   }
 
-  // Dropdown pemilihan jenis kelamin
+  // Pilihan jenis kelamin
   Widget _buildGenderField() {
     final options = ['Laki-laki', 'Perempuan', 'Tidak ingin memberi tahu'];
     final isSelected = options.contains(_genderController.text);

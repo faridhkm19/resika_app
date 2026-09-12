@@ -7,13 +7,11 @@ import '../widgets/gradient_continue_button.dart';
 import '../widgets/resika_page_header.dart';
 import '../widgets/resika_text_field.dart';
 
-// Token warna konsisten dengan Design System
+// Warna utama halaman
 const Color _kBlue  = Color(0xFF5DA1D2);
 const Color _kGreen = Color(0xFF66B054);
 
-// Layar transfer ResiCoin ke pengguna lain berdasarkan nomor HP
-// Alur: cari penerima via HP → tampilkan preview → konfirmasi → panggil Cloud Function
-// Cloud Function transferResiCoin menggunakan Firestore Transaction agar atomik
+// Halaman transfer ResiCoin ke pengguna lain
 class TransferResiCoinScreen extends StatefulWidget {
   const TransferResiCoinScreen({super.key});
 
@@ -25,11 +23,11 @@ class _TransferResiCoinScreenState extends State<TransferResiCoinScreen> {
   final TextEditingController _phoneController  = TextEditingController();
   final TextEditingController _amountController = TextEditingController();
 
-  // Data penerima yang ditemukan setelah pencarian
+  // Data penerima koin
   Map<String, dynamic>? _recipientData;
   String?               _recipientUid;
 
-  // Saldo pengirim dari Firestore
+  // Saldo pengirim koin
   int _senderBalance = 0;
 
   bool _isSearching   = false;
@@ -50,8 +48,6 @@ class _TransferResiCoinScreenState extends State<TransferResiCoinScreen> {
     super.dispose();
   }
 
-  // ─── Saldo Pengirim ────────────────────────────────────────────────────────
-
   Future<void> _loadSenderBalance() async {
     final uid = FirebaseAuth.instance.currentUser?.uid;
     if (uid == null) return;
@@ -66,8 +62,6 @@ class _TransferResiCoinScreenState extends State<TransferResiCoinScreen> {
       debugPrint('TransferResiCoinScreen: gagal load saldo -- $e');
     }
   }
-
-  // ─── Cari Penerima ─────────────────────────────────────────────────────────
 
   Future<void> _searchRecipient() async {
     final phone = _phoneController.text.trim();
@@ -128,18 +122,13 @@ class _TransferResiCoinScreenState extends State<TransferResiCoinScreen> {
     }
   }
 
-  // ─── Validasi Form ─────────────────────────────────────────────────────────
-
   bool get _isFormValid {
     if (_recipientUid == null) return false;
     final amount = int.tryParse(_amountController.text.trim()) ?? 0;
     return amount > 0 && amount <= _senderBalance;
   }
 
-  // ─── Eksekusi Transfer ─────────────────────────────────────────────────────
-
-  // Memanggil Cloud Function transferResiCoin yang menggunakan Firestore Transaction
-  // agar pengurangan saldo pengirim dan penambahan saldo penerima bersifat atomik
+  // Proses transaksi transfer koin
   Future<void> _executeTransfer() async {
     if (!_isFormValid || _isTransfering) return;
 
@@ -153,8 +142,6 @@ class _TransferResiCoinScreenState extends State<TransferResiCoinScreen> {
       final senderUid = FirebaseAuth.instance.currentUser?.uid;
       if (senderUid == null) throw Exception('Sesi tidak valid.');
 
-      // Wave 1: Cloud Function belum di-deploy, eksekusi Firestore Transaction langsung di client
-      // Wave 2: Ganti dengan panggilan ke Cloud Function `transferResiCoin`
       final db = FirebaseFirestore.instance;
       await db.runTransaction((tx) async {
         final senderRef    = db.collection('users').doc(senderUid);
@@ -179,7 +166,7 @@ class _TransferResiCoinScreenState extends State<TransferResiCoinScreen> {
           'updated_at'      : FieldValue.serverTimestamp(),
         });
 
-        // Catat transaksi keluar untuk pengirim
+        // Catat transaksi keluar
         final txOutRef = db.collection('resicoin_transactions').doc();
         tx.set(txOutRef, {
           'user_id'    : senderUid,
@@ -190,7 +177,7 @@ class _TransferResiCoinScreenState extends State<TransferResiCoinScreen> {
           'created_at' : FieldValue.serverTimestamp(),
         });
 
-        // Catat transaksi masuk untuk penerima
+        // Catat transaksi masuk
         final txInRef = db.collection('resicoin_transactions').doc();
         tx.set(txInRef, {
           'user_id'    : _recipientUid,
@@ -298,8 +285,6 @@ class _TransferResiCoinScreenState extends State<TransferResiCoinScreen> {
     );
   }
 
-  // ─── Build ────────────────────────────────────────────────────────────────
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -321,8 +306,6 @@ class _TransferResiCoinScreenState extends State<TransferResiCoinScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-
-                    // ── Info Saldo Pengirim ───────────────────────────────────
                     Container(
                       padding   : const EdgeInsets.all(16),
                       decoration: BoxDecoration(
@@ -356,7 +339,6 @@ class _TransferResiCoinScreenState extends State<TransferResiCoinScreen> {
 
                     const SizedBox(height: 28),
 
-                    // ── Cari Penerima ─────────────────────────────────────────
                     const Text(
                       'Nomor HP Penerima',
                       style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: Color(0xFF1A1A1A)),
@@ -407,7 +389,6 @@ class _TransferResiCoinScreenState extends State<TransferResiCoinScreen> {
                       ],
                     ),
 
-                    // ── Hasil Pencarian ───────────────────────────────────────
                     if (_searchDone && _searchError.isNotEmpty)
                       Padding(
                         padding: const EdgeInsets.only(top: 10),
@@ -425,7 +406,6 @@ class _TransferResiCoinScreenState extends State<TransferResiCoinScreen> {
                     if (_recipientUid != null) ...[
                       const SizedBox(height: 28),
 
-                      // ── Jumlah Koin ───────────────────────────────────────────
                       const Text(
                         'Jumlah Koin',
                         style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: Color(0xFF1A1A1A)),
@@ -444,7 +424,6 @@ class _TransferResiCoinScreenState extends State<TransferResiCoinScreen> {
                         ),
                       ),
 
-                      // Pesan saldo tidak cukup
                       Builder(builder: (_) {
                         final amount = int.tryParse(_amountController.text.trim()) ?? 0;
                         if (amount > _senderBalance && amount > 0) {
@@ -485,8 +464,6 @@ class _TransferResiCoinScreenState extends State<TransferResiCoinScreen> {
     );
   }
 }
-
-// ─── _RecipientCard ───────────────────────────────────────────────────────────
 
 class _RecipientCard extends StatelessWidget {
   const _RecipientCard({required this.data});
@@ -533,3 +510,4 @@ class _RecipientCard extends StatelessWidget {
     );
   }
 }
+

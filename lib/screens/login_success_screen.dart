@@ -7,7 +7,7 @@ import 'main_navigation_screen.dart';
 
 const Color _kBlue = Color(0xFF5DA1D2);
 
-// Layar konfirmasi berhasil masuk (login) ke dalam akun
+// Halaman konfirmasi masuk berhasil
 class LoginSuccessScreen extends StatefulWidget {
   const LoginSuccessScreen({super.key});
 
@@ -80,7 +80,7 @@ class _LoginSuccessScreenState extends State<LoginSuccessScreen> {
 
               const Spacer(flex: 3),
 
-              // Ikon sukses terverifikasi
+              // Ikon verifikasi sukses
               Center(
                 child: _SuccessIcon(),
               ),
@@ -117,7 +117,7 @@ class _LoginSuccessScreenState extends State<LoginSuccessScreen> {
 
               const Spacer(flex: 4),
 
-              // Keterangan countdown
+              // Teks penghitung waktu
               Center(
                 child: Text(
                   'Otomatis masuk ke halaman utama dalam $_countdown detik...',
@@ -129,7 +129,7 @@ class _LoginSuccessScreenState extends State<LoginSuccessScreen> {
               ),
               const SizedBox(height: 12),
 
-              // Tombol menuju layar beranda utama
+              // Tombol ke beranda
               GradientContinueButton(
                 label: 'Mulai',
                 isEnabled: true,
@@ -148,7 +148,7 @@ class _LoginSuccessScreenState extends State<LoginSuccessScreen> {
   }
 }
 
-// Widget animasi pop saat booking diterima (Dari Booking Success Screen)
+// Animasi konfirmasi pemesanan
 class _SuccessIcon extends StatefulWidget {
   @override
   State<_SuccessIcon> createState() => _SuccessIconState();

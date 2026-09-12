@@ -1,4 +1,4 @@
-﻿import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
 import '../services/recycling_reward_service.dart';
@@ -6,25 +6,11 @@ import '../widgets/gradient_continue_button.dart';
 import '../widgets/resika_page_header.dart';
 import 'main_navigation_screen.dart';
 
-// Token warna konsisten dengan Design System
+// Warna utama halaman
 const Color _kBlue  = Color(0xFF5DA1D2);
 const Color _kGreen = Color(0xFF66B054);
 
-/// Halaman menunggu verifikasi laporan daur ulang oleh operator.
-/// Menggunakan StreamBuilder real-time ke collection recycling_reports
-/// sehingga status otomatis diperbarui saat operator mengubah verification_status
-/// via Firebase Console.
-///
-/// Saat status berubah ke [approved] dan [coin_awarded] masih 0,
-/// [RecyclingRewardService.processApproval] dipanggil sekali untuk:
-/// - Memberikan ResiCoin ke saldo user
-/// - Memperbarui recycling_breakdown di dokumen user
-/// - Mencatat transaksi di resicoin_transactions
-///
-/// Pola identik dengan PickupBookingSuccessScreen:
-/// - pending    -> pulsing recycle icon
-/// - approved   -> animated checkmark
-/// - rejected   -> icon merah
+/// Halaman status verifikasi daur ulang
 class RecyclingPendingScreen extends StatefulWidget {
   const RecyclingPendingScreen({super.key, required this.reportId});
 
@@ -35,9 +21,7 @@ class RecyclingPendingScreen extends StatefulWidget {
 }
 
 class _RecyclingPendingScreenState extends State<RecyclingPendingScreen> {
-  /// Guard sesi: mencegah pemanggilan [RecyclingRewardService] lebih dari
-  /// sekali dalam satu sesi app. Idempotency lintas-sesi dijamin oleh guard
-  /// [coin_awarded > 0] di dalam Firestore transaction.
+  /// Tandai status pemberian koin
   bool _rewardProcessed = false;
 
   @override
@@ -64,8 +48,7 @@ class _RecyclingPendingScreenState extends State<RecyclingPendingScreen> {
             final isPending  = status == 'pending';
             final isApproved = status == 'approved';
 
-            // Picu reward processing satu kali saat status pertama kali berubah ke approved
-            // dan coin_awarded masih 0 (belum diproses dari sesi sebelumnya)
+            // Proses pemberian koin saat disetujui
             if (isApproved && coinAwarded == 0 && !_rewardProcessed) {
               _rewardProcessed = true;
               WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -98,7 +81,6 @@ class _RecyclingPendingScreenState extends State<RecyclingPendingScreen> {
                         children: [
                           const SizedBox(height: 40),
 
-                          // Icon animasi sesuai status
                           if (isPending)
                             const _PulsingRecycleIcon()
                           else if (isApproved)
@@ -108,7 +90,6 @@ class _RecyclingPendingScreenState extends State<RecyclingPendingScreen> {
 
                           const SizedBox(height: 28),
 
-                          // Judul status
                           Text(
                             isPending
                                 ? 'Menunggu Verifikasi Operator'
@@ -121,13 +102,11 @@ class _RecyclingPendingScreenState extends State<RecyclingPendingScreen> {
                             textAlign: TextAlign.center,
                           ),
 
-                          // Banner info (hanya saat pending)
                           if (isPending) ...[
                             const SizedBox(height: 24),
                             _buildInfoBanner(),
                           ],
 
-                          // Banner reward (hanya saat approved)
                           if (isApproved) ...[
                             const SizedBox(height: 24),
                             _buildApprovedBanner(coinAwarded),
@@ -141,7 +120,6 @@ class _RecyclingPendingScreenState extends State<RecyclingPendingScreen> {
                     ),
                   ),
 
-                  // Tombol bawah
                   _buildTombolBawah(context, isPending, isApproved),
                 ],
               ),
@@ -177,9 +155,7 @@ class _RecyclingPendingScreenState extends State<RecyclingPendingScreen> {
     );
   }
 
-  /// Banner reward saat approved.
-  /// Jika [coinAwarded] > 0 tampilkan jumlah coin yang diterima.
-  /// Jika masih 0 (processing in-flight), tampilkan pesan sedang diproses.
+  /// Informasi status persetujuan daur ulang
   Widget _buildApprovedBanner(int coinAwarded) {
     final hasCoins = coinAwarded > 0;
     return Container(
@@ -268,7 +244,6 @@ class _RecyclingPendingScreenState extends State<RecyclingPendingScreen> {
               label    : 'Laporkan Daur Ulang Lagi',
               isEnabled: true,
               onPressed: () {
-                // Kembali ke RecyclingScreen (pop 2 halaman: pending + report)
                 Navigator.of(context).popUntil(
                   (route) => route.settings.name == '/' || route.isFirst,
                 );
@@ -302,9 +277,7 @@ class _RecyclingPendingScreenState extends State<RecyclingPendingScreen> {
   }
 }
 
-// ── Widget Animasi ─────────────────────────────────────────────────────────────
-
-/// Animasi pulsing saat menunggu verifikasi operator
+/// Animasi status proses verifikasi
 class _PulsingRecycleIcon extends StatefulWidget {
   const _PulsingRecycleIcon();
 
@@ -351,7 +324,7 @@ class _PulsingRecycleIconState extends State<_PulsingRecycleIcon>
   }
 }
 
-/// Animasi pop saat laporan disetujui
+/// Animasi status laporan disetujui
 class _SuccessRecycleIcon extends StatefulWidget {
   const _SuccessRecycleIcon();
 
@@ -407,7 +380,7 @@ class _SuccessRecycleIconState extends State<_SuccessRecycleIcon>
   }
 }
 
-/// Icon statis untuk laporan yang ditolak
+/// Icon status laporan ditolak
 class _RejectedIcon extends StatelessWidget {
   const _RejectedIcon();
 
@@ -426,3 +399,4 @@ class _RejectedIcon extends StatelessWidget {
     );
   }
 }
+

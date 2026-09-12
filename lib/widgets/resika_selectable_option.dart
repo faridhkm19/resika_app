@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-// Komponen opsi pilihan interaktif dengan indikator radio button kustom
+// Opsi pilihan interaktif dengan indikator radio
 class ResikaSelectableOption extends StatelessWidget {
   const ResikaSelectableOption({
     super.key,
@@ -28,7 +28,7 @@ class ResikaSelectableOption extends StatelessWidget {
         padding: const EdgeInsets.symmetric(vertical: 10.0),
         child: Row(
           children: [
-            // Indikator bulat sebelah kiri (radio button)
+            // Indikator radio di bagian kiri
             AnimatedContainer(
               duration: const Duration(milliseconds: 200),
               width: 24,
@@ -45,7 +45,7 @@ class ResikaSelectableOption extends StatelessWidget {
 
             const SizedBox(width: 14),
 
-            // Ikon representatif opsi (jika ada)
+            // Ikon pendukung opsi pilihan
             if (icon != null) ...[
               Icon(
                 icon,
@@ -55,7 +55,7 @@ class ResikaSelectableOption extends StatelessWidget {
               const SizedBox(width: 10),
             ],
 
-            // Teks label opsi
+            // Teks label opsi pilihan
             Expanded(
               child: Text(
                 label,

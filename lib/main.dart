@@ -24,26 +24,26 @@ void main() async {
 class MyApp extends StatelessWidget {
   const MyApp({super.key});
 
-  // Widget root dari aplikasi.
+  // Widget utama aplikasi
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
       title: 'Resika',
       theme: ThemeData(
-        // Tema utama aplikasi.
+        // Tema dasar aplikasi
         colorScheme: ColorScheme.fromSeed(seedColor: Colors.deepPurple),
       ),
       home: StreamBuilder<User?>(
         stream: FirebaseAuth.instance.authStateChanges(),
         builder: (context, snapshot) {
-          // Menunggu inisialisasi status autentikasi.
+          // Cek status autentikasi pengguna
           if (snapshot.connectionState == ConnectionState.waiting) {
             return const Scaffold(
               backgroundColor: Colors.white,
               body: Center(child: CircularProgressIndicator()),
             );
           }
-          // Arahkan ke layar utama jika ada user login, sebaliknya onboarding.
+          // Navigasi berdasarkan status login pengguna
           if (snapshot.hasData && snapshot.data != null) {
             return const MainNavigationScreen();
           }

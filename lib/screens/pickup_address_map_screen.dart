@@ -7,11 +7,11 @@ import 'package:geolocator/geolocator.dart';
 import 'package:http/http.dart' as http;
 import 'package:latlong2/latlong.dart';
 
-// Token warna konsisten dengan Design System
+// Warna dasar antarmuka
 const Color _kBlue  = Color(0xFF5DA1D2);
 const Color _kGreen = Color(0xFF66B054);
 
-// Model data hasil pencarian alamat dari API Nominatim
+// Data hasil pencarian alamat
 class _SearchResult {
   final String displayName;
   final double lat;
@@ -32,7 +32,7 @@ class _SearchResult {
   }
 }
 
-// Layar peta interaktif untuk memilih titik lokasi penjemputan
+// Halaman peta pemilihan lokasi penjemputan
 class PickupAddressMapScreen extends StatefulWidget {
   const PickupAddressMapScreen({
     super.key,
@@ -231,7 +231,7 @@ class _PickupAddressMapScreenState extends State<PickupAddressMapScreen> {
     }
   }
 
-  // Mengirim kembali alamat teks dan koordinat terpilih ke layar sebelumnya
+  // Kirim alamat dan koordinat terpilih
   void _onConfirmLocation() {
     Navigator.of(context).pop({
       'address': _currentAddress,
@@ -333,7 +333,7 @@ class _PickupAddressMapScreenState extends State<PickupAddressMapScreen> {
   Widget _buildTopBar() {
     return Row(
       children: [
-        // Tombol kembali dengan latar belakang melingkar putih
+        // Tombol navigasi kembali
         GestureDetector(
           onTap: () => Navigator.of(context).pop(),
           child: Container(
@@ -545,7 +545,7 @@ class _PickupAddressMapScreenState extends State<PickupAddressMapScreen> {
 
           const SizedBox(height: 16),
 
-          // Tombol deteksi lokasi GPS saat ini
+          // Tombol deteksi posisi lokasi
           GestureDetector(
             onTap: _isLoadingLocation ? null : _useCurrentLocation,
             child: Container(
@@ -591,7 +591,7 @@ class _PickupAddressMapScreenState extends State<PickupAddressMapScreen> {
 
           const SizedBox(height: 12),
 
-          // Tombol konfirmasi lokasi terpilih
+          // Tombol konfirmasi lokasi
           GestureDetector(
             onTap: _isLoadingAddress ? null : _onConfirmLocation,
             child: AnimatedContainer(

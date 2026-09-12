@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-// Tombol aksi utama dengan efek animasi transisi dan gradasi warna
+// Tombol utama dengan efek gradasi
 class GradientContinueButton extends StatelessWidget {
   const GradientContinueButton({
     super.key,

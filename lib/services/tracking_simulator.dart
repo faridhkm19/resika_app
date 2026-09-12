@@ -5,11 +5,11 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
 import 'package:latlong2/latlong.dart';
 
-// Service simulasi pergerakan armada penjemputan dari TPS ke alamat pengguna
+// Layanan simulasi lokasi armada
 class TrackingSimulator {
   TrackingSimulator._internal();
 
-  // Instance singleton untuk akses terpusat
+  // Instansi tunggal layanan
   static final TrackingSimulator instance = TrackingSimulator._internal();
 
   final Map<String, Timer> _activeTimers = {};
@@ -18,7 +18,7 @@ class TrackingSimulator {
   bool get isRunning => _activeTimers.isNotEmpty;
   bool isRunningFor(String reqId) => _activeTimers.containsKey(reqId);
 
-  // Memantau pesanan in_process di background secara global
+  // Pantau status pesanan secara berkala
   void initGlobalListener() {
     if (_globalSubscription != null) return;
     _globalSubscription = FirebaseFirestore.instance
@@ -26,14 +26,14 @@ class TrackingSimulator {
         .where('status', isEqualTo: 'in_process')
         .snapshots()
         .listen((snapshot) async {
-      // Hentikan simulasi untuk pesanan yang sudah selesai atau dibatalkan
+      // Hentikan simulasi jika status pesanan selesai
       final activeInProcessIds = snapshot.docs.map((d) => d.id).toSet();
       final timersToStop = _activeTimers.keys.where((id) => !activeInProcessIds.contains(id)).toList();
       for (final id in timersToStop) {
         stop(requestId: id);
       }
 
-      // Mulai simulasi untuk pesanan in_process baru
+      // Jalankan simulasi untuk pesanan baru
       for (final doc in snapshot.docs) {
         final reqId = doc.id;
         if (_activeTimers.containsKey(reqId)) continue;
@@ -67,7 +67,7 @@ class TrackingSimulator {
     });
   }
 
-  // Menjalankan simulasi pergerakan armada rute bolak-balik
+  // Jalankan perjalanan kurir bolak balik
   Future<void> start({
     required String requestId,
     required LatLng destination,
@@ -77,7 +77,7 @@ class TrackingSimulator {
   }) async {
     if (_activeTimers.containsKey(requestId)) return;
 
-    // Lanjutkan dari posisi langkah log terakhir jika sudah ada
+    // Lanjutkan dari posisi log terakhir
     int step = 1;
     try {
       final existingLogs = await FirebaseFirestore.instance
@@ -96,7 +96,7 @@ class TrackingSimulator {
         return;
       }
 
-      // Selesaikan pesanan jika sudah kembali ke TPS
+      // Selesaikan pesanan saat kurir tiba kembali
       if (step > totalSteps * 2) {
         timer?.cancel();
         _activeTimers.remove(requestId);
@@ -104,20 +104,20 @@ class TrackingSimulator {
           final db = FirebaseFirestore.instance;
           final docRef = db.collection('pickup_requests').doc(requestId);
 
-          // Baca dokumen pickup untuk validasi status dan ambil data reward
+          // Ambil data pesanan untuk proses reward
           final docSnap = await docRef.get();
           if (!docSnap.exists) return;
 
           final pickupData    = docSnap.data()!;
           final currentStatus = pickupData['status'] as String?;
 
-          // Hanya proses jika masih in_process
+          // Cek status pesanan aktif
           if (currentStatus != 'in_process') return;
 
           final rewardsCredited = pickupData['rewards_credited'];
           final uid             = pickupData['user_id'] as String?;
 
-          // ── Hitung reward koin ────────────────────────────────────────────
+          // Hitung perolehan koin
           int totalCoins = 0;
           if (uid != null && rewardsCredited != true) {
             final items = pickupData['waste_items'] as List<dynamic>? ?? [];
@@ -133,15 +133,15 @@ class TrackingSimulator {
 
           debugPrint('[TrackingSimulator] Finishing $requestId — uid=$uid coins=$totalCoins');
 
-          // ── Jalankan Firestore transaction secara atomik ──────────────────
+          // Proses transaksi database
           await db.runTransaction((tx) async {
-            // 1. Update status pickup ke finished + tandai reward
+            // Perbarui status pesanan menjadi selesai
             final Map<String, Object> pickupUpdates = {
               'status'    : 'finished',
               'updated_at': FieldValue.serverTimestamp(),
             };
 
-            // 2. Berikan reward hanya jika belum pernah dikreditkan
+            // Tambahkan koin jika belum dikreditkan
             if (uid != null && totalCoins > 0 && rewardsCredited != true) {
               final userRef  = db.collection('users').doc(uid);
               final userSnap = await tx.get(userRef);
@@ -150,13 +150,13 @@ class TrackingSimulator {
                 final currentBalance =
                     (userSnap.data()?['resicoin_balance'] as num?)?.toInt() ?? 0;
 
-                // Update saldo user
+                // Perbarui saldo koin pengguna
                 tx.update(userRef, {
                   'resicoin_balance': currentBalance + totalCoins,
                   'updated_at'      : FieldValue.serverTimestamp(),
                 });
 
-                // Catat transaksi earn_pickup
+                // Catat riwayat perolehan koin
                 tx.set(db.collection('resicoin_transactions').doc(), {
                   'user_id'   : uid,
                   'type'      : 'earn_pickup',
@@ -170,7 +170,7 @@ class TrackingSimulator {
                 debugPrint('[TrackingSimulator] ✓ Reward $totalCoins koin dikreditkan ke $uid');
               }
             } else {
-              // Jika tidak ada reward, tetap tandai sebagai tidak perlu diproses ulang
+              // Tandai status pemberian reward
               pickupUpdates['rewards_credited'] = rewardsCredited ?? false;
             }
 
@@ -187,11 +187,11 @@ class TrackingSimulator {
       final bool isReturning = step >= totalSteps;
       
       if (!isReturning) {
-        // Rute berangkat dari TPS menuju lokasi penjemputan
+        // Rute perjalanan menuju lokasi penjemputan
         final t = step / totalSteps;
         point = _lerp(origin, destination, t);
       } else {
-        // Rute kembali dari lokasi penjemputan menuju TPS
+        // Rute perjalanan kembali ke lokasi awal
         final t = (step - totalSteps) / totalSteps;
         point = _lerp(destination, origin, t);
       }
@@ -213,15 +213,15 @@ class TrackingSimulator {
       }
     }
 
-    // Jalankan langkah awal langsung
+    // Jalankan penandaan awal
     tick(null);
 
-    // Jadwalkan langkah berikutnya secara berkala
+    // Atur interval pembaruan lokasi
     final timer = Timer.periodic(Duration(seconds: intervalSeconds), tick);
     _activeTimers[requestId] = timer;
   }
 
-  // Menghentikan timer simulasi
+  // Hentikan penandaan lokasi
   void stop({String? requestId}) {
     if (requestId != null) {
       _activeTimers[requestId]?.cancel();
@@ -234,7 +234,7 @@ class TrackingSimulator {
     }
   }
 
-  // Mencari TPS terdekat dari koordinat pengguna
+  // Cari TPS terdekat dari posisi pengguna
   static Future<Map<String, dynamic>?> findNearestTpsData(LatLng userLocation) async {
     try {
       final snapshot = await FirebaseFirestore.instance
@@ -267,13 +267,13 @@ class TrackingSimulator {
     }
   }
 
-  // Interpolasi linier dua titik koordinat
+  // Hitung titik tengah koordinat
   static LatLng _lerp(LatLng a, LatLng b, double t) => LatLng(
         a.latitude  + (b.latitude  - a.latitude)  * t,
         a.longitude + (b.longitude - a.longitude) * t,
       );
 
-  // Menghitung jarak antara dua koordinat menggunakan rumus Haversine (km)
+  // Hitung jarak koordinat dengan rumus Haversine
   static double haversineKm(LatLng a, LatLng b) {
     const r    = 6371.0;
     final dLat = _toRad(b.latitude  - a.latitude);
@@ -287,3 +287,4 @@ class TrackingSimulator {
 
   static double _toRad(double deg) => deg * math.pi / 180.0;
 }
+

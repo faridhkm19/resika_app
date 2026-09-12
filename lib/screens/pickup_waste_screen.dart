@@ -7,17 +7,17 @@ import '../widgets/gradient_continue_button.dart';
 import '../widgets/resika_page_header.dart';
 import 'pickup_location_screen.dart';
 
-// Token warna konsisten dengan Design System
+// Warna dasar antarmuka
 const Color _kBlue  = Color(0xFF5DA1D2);
 
-// Model data kategori sampah
+// Model kategori sampah
 class _WasteType {
   const _WasteType({required this.name, required this.icon});
   final String name;
   final IconData icon;
 }
 
-// Model data opsi ukuran dan biaya sampah
+// Model opsi ukuran dan tarif
 class _SizeOption {
   const _SizeOption({required this.label, required this.maxWeight, required this.price});
   final String label;
@@ -25,7 +25,7 @@ class _SizeOption {
   final int    price;
 }
 
-// Layar pemilihan jenis sampah dan unggah foto dokumentasi
+// Halaman pemilihan jenis sampah dan unggah foto
 class PickupWasteScreen extends StatefulWidget {
   const PickupWasteScreen({super.key});
 
@@ -38,7 +38,7 @@ class _PickupWasteScreenState extends State<PickupWasteScreen> {
   final List<String> wastePhotoUrls = [];
   bool isUploadingPhoto = false;
 
-  // Daftar jenis sampah yang dapat dijemput
+  // Daftar kategori sampah
   static const List<_WasteType> _wasteTypes = [
     _WasteType(name: 'Kertas',          icon: Icons.description),
     _WasteType(name: 'Plastik',         icon: Icons.local_drink),
@@ -49,11 +49,11 @@ class _PickupWasteScreenState extends State<PickupWasteScreen> {
     _WasteType(name: 'Gabus / Busa',    icon: Icons.inventory),
   ];
 
-  // Validasi form agar tombol lanjut aktif
+  // Kelayakan kelanjutan formulir
   bool get _isContinueEnabled =>
       selectedWasteItems.isNotEmpty && wastePhotoUrls.isNotEmpty;
 
-  // Membuka lembar pemilihan ukuran sampah
+  // Tampilkan opsi ukuran sampah
   void _showWasteSizeSheet(String wasteName) {
     showModalBottomSheet<void>(
       context: context,
@@ -72,7 +72,7 @@ class _PickupWasteScreenState extends State<PickupWasteScreen> {
     );
   }
 
-  // Mengambil foto dari kamera dan mengunggah ke Supabase Storage
+  // Ambil dan unggah foto dokumentasi
   Future<void> _pickAndUploadPhoto() async {
     final XFile? file = await ImagePicker().pickImage(
       source: ImageSource.camera,
@@ -122,7 +122,7 @@ class _PickupWasteScreenState extends State<PickupWasteScreen> {
     }
   }
 
-  // Menghitung total estimasi biaya penjemputan
+  // Hitung total estimasi biaya
   int get _priceTotal {
     int total = 0;
     for (final sizeLabel in selectedWasteItems.values) {
@@ -133,7 +133,7 @@ class _PickupWasteScreenState extends State<PickupWasteScreen> {
     return total;
   }
 
-  // Navigasi ke halaman detail lokasi
+  // Navigasi ke lokasi penjemputan
   void _onContinue() {
     Navigator.of(context).push(
       MaterialPageRoute(
@@ -153,7 +153,7 @@ class _PickupWasteScreenState extends State<PickupWasteScreen> {
       body: SafeArea(
         child: Column(
           children: [
-            // Header navigasi
+            // Header halaman
             Padding(
               padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
               child: ResikaPageHeader(
@@ -207,12 +207,12 @@ class _PickupWasteScreenState extends State<PickupWasteScreen> {
 
                     const SizedBox(height: 28),
 
-                    // Bagian unggah foto
+                    // Unggah foto dokumentasi
                     _buildPhotoSection(),
 
                     const SizedBox(height: 32),
 
-                    // Tombol lanjut
+                    // Tombol konfirmasi
                     GradientContinueButton(
                       label: 'Lanjutkan',
                       isEnabled: _isContinueEnabled,
@@ -228,7 +228,7 @@ class _PickupWasteScreenState extends State<PickupWasteScreen> {
     );
   }
 
-  // Baris item jenis sampah
+  // Baris kategori sampah
   Widget _buildWasteRow(_WasteType waste) {
     final bool isSelected = selectedWasteItems.containsKey(waste.name);
     final String selectedSize = selectedWasteItems[waste.name] ?? '';
@@ -270,7 +270,7 @@ class _PickupWasteScreenState extends State<PickupWasteScreen> {
     );
   }
 
-  // Tombol aksi pemilihan ukuran
+  // Tombol opsi ukuran
   Widget _buildSelectButton(
     String wasteName,
     bool isSelected,
@@ -322,7 +322,7 @@ class _PickupWasteScreenState extends State<PickupWasteScreen> {
     );
   }
 
-  // Bagian grid preview foto sampah
+  // Tampilan daftar foto
   Widget _buildPhotoSection() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -358,7 +358,7 @@ class _PickupWasteScreenState extends State<PickupWasteScreen> {
     );
   }
 
-  // Thumbnail foto sampah
+  // Tampilan foto sampah
   Widget _buildThumbnail(String url) {
     return ClipRRect(
       borderRadius: BorderRadius.circular(12),
@@ -399,7 +399,7 @@ class _PickupWasteScreenState extends State<PickupWasteScreen> {
     );
   }
 
-  // Tombol pembuka kamera untuk menambah foto
+  // Tombol tambah foto
   Widget _buildCameraButton() {
     return GestureDetector(
       onTap: isUploadingPhoto ? null : _pickAndUploadPhoto,
@@ -449,7 +449,7 @@ class _PickupWasteScreenState extends State<PickupWasteScreen> {
   }
 }
 
-// Bottom sheet untuk memilih ukuran sampah
+// Lembar pilihan ukuran sampah
 class _WasteSizeSheet extends StatefulWidget {
   const _WasteSizeSheet({
     required this.wasteName,
@@ -466,7 +466,7 @@ class _WasteSizeSheet extends StatefulWidget {
 }
 
 class _WasteSizeSheetState extends State<_WasteSizeSheet> {
-  // Pilihan ukuran sampah dan tarifnya
+  // Opsi ukuran dan tarif
   static const List<_SizeOption> _sizes = [
     _SizeOption(label: 'Kecil',  maxWeight: 'Maks. 5kg',  price: 5000),
     _SizeOption(label: 'Sedang', maxWeight: 'Maks. 15kg', price: 10000),
@@ -508,7 +508,7 @@ class _WasteSizeSheetState extends State<_WasteSizeSheet> {
           ),
           const SizedBox(height: 16),
 
-          // Header sheet
+          // Header lembar pilihan
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 24),
             child: Row(
@@ -671,7 +671,7 @@ class _WasteSizeSheetState extends State<_WasteSizeSheet> {
     );
   }
 
-  // Format nominal integer ke string rupiah ribuan
+  // Format nominal rupiah
   String _formatPrice(int price) {
     final s = price.toString();
     final buf = StringBuffer();

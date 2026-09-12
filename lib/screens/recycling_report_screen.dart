@@ -203,7 +203,7 @@ class _RecyclingReportScreenState extends State<RecyclingReportScreen> {
         fit     : StackFit.expand,
         children: [
 
-          // ── Foto fullscreen ──────────────────────────────────────────────────
+          // Foto tampilan penuh
           Image.file(
             imageFile,
             fit         : BoxFit.cover,
@@ -215,7 +215,7 @@ class _RecyclingReportScreenState extends State<RecyclingReportScreen> {
             ),
           ),
 
-          // ── Card putih di bawah (berisi header + form) ───────────────────────
+          // Kartu formulir laporan
           Positioned(
             bottom: 0, left: 0, right: 0,
             child : SafeArea(
@@ -234,7 +234,7 @@ class _RecyclingReportScreenState extends State<RecyclingReportScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
 
-                    // Handle bar
+                    // Bilah penarik
                     Center(
                       child: Container(
                         width: 36, height: 4,
@@ -246,7 +246,7 @@ class _RecyclingReportScreenState extends State<RecyclingReportScreen> {
                       ),
                     ),
 
-                    // ── Header: back button + judul ─────────────────────────────
+                    // Header halaman
                     Row(
                       mainAxisAlignment: MainAxisAlignment.start,
                       crossAxisAlignment: CrossAxisAlignment.center,
@@ -273,12 +273,12 @@ class _RecyclingReportScreenState extends State<RecyclingReportScreen> {
 
                     const SizedBox(height: 16),
 
-                    // ── Baris: pill dropdown + tombol submit ────────────────────
+                    // Pilihan kategori dan tombol kirim
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
 
-                        // Pill dropdown
+                        // Menu pilihan kategori
                         Expanded(
                           child: GestureDetector(
                             onTap: _tampilkanPilihKategori,
@@ -297,7 +297,7 @@ class _RecyclingReportScreenState extends State<RecyclingReportScreen> {
                               ),
                               child: Row(
                                 children: [
-                                  // Icon hanya tampil saat kategori sudah dipilih
+                                  // Ikon kategori terpilih
                                   if (_selectedKategori != null) ...[
                                     Container(
                                       width: 26, height: 26,
@@ -334,7 +334,7 @@ class _RecyclingReportScreenState extends State<RecyclingReportScreen> {
 
                         const SizedBox(width: 12),
 
-                        // Tombol submit
+                        // Tombol kirim laporan
                         GestureDetector(
                           onTap: _bisaSubmit ? _kirimLaporan : null,
                           child: AnimatedContainer(
@@ -372,7 +372,7 @@ class _RecyclingReportScreenState extends State<RecyclingReportScreen> {
                     ),
                     const SizedBox(height: 16),
 
-                    // ── Label deskripsi (tanpa garis aksen) ────────────────────
+                    // Label deskripsi
                     const Text(
                       'Deskripsi Barang (Opsional)',
                       style: TextStyle(
@@ -384,7 +384,7 @@ class _RecyclingReportScreenState extends State<RecyclingReportScreen> {
                     const SizedBox(height: 4),
                     const SizedBox(height: 10),
 
-                    // TextField deskripsi
+                    // Input deskripsi laporan
                     TextField(
                       controller: _descController,
                       maxLines  : 3,

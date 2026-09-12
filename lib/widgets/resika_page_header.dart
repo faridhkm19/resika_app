@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'resika_back_button.dart';
 
-// Header standar halaman dengan tombol kembali, judul di tengah, dan trailing aksi opsional
+// Header halaman standar
 class ResikaPageHeader extends StatelessWidget {
   const ResikaPageHeader({
     super.key,

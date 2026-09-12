@@ -9,10 +9,10 @@ import '../widgets/resika_page_header.dart';
 import '../widgets/resika_text_field.dart';
 import 'pickup_address_map_screen.dart';
 
-// Token warna konsisten dengan Design System
+// Warna utama tema
 const Color _kBlue  = Color(0xFF5DA1D2);
 
-// Layar pemilihan lokasi, jadwal, dan informasi penjemputan sampah
+// Halaman penentuan lokasi dan waktu penjemputan
 class PickupLocationScreen extends StatefulWidget {
   const PickupLocationScreen({
     super.key,
@@ -39,12 +39,12 @@ class _PickupLocationScreenState extends State<PickupLocationScreen> {
   DateTime? _selectedDate;
   TimeOfDay? _selectedTime;
 
-  // Koordinat lokasi hasil pilihan di peta
+  // Koordinat lokasi pilihan
   LatLng? _pickedLatLng;
 
   bool _isFetchingUser = true;
 
-  // Validasi form agar tombol lanjutkan aktif
+  // Status kelengkapan formulir
   bool get _isContinueEnabled =>
       _addressController.text.trim().isNotEmpty &&
       _phoneController.text.trim().isNotEmpty &&
@@ -81,8 +81,7 @@ class _PickupLocationScreenState extends State<PickupLocationScreen> {
 
   void _onFormChanged() => setState(() {});
 
-  // Mengambil alamat dan nomor telepon default dari profil pengguna
-
+  // Ambil data alamat dan telepon dari profil pengguna
   Future<void> _fetchUserData() async {
     try {
       final uid = FirebaseAuth.instance.currentUser?.uid;
@@ -114,7 +113,7 @@ class _PickupLocationScreenState extends State<PickupLocationScreen> {
     }
   }
 
-  // Membuka dialog pemilih tanggal
+  // Tampilkan pemilih tanggal
   Future<void> _pickDate() async {
     final now = DateTime.now();
     final picked = await showDatePicker(
@@ -144,7 +143,7 @@ class _PickupLocationScreenState extends State<PickupLocationScreen> {
     }
   }
 
-  // Membuka dialog pemilih waktu
+  // Tampilkan pemilih jam
   Future<void> _pickTime() async {
     final picked = await showTimePicker(
       context: context,
@@ -171,7 +170,7 @@ class _PickupLocationScreenState extends State<PickupLocationScreen> {
     }
   }
 
-  // Membuka peta pemilihan titik lokasi penjemputan
+  // Tampilkan peta pemilihan alamat
   Future<void> _openAddressMapPicker() async {
     final result = await Navigator.of(context).push<Map<String, dynamic>>(
       MaterialPageRoute(
@@ -188,7 +187,7 @@ class _PickupLocationScreenState extends State<PickupLocationScreen> {
     }
   }
 
-  // Membuka lembar ringkasan pesanan penjemputan
+  // Tampilkan lembar ringkasan pesanan
   void _onContinue() {
     if (!_isContinueEnabled) return;
     showModalBottomSheet<void>(
@@ -234,11 +233,11 @@ class _PickupLocationScreenState extends State<PickupLocationScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // Kartu ringkasan jenis dan foto sampah
+                    // Kartu ringkasan barang daur ulang
                     _buildWasteSummaryCard(),
                     const SizedBox(height: 24),
 
-                    // Bagian informasi alamat dan kontak
+                    // Informasi lokasi dan kontak
                     _buildSectionHeading('Informasi Penjemputan'),
                     const SizedBox(height: 10),
                     _buildGroupContainer(
@@ -274,7 +273,7 @@ class _PickupLocationScreenState extends State<PickupLocationScreen> {
 
                     const SizedBox(height: 16),
 
-                    // Bagian pemilihan tanggal dan jam penjemputan
+                    // Informasi tanggal dan waktu
                     _buildSectionHeading('Jadwal'),
                     const SizedBox(height: 10),
                     _buildGroupContainer(
@@ -307,7 +306,7 @@ class _PickupLocationScreenState extends State<PickupLocationScreen> {
 
                     const SizedBox(height: 16),
 
-                    // Bagian catatan tambahan
+                    // Catatan tambahan
                     _buildSectionHeading('Informasi Tambahan'),
                     const SizedBox(height: 10),
                     _buildGroupContainer(
@@ -321,7 +320,7 @@ class _PickupLocationScreenState extends State<PickupLocationScreen> {
 
                     const SizedBox(height: 32),
 
-                    // Tombol lanjutkan ke ringkasan pesanan
+                    // Tombol konfirmasi
                     GradientContinueButton(
                       label: 'Lanjutkan',
                       isEnabled: _isContinueEnabled,
@@ -337,7 +336,7 @@ class _PickupLocationScreenState extends State<PickupLocationScreen> {
     );
   }
 
-  // Container kartu pembungkus grup input
+  // Kontainer pembungkus grup input
   Widget _buildGroupContainer({required Widget child}) {
     return Container(
       width: double.infinity,
@@ -358,7 +357,7 @@ class _PickupLocationScreenState extends State<PickupLocationScreen> {
     );
   }
 
-  // Kartu ringkasan jenis dan foto sampah yang dipilih
+  // Kartu ringkasan barang daur ulang
   Widget _buildWasteSummaryCard() {
     final items      = widget.selectedWasteItems;
     final photoCount = widget.wastePhotoUrls.length;
@@ -458,7 +457,7 @@ class _PickupLocationScreenState extends State<PickupLocationScreen> {
     );
   }
 
-  // Thumbnail gambar dari URL Supabase
+  // Miniatur foto sampah dari URL
   Widget _buildThumbnail(String? url) {
     if (url == null) return _buildThumbnailFallback();
 
@@ -495,7 +494,7 @@ class _PickupLocationScreenState extends State<PickupLocationScreen> {
     );
   }
 
-  // Tampilan fallback jika foto tidak tersedia atau gagal dimuat
+  // Tampilan cadangan jika foto tidak tersedia
   Widget _buildThumbnailFallback() {
     return Container(
       width: 46,
@@ -513,7 +512,7 @@ class _PickupLocationScreenState extends State<PickupLocationScreen> {
     );
   }
 
-  // Label judul section
+  // Subjudul bagian
   Widget _buildSectionHeading(String title) {
     return Text(
       title,
@@ -525,7 +524,7 @@ class _PickupLocationScreenState extends State<PickupLocationScreen> {
     );
   }
 
-  // Field picker interaktif untuk tanggal dan waktu
+  // Input pilihan tanggal atau waktu
   Widget _buildPickerField({
     required String label,
     required String hintText,
@@ -595,7 +594,7 @@ class _PickupLocationScreenState extends State<PickupLocationScreen> {
     );
   }
 
-  // Placeholder skeleton saat data pengguna dimuat
+  // Tampilan pemuatan saat mengambil data
   Widget _buildSkeletonField({required double height}) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,

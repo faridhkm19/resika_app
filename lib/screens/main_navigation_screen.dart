@@ -5,7 +5,7 @@ import 'activity_screen.dart';
 import 'home_screen.dart';
 import 'profile_screen.dart';
 
-// Model data tab navigasi
+// Data tab navigasi
 class _NavTab {
   const _NavTab({required this.icon, required this.label});
   final IconData icon;
@@ -19,11 +19,11 @@ const List<_NavTab> _tabs = [
 ];
 
 
-// Gradasi warna tab aktif
+// Warna gradasi tab aktif
 const Color _kGradientLeft  = Color(0xFF5DA1D2);
 const Color _kGradientRight = Color(0xFF66B054);
 
-// Layar pembungkus navigasi utama dengan floating bottom navigation bar
+// Pembungkus navigasi utama
 class MainNavigationScreen extends StatefulWidget {
   const MainNavigationScreen({super.key, this.initialIndex = 0});
 
@@ -40,7 +40,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
   void initState() {
     super.initState();
     _currentIndex = widget.initialIndex;
-    // Inisialisasi listener global agar simulasi tracking berjalan otomatis di background
+    // Inisialisasi pelacakan di latar belakang
     TrackingSimulator.instance.initGlobalListener();
   }
 
@@ -81,7 +81,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
   }
 }
 
-// Widget floating navigation bar berbentuk pil melayang
+// Bilah navigasi bawah
 class _FloatingNavBar extends StatelessWidget {
   const _FloatingNavBar({
     required this.currentIndex,
@@ -129,7 +129,7 @@ class _FloatingNavBar extends StatelessWidget {
   }
 }
 
-// Tombol ikon tab melingkar dengan animasi gradasi
+// Tombol ikon tab
 class _TabCircle extends StatelessWidget {
   const _TabCircle({
     required this.icon,
@@ -149,7 +149,7 @@ class _TabCircle extends StatelessWidget {
       child: Stack(
         fit: StackFit.expand,
         children: [
-          // Latar belakang dasar (Inactive)
+          // Latar belakang nonaktif
           Container(
             decoration: const BoxDecoration(
               shape: BoxShape.circle,
@@ -157,7 +157,7 @@ class _TabCircle extends StatelessWidget {
             ),
           ),
           
-          // Latar belakang gradasi (Active) dengan fade-in/fade-out yang mulus
+          // Latar belakang aktif
           AnimatedOpacity(
             duration: const Duration(milliseconds: 300),
             curve: Curves.easeInOut,
@@ -181,7 +181,7 @@ class _TabCircle extends StatelessWidget {
             ),
           ),
 
-          // Ikon dengan animasi cross-fade saat warnanya berubah
+          // Ikon tab navigasi
           Center(
             child: AnimatedSwitcher(
               duration: const Duration(milliseconds: 300),

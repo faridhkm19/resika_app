@@ -9,11 +9,11 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'personal_info_screen.dart';
 
-// Token warna konsisten dengan Design System
+// Warna dasar antarmuka
 const Color _kBlue  = Color(0xFF5DA1D2);
 const Color _kGreen = Color(0xFF66B054);
 
-// Layar profil akun pengguna
+// Halaman profil akun pengguna
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
 
@@ -26,7 +26,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   bool _isFetching        = true;
   bool _isUploadingPhoto  = false;
 
-  // Subscription realtime Firestore agar nama pengguna selalu sinkron
+  // Langganan data profil pengguna
   StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>? _userSub;
 
   @override
@@ -35,8 +35,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     _startUserStream();
   }
 
-  // Memantau profil pengguna aktif secara realtime dari Firestore
-  // Setiap perubahan data (misal nama) langsung terefleksi di UI
+  // Pantau profil pengguna dari database
   void _startUserStream() {
     final uid = FirebaseAuth.instance.currentUser?.uid;
     if (uid == null) {
@@ -69,7 +68,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     super.dispose();
   }
 
-  // Menampilkan bottom sheet pilihan sumber foto (galeri / kamera)
+  // Tampilkan opsi sumber foto
   void _showPhotoSourceSheet() {
     showModalBottomSheet<void>(
       context: context,

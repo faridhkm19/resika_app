@@ -2,11 +2,11 @@ import 'package:flutter/material.dart';
 import '../widgets/resika_back_button.dart';
 import 'sign_up_login_sheet.dart';
 
-// Gradasi warna gelombang latar belakang
+// Gradasi warna latar belakang
 const Color _kGradientLeft = Color(0xFF5DA1D2);
 const Color _kGradientRight = Color(0xFF66B054);
 
-// Custom painter untuk menggambar efek gelombang melengkung di latar atas
+// Efek gelombang latar atas
 class _WavePainter extends CustomPainter {
   const _WavePainter();
 
@@ -39,7 +39,7 @@ class _WavePainter extends CustomPainter {
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
-// Model data slide pengenalan fitur onboarding
+// Data halaman onboarding
 class _OnboardingPageData {
   final String imagePath;
   final String title;
@@ -52,7 +52,7 @@ class _OnboardingPageData {
   });
 }
 
-// Layar orientasi awal onboarding aplikasi
+// Halaman perkenalan awal aplikasi
 class OnboardingScreen extends StatefulWidget {
   const OnboardingScreen({super.key});
 
@@ -118,7 +118,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     super.dispose();
   }
 
-  // Build helpers
+  // Pembuat elemen tampilan
   Widget _buildImageCircle(String imagePath) {
     return Container(
       width: 160,
@@ -296,7 +296,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               ],
             ),
 
-            // ---- Back button — only on pages 2 and 3 ----
+            // Tombol kembali halaman onboarding
             if (_currentPage > 0)
               Positioned(
                 top: 8,

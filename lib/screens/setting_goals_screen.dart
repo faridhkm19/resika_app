@@ -8,7 +8,7 @@ import '../widgets/resika_selectable_option.dart';
 import 'complete_biodata_screen.dart';
 import 'main_navigation_screen.dart';
 
-// Layar pemilihan preferensi tujuan dan minat pengguna dalam menggunakan Resika
+// Halaman pemilihan tujuan pengguna
 class SettingGoalsScreen extends StatefulWidget {
   const SettingGoalsScreen({super.key});
 
@@ -56,13 +56,13 @@ class _SettingGoalsScreenState extends State<SettingGoalsScreen> {
   bool get _hasSelection =>
       _isEverythingActive || _selectedIndividual.isNotEmpty;
 
-  // Menentukan status keterpilihan opsi tujuan
+  // Cek status pilihan tujuan
   bool _isSelected(String label) {
     if (_isEverythingActive) return true;
     return _selectedIndividual.contains(label);
   }
 
-  // Menangani perubahan status pemilihan opsi tujuan
+  // Tangani perubahan pilihan tujuan
   void _onTap(String label) {
     setState(() {
       if (label == _labelEverything) {
@@ -92,7 +92,7 @@ class _SettingGoalsScreenState extends State<SettingGoalsScreen> {
     });
   }
 
-  // Menyimpan preferensi tujuan pengguna ke Firestore
+  // Simpan tujuan pengguna ke Firestore
   Future<void> _onContinue() async {
     if (!_hasSelection || _isLoading) return;
 
@@ -116,8 +116,6 @@ class _SettingGoalsScreenState extends State<SettingGoalsScreen> {
 
       if (!mounted) return;
 
-      // Bersihkan seluruh back-stack pendaftaran.
-
       Navigator.of(context).pushAndRemoveUntil(
         MaterialPageRoute(builder: (_) => const MainNavigationScreen()),
         (route) => false,
@@ -138,15 +136,10 @@ class _SettingGoalsScreenState extends State<SettingGoalsScreen> {
     }
   }
 
-  // Build tampilan.
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.white,
-
-      // Tombol tetap di bawah.
-
       bottomNavigationBar: SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
@@ -168,12 +161,9 @@ class _SettingGoalsScreenState extends State<SettingGoalsScreen> {
 
       body: SafeArea(
         bottom: false,
-
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Bagian atas halaman.
-
             Padding(
               padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
               child: ResikaPageHeader(
@@ -188,16 +178,12 @@ class _SettingGoalsScreenState extends State<SettingGoalsScreen> {
               ),
             ),
 
-            // Konten yang dapat di-scroll.
-
             Expanded(
               child: SingleChildScrollView(
                 padding: const EdgeInsets.fromLTRB(24, 28, 24, 24),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // Judul utama
-
                     const Text(
                       "Mari mulai dengan menentukan tujuan Anda",
                       style: TextStyle(
@@ -210,8 +196,6 @@ class _SettingGoalsScreenState extends State<SettingGoalsScreen> {
 
                     const SizedBox(height: 28),
 
-                    // Daftar pilihan tujuan.
-
                     ...List.generate(_options.length, (i) {
                       final opt = _options[i];
                       return ResikaSelectableOption(
@@ -220,8 +204,6 @@ class _SettingGoalsScreenState extends State<SettingGoalsScreen> {
                         onTap: () => _onTap(opt.label),
                       );
                     }),
-
-                    // Pesan error.
 
                     if (_errorMessage != null) ...[
                       const SizedBox(height: 12),
@@ -245,8 +227,7 @@ class _SettingGoalsScreenState extends State<SettingGoalsScreen> {
   }
 }
 
-// Kelas data privat untuk definisi opsi tujuan.
-
+// Model opsi tujuan
 class _GoalOption {
   const _GoalOption({
     required this.icon,
@@ -258,3 +239,4 @@ class _GoalOption {
   final Color iconColor;
   final String label;
 }
+

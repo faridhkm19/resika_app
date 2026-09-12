@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../widgets/resika_page_header.dart';
 
-// Layar informasi dan artikel edukasi tips lingkungan hidup hijau
+// Halaman artikel dan tips lingkungan
 class GreenTipsScreen extends StatelessWidget {
   const GreenTipsScreen({super.key});
 

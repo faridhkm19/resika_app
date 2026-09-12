@@ -3,11 +3,11 @@ import 'package:flutter/material.dart';
 import 'login_screen.dart';
 import 'role_selection_screen.dart';
 
-// Token warna konsisten dengan Design System
+// Warna utama halaman
 const Color _kSheetGradLeft = Color(0xFF5DA1D2);
 const Color _kSheetGradRight = Color(0xFF66B054);
 
-// Menampilkan bottom sheet opsi masuk atau buat akun baru
+// Tampilkan lembar modal opsi masuk atau daftar
 void showSignUpLoginSheet(BuildContext context) {
   showModalBottomSheet<void>(
     context: context,
@@ -22,7 +22,7 @@ void showSignUpLoginSheet(BuildContext context) {
   );
 }
 
-// Bottom sheet dialog untuk memilih login atau registrasi
+// Lembar dialog pilihan masuk atau daftar
 class _SignUpLoginSheet extends StatelessWidget {
   const _SignUpLoginSheet();
 
@@ -42,7 +42,6 @@ class _SignUpLoginSheet extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Handle garis penarik modal
             Center(
               child: Container(
                 width: 40,
@@ -78,11 +77,9 @@ class _SignUpLoginSheet extends StatelessWidget {
             _buildDisclaimerText(),
             const SizedBox(height: 16),
 
-            // Tombol pendaftaran akun baru
             _buildSignUpButton(context),
             const SizedBox(height: 10),
 
-            // Tombol masuk ke akun yang sudah ada
             _buildLoginButton(context),
           ],
         ),
@@ -90,7 +87,7 @@ class _SignUpLoginSheet extends StatelessWidget {
     );
   }
 
-  // Widget teks persetujuan syarat ketentuan dan kebijakan privasi
+  // Teks persetujuan syarat dan ketentuan
   Widget _buildDisclaimerText() {
     return RichText(
       text: TextSpan(
@@ -113,8 +110,7 @@ class _SignUpLoginSheet extends StatelessWidget {
             ),
             recognizer: TapGestureRecognizer()
               ..onTap = () {
-                // TODO: Buka halaman Terms of Service
-
+                // Buka syarat dan ketentuan
               },
           ),
           const TextSpan(text: ' serta '),
@@ -128,8 +124,7 @@ class _SignUpLoginSheet extends StatelessWidget {
             ),
             recognizer: TapGestureRecognizer()
               ..onTap = () {
-                // TODO: Buka halaman Privacy Policy
-
+                // Buka kebijakan privasi
               },
           ),
         ],
@@ -137,8 +132,7 @@ class _SignUpLoginSheet extends StatelessWidget {
     );
   }
 
-  // Helper: Tombol Sign Up dengan gradasi warna.
-
+  // Tombol pendaftaran akun baru
   Widget _buildSignUpButton(BuildContext context) {
     return GestureDetector(
       onTap: () {
@@ -182,8 +176,7 @@ class _SignUpLoginSheet extends StatelessWidget {
     );
   }
 
-  // Helper: Tombol Login berupa outline.
-
+  // Tombol masuk akun
   Widget _buildLoginButton(BuildContext context) {
     return GestureDetector(
       onTap: () {
@@ -218,3 +211,4 @@ class _SignUpLoginSheet extends StatelessWidget {
     );
   }
 }
+

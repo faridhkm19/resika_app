@@ -10,10 +10,10 @@ import '../widgets/resika_page_header.dart';
 import '../widgets/resika_text_field.dart';
 import 'sign_up_otp_screen.dart';
 
-// Token warna konsisten dengan palet desain
+// Warna utama halaman
 const Color _kAccentBlue = Color(0xFF5DA1D2);
 
-// Layar input nomor telepon untuk registrasi akun baru
+// Halaman pendaftaran nomor telepon
 class SignUpPhoneScreen extends StatefulWidget {
   const SignUpPhoneScreen({super.key});
 
@@ -27,11 +27,11 @@ class _SignUpPhoneScreenState extends State<SignUpPhoneScreen> {
   bool _isLoading = false;
   String? _errorMessage;
 
-  // Validasi format nomor telepon dengan minimal 10 digit
+  // Validasi nomor telepon
   bool get _isPhoneValid =>
       _phoneController.text.replaceAll(RegExp(r'\D'), '').length >= 10;
 
-  // Memvalidasi nomor telepon dan mengirimkan kode OTP simulasi
+  // Validasi nomor dan kirim kode OTP
   Future<void> _onContinue() async {
     if (!_isPhoneValid || _isLoading) return;
 
@@ -44,7 +44,7 @@ class _SignUpPhoneScreenState extends State<SignUpPhoneScreen> {
     final String fullPhone = '+62$rawPhone';
 
     try {
-      // Memeriksa apakah nomor telepon sudah terdaftar di database Firestore
+      // Cek pendaftaran nomor di Firestore
       final QuerySnapshot snapshot = await FirebaseFirestore.instance
           .collection('users')
           .where('phone_number', isEqualTo: fullPhone)
@@ -67,7 +67,7 @@ class _SignUpPhoneScreenState extends State<SignUpPhoneScreen> {
 
     if (!mounted) return;
 
-    // Menghasilkan 6-digit kode verifikasi OTP acak
+    // Buat kode OTP acak
     final String otp =
         (Random().nextInt(900000) + 100000).toString();
 
@@ -95,7 +95,7 @@ class _SignUpPhoneScreenState extends State<SignUpPhoneScreen> {
     super.dispose();
   }
 
-  // Widget badge kode negara telepon Indonesia (+62)
+  // Kode negara telepon
   Widget _buildCountryCode() {
     return Container(
       height: 48,
@@ -124,7 +124,7 @@ class _SignUpPhoneScreenState extends State<SignUpPhoneScreen> {
     );
   }
 
-  // Teks persetujuan syarat dan ketentuan layanan
+  // Persetujuan syarat dan ketentuan
   Widget _buildDisclaimerText() {
     return RichText(
       textAlign: TextAlign.center,
@@ -147,7 +147,7 @@ class _SignUpPhoneScreenState extends State<SignUpPhoneScreen> {
             ),
             recognizer: TapGestureRecognizer()
               ..onTap = () {
-                // TODO: Buka Terms of Service
+                // Buka syarat dan ketentuan
               },
           ),
           const TextSpan(text: ' dan '),
@@ -161,7 +161,7 @@ class _SignUpPhoneScreenState extends State<SignUpPhoneScreen> {
             ),
             recognizer: TapGestureRecognizer()
               ..onTap = () {
-                // TODO: Buka Privacy Policy
+                // Buka kebijakan privasi
               },
           ),
         ],
@@ -169,7 +169,6 @@ class _SignUpPhoneScreenState extends State<SignUpPhoneScreen> {
     );
   }
 
-  // Build tampilan.
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -180,20 +179,18 @@ class _SignUpPhoneScreenState extends State<SignUpPhoneScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Header halaman.
               ResikaPageHeader(
                 title: 'Daftar',
                 onBackPressed: () => Navigator.of(context).pop(),
                 trailing: ResikaHelpButton(
                   onPressed: () {
-                    // TODO: Open help / FAQ
+                    // Buka bantuan
                   },
                 ),
               ),
 
               const SizedBox(height: 20),
 
-              // Judul utama.
               const Text(
                 'Buat Akun Baru',
                 style: TextStyle(
@@ -204,7 +201,6 @@ class _SignUpPhoneScreenState extends State<SignUpPhoneScreen> {
               ),
               const SizedBox(height: 8),
 
-              // Subjudul.
               const Text(
                 'Masukkan dan daftarkan nomor telepon Anda!',
                 style: TextStyle(
@@ -216,7 +212,6 @@ class _SignUpPhoneScreenState extends State<SignUpPhoneScreen> {
 
               const SizedBox(height: 28),
 
-              // Label nomor telepon.
               const Text(
                 'Nomor Telepon',
                 style: TextStyle(
@@ -227,11 +222,9 @@ class _SignUpPhoneScreenState extends State<SignUpPhoneScreen> {
               ),
               const SizedBox(height: 6),
 
-              // Input kode negara dan nomor telepon.
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // Spacer untuk mensejajarkan dengan label field di kanannya.
                   Column(
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -259,7 +252,6 @@ class _SignUpPhoneScreenState extends State<SignUpPhoneScreen> {
                 ],
               ),
 
-              // Pesan error.
               if (_errorMessage != null) ...[
                 const SizedBox(height: 8),
                 Text(
@@ -274,10 +266,9 @@ class _SignUpPhoneScreenState extends State<SignUpPhoneScreen> {
 
               const SizedBox(height: 10),
 
-              // Tautan bantuan.
               GestureDetector(
                 onTap: () {
-                  // TODO: Buka halaman bantuan nomor telepon
+                  // Buka bantuan
                 },
                 child: const Text(
                   'Ada kendala dengan nomor telepon?',
@@ -291,11 +282,9 @@ class _SignUpPhoneScreenState extends State<SignUpPhoneScreen> {
 
               const Spacer(),
 
-              // Teks disclaimer.
               _buildDisclaimerText(),
               const SizedBox(height: 16),
 
-              // Tombol lanjut atau indikator loading.
               _isLoading
                   ? const Center(
                       child: SizedBox(
@@ -318,3 +307,4 @@ class _SignUpPhoneScreenState extends State<SignUpPhoneScreen> {
     );
   }
 }
+

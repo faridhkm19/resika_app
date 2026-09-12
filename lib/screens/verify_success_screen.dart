@@ -3,7 +3,7 @@ import '../widgets/gradient_continue_button.dart';
 import 'complete_biodata_screen.dart';
 import 'main_navigation_screen.dart';
 
-// Layar konfirmasi pendaftaran berhasil dengan opsi melengkapi biodata profil
+// Halaman pendaftaran berhasil
 class VerifySuccessScreen extends StatelessWidget {
   const VerifySuccessScreen({super.key});
 
@@ -69,7 +69,7 @@ class VerifySuccessScreen extends StatelessWidget {
 
               const Spacer(flex: 3),
 
-              // Tombol persetujuan untuk melengkapi profil sekarang
+              // Tombol lengkapi biodata
               GradientContinueButton(
                 label: 'Ya, Lengkapi Profil Saya',
                 isEnabled: true,
@@ -84,7 +84,7 @@ class VerifySuccessScreen extends StatelessWidget {
 
               const SizedBox(height: 14),
 
-              // Tombol untuk melewati pengisian biodata
+              // Tombol lewati pengisian
               GestureDetector(
                 onTap: () {
                   Navigator.of(context).pushAndRemoveUntil(

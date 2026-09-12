@@ -5,10 +5,10 @@ import '../widgets/gradient_continue_button.dart';
 import '../widgets/resika_page_header.dart';
 import 'main_navigation_screen.dart';
 
-// Token warna konsisten dengan design system
+// Warna dasar antarmuka
 const Color _kBlue    = Color(0xFF5DA1D2);
 
-// Layar status konfirmasi pesanan penjemputan secara real-time
+// Halaman status konfirmasi pesanan
 class PickupBookingSuccessScreen extends StatelessWidget {
   const PickupBookingSuccessScreen({
     super.key,
@@ -162,7 +162,7 @@ class PickupBookingSuccessScreen extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
       child: Column(
         children: [
-          // Tombol "Lihat di Activity" — hanya tampil saat sudah diterima
+          // Tombol lihat aktivitas
           if (!isPending) ...[
             GradientContinueButton(
               label: 'Lihat di Activity',
@@ -179,7 +179,7 @@ class PickupBookingSuccessScreen extends StatelessWidget {
             const SizedBox(height: 12),
           ],
 
-          // Tombol "Back to Home" — selalu aktif
+          // Tombol kembali ke beranda
           SizedBox(
             width: double.infinity,
             child: OutlinedButton(
@@ -214,7 +214,7 @@ class PickupBookingSuccessScreen extends StatelessWidget {
   }
 }
 
-// Widget animasi pulsing saat menunggu konfirmasi operator
+// Animasi indikator menunggu
 class _PulsingIcon extends StatefulWidget {
   @override
   State<_PulsingIcon> createState() => _PulsingIconState();
@@ -270,7 +270,7 @@ class _PulsingIconState extends State<_PulsingIcon>
   }
 }
 
-// Widget animasi pop saat booking diterima
+// Animasi pemesanan berhasil
 class _SuccessIcon extends StatefulWidget {
   @override
   State<_SuccessIcon> createState() => _SuccessIconState();

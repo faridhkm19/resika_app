@@ -6,13 +6,11 @@ import 'package:flutter/material.dart';
 
 import '../widgets/resika_page_header.dart';
 
-// Token warna konsisten dengan Design System
+// Warna dasar antarmuka
 const Color _kBlue  = Color(0xFF5DA1D2);
 const Color _kGreen = Color(0xFF66B054);
 
-// Layar penukaran ResiCoin dengan voucher dari master data collection `vouchers`
-// Alur: tampilkan daftar voucher aktif → pengguna pilih → konfirmasi → Firestore Transaction
-// Wave 2: Ganti Transaction client-side dengan Cloud Function `redeemVoucher`
+// Halaman penukaran koin voucher
 class VoucherScreen extends StatefulWidget {
   const VoucherScreen({super.key});
 
@@ -299,7 +297,7 @@ class _VoucherScreenState extends State<VoucherScreen> {
     );
   }
 
-  // ─── Build ────────────────────────────────────────────────────────────────
+  // Tampilan antarmuka
 
   @override
   Widget build(BuildContext context) {
@@ -332,7 +330,7 @@ class _VoucherScreenState extends State<VoucherScreen> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              // ── Banner Saldo ──────────────────────────────
+                              // Tampilan saldo
                               Container(
                                 width  : double.infinity,
                                 padding: const EdgeInsets.all(16),
@@ -433,7 +431,7 @@ class _VoucherScreenState extends State<VoucherScreen> {
   }
 }
 
-// ─── _VoucherCard ─────────────────────────────────────────────────────────────
+// Kartu voucher
 
 class _VoucherCard extends StatelessWidget {
   const _VoucherCard({

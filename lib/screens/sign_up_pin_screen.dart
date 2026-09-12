@@ -8,15 +8,11 @@ import 'package:flutter/material.dart';
 import '../widgets/resika_page_header.dart';
 import 'verify_success_screen.dart';
 
-// Token warna konsisten dengan Design System
+// Warna utama tema
 const Color _kBlue  = Color(0xFF5DA1D2);
 const Color _kGreen = Color(0xFF66B054);
 
-// Layar pembuatan PIN 6 digit saat proses Sign Up
-// Menggunakan single-screen dua langkah (AnimatedSwitcher) bukan dua screen terpisah:
-//   Langkah 1: pengguna membuat PIN baru
-//   Langkah 2: pengguna mengonfirmasi PIN yang sama
-// PIN di-hash dengan SHA-256 sebelum disimpan ke Firestore field pin_hash
+// Halaman pembuatan PIN 6 digit pengguna
 class SignUpPinScreen extends StatefulWidget {
   const SignUpPinScreen({super.key});
 
@@ -25,20 +21,20 @@ class SignUpPinScreen extends StatefulWidget {
 }
 
 class _SignUpPinScreenState extends State<SignUpPinScreen> {
-  // PIN yang sedang diketik di langkah aktif
+  // Input PIN aktif
   String _currentInput = '';
 
-  // PIN yang dibuat di langkah 1, disimpan sementara untuk dicocokkan di langkah 2
+  // Simpan PIN pertama untuk konfirmasi
   String _firstPin = '';
 
-  // 1 = buat PIN, 2 = konfirmasi PIN
+  // Tahap pembuatan PIN
   int _step = 1;
 
   bool   _isLoading = false;
   bool   _hasError  = false;
   String _errorMsg  = '';
 
-  // ─── Logika Input ──────────────────────────────────────────────────────────
+  // Logika masukan PIN
 
   void _onDigitPressed(String digit) {
     if (_currentInput.length >= 6 || _isLoading) return;
@@ -89,7 +85,7 @@ class _SignUpPinScreenState extends State<SignUpPinScreen> {
     });
   }
 
-  // ─── Hash & Simpan ─────────────────────────────────────────────────────────
+  // Pengodean dan penyimpanan PIN
 
   String _hashPin(String pin) {
     final bytes  = utf8.encode(pin);
@@ -130,7 +126,7 @@ class _SignUpPinScreenState extends State<SignUpPinScreen> {
     }
   }
 
-  // ─── Build ────────────────────────────────────────────────────────────────
+  // Tampilan antarmuka
 
   @override
   Widget build(BuildContext context) {
@@ -223,7 +219,7 @@ class _SignUpPinScreenState extends State<SignUpPinScreen> {
   }
 }
 
-// ─── _StepLabel ───────────────────────────────────────────────────────────────
+// Label petunjuk langkah
 
 class _StepLabel extends StatelessWidget {
   const _StepLabel({super.key, required this.title, required this.subtitle});
@@ -249,7 +245,7 @@ class _StepLabel extends StatelessWidget {
   }
 }
 
-// ─── _PinBoxRow ───────────────────────────────────────────────────────────────
+// Baris indikator digit PIN
 
 class _PinBoxRow extends StatelessWidget {
   const _PinBoxRow({required this.filledCount, required this.hasError});
@@ -311,7 +307,7 @@ class _PinBoxRow extends StatelessWidget {
   }
 }
 
-// ─── _NumPad ──────────────────────────────────────────────────────────────────
+// Papan tombol angka
 
 class _NumPad extends StatelessWidget {
   const _NumPad({required this.onDigit, required this.onDelete});
@@ -345,7 +341,7 @@ class _NumPad extends StatelessWidget {
   }
 }
 
-// ─── _NumKey ──────────────────────────────────────────────────────────────────
+// Tombol angka individual
 
 class _NumKey extends StatelessWidget {
   const _NumKey({this.label, this.isDelete = false, required this.onTap});

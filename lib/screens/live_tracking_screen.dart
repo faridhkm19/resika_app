@@ -9,10 +9,10 @@ import 'package:resika_app/widgets/resika_page_header.dart';
 
 import '../services/tracking_simulator.dart';
 
-// Token warna konsisten dengan Design System
+// Warna dasar antarmuka
 const Color _kBlue  = Color(0xFF5DA1D2);
 
-// Layar pelacakan posisi armada dan status penjemputan secara real-time
+// Halaman pelacakan lokasi dan status penjemputan
 class LiveTrackingScreen extends StatefulWidget {
   const LiveTrackingScreen({
     super.key,
@@ -30,7 +30,7 @@ class LiveTrackingScreen extends StatefulWidget {
 class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
   final MapController _mapController = MapController();
 
-  // State koordinat dan rute pelacakan
+  // Koordinat dan status rute
   LatLng? _destination;
   LatLng? _origin;
   LatLng? _vehiclePosition;
@@ -52,7 +52,7 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
     super.initState();
     _requestData = Map.from(widget.requestData);
 
-    // Inisialisasi koordinat dan ETA awal secara sinkron agar tidak ada jeda perhitungan
+    // Inisialisasi koordinat dan estimasi awal
     final rawGeo = widget.requestData['pickup_location_geopoint'];
     if (rawGeo is GeoPoint) {
       _destination = LatLng(rawGeo.latitude, rawGeo.longitude);
@@ -76,9 +76,9 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
     super.dispose();
   }
 
-  // Menyiapkan rute awal, mencari TPS terdekat, dan memulai simulasi tracking
+  // Inisialisasi rute dan pelacakan
   Future<void> _initialize() async {
-    // Ambil koordinat tujuan penjemputan
+    // Ambil koordinat lokasi penjemputan
     final rawGeo = widget.requestData['pickup_location_geopoint'];
     final LatLng dest;
     
@@ -88,7 +88,7 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
       dest = LatLng(rawGeo.latitude, rawGeo.longitude);
     }
 
-    // Ambil data TPS terdekat
+    // Ambil lokasi TPS terdekat
     final tpsData = await TrackingSimulator.findNearestTpsData(dest);
     final String tpsName;
     final String tpsAddr;
@@ -114,7 +114,7 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
       _tpsAddress      = tpsAddr;
       _isInitializing  = false;
 
-      // Hitung estimasi waktu kedatangan
+      // Hitung estimasi waktu tiba
       final currentPos = _vehiclePosition ?? origin;
       final target = _isReturning ? origin : dest;
       final dist = TrackingSimulator.haversineKm(currentPos, target);
@@ -122,12 +122,12 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
       _statusText = _isReturning ? 'Membawa sampah dalam' : 'Menjemput sampah dalam';
     });
 
-    // Pindahkan kamera peta ke posisi armada
+    // Arahkan posisi peta ke kurir
     try {
       _mapController.move(_vehiclePosition ?? origin, 14.0);
     } catch (_) {}
 
-    // Jalankan simulasi jika pesanan berstatus in_process
+    // Jalankan pelacakan jika status aktif
     final initialStatus = widget.requestData['status'] as String?;
     if (initialStatus == 'in_process') {
       await TrackingSimulator.instance.start(
@@ -142,7 +142,7 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
     _listenToTrackingLogs();
   }
 
-  // Listener perubahan status dokumen pesanan
+  // Pantau pembaruan status pesanan
   void _listenToRequestDoc() {
     _requestSubscription = FirebaseFirestore.instance
         .collection('pickup_requests')
@@ -159,7 +159,7 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
         _requestData = data;
       });
 
-      // Hentikan simulasi jika pesanan dibatalkan atau selesai
+      // Hentikan pelacakan jika pesanan selesai atau dibatalkan
       if (newStatus == 'cancelled' || newStatus == 'finished') {
         TrackingSimulator.instance.stop(requestId: widget.requestId);
       }
@@ -167,7 +167,7 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
       // Reward ResiCoins dikreditkan oleh TrackingSimulator.dart saat
       // status diubah ke finished — tidak perlu diproses di sini.
 
-      // Mulai simulasi jika status berubah menjadi in_process
+      // Mulai pelacakan jika pesanan diproses
       if (newStatus == 'in_process' && oldStatus != 'in_process') {
          _listenToTrackingLogs();
 
@@ -189,10 +189,7 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
     });
   }
 
-  // Reward ResiCoins diproses langsung oleh TrackingSimulator saat status
-  // berubah ke 'finished'. Metode ini tidak lagi digunakan.
-
-  // Listener real-time ke subcollection tracking_logs.
+  // Pantau log posisi kurir
   void _listenToTrackingLogs() {
     if (_trackingSubscription != null) return;
     _trackingSubscription = FirebaseFirestore.instance
@@ -224,7 +221,7 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
         _statusText = isRet ? 'Membawa sampah dalam' : 'Menjemput sampah dalam';
         _etaMinutes = eta;
       });
-      // Geser peta mengikuti kendaraan secara aman.
+      // Geser posisi peta ke lokasi armada
       try {
         _mapController.move(newPos, 14.0);
       } catch (_) {
@@ -255,14 +252,14 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
     final bookingId    = widget.requestId;
     final shortId      = 'F-${bookingId.substring(0, 10).toUpperCase()}';
 
-    // Status pesanan dan jadwal
+    // Status dan jadwal pesanan
     final status = (data['status'] as String?) ?? 'scheduled';
     final isWaiting = status == 'scheduled' || status == 'pending_acceptance';
     final isCancelled = status == 'cancelled';
     final Timestamp? scheduledTs = data['scheduled_date'] as Timestamp?;
     final String scheduledDateStr = scheduledTs != null ? _formatTimestamp(scheduledTs.toDate()) : '-';
 
-    // Daftar sampah yang dijemput
+    // Rincian barang daur ulang
     final wasteItems = (data['waste_items'] as List<dynamic>? ?? [])
         .map((e) => e as Map<String, dynamic>)
         .toList();
@@ -272,7 +269,7 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
       body: SafeArea(
         child: Column(
           children: [
-            // Header navigasi
+            // Header halaman
             Padding(
               padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
               child: ResikaPageHeader(
@@ -282,12 +279,12 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
             ),
             const SizedBox(height: 12),
 
-            // Konten detail pesanan
+            // Detail informasi pesanan
             Expanded(
               child: SingleChildScrollView(
                 child: Column(
                   children: [
-                    // Peta pelacakan atau status ilustrasi
+                    // Tampilan peta atau ilustrasi
                     if (isCancelled)
                       _buildCancelledIllustration()
                     else if (isWaiting)
@@ -297,13 +294,13 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
 
                     const SizedBox(height: 4),
 
-                    // Semua card info.
+                    // Kartu informasi pesanan
                     Padding(
                       padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          // Card info driver & kendaraan.
+                          // Informasi kurir dan armada
                           if (isCancelled)
                             _buildDriverCard('Penjemputan Dibatalkan', 'Pesanan ini tidak dilanjutkan')
                           else if (isWaiting)
@@ -313,42 +310,42 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
 
                           const SizedBox(height: 12),
 
-                          // Card lokasi: TPS → Alamat user.
+                          // Informasi lokasi penjemputan
                           _buildLocationCard(address),
 
                           const SizedBox(height: 12),
 
-                          // Card metode pembayaran.
+                          // Informasi metode pembayaran
                           _buildPaymentMethodCard(paymentMethod, priceEstimate),
 
                           const SizedBox(height: 12),
 
-                          // Card jenis sampah.
+                          // Informasi jenis sampah
                           _buildWasteItemsCard(wasteItems),
 
                           const SizedBox(height: 12),
 
-                          // Card ringkasan biaya.
+                          // Ringkasan rincian biaya
                           _buildPaymentSummaryCard(priceEstimate),
 
                           const SizedBox(height: 12),
 
-                          // Card reward (ResiCoins).
+                          // Perolehan koin reward
                           _buildRewardCard(wasteItems),
 
                           const SizedBox(height: 12),
 
-                          // Kode pesanan + waktu pesan.
+                          // Kode dan waktu transaksi
                           _buildOrderCodeCard(shortId, data),
 
                           const SizedBox(height: 12),
 
-                          // Section bantuan.
+                          // Layanan bantuan
                           _buildHelpCard(),
 
                           const SizedBox(height: 24),
 
-                          // Tombol Batalkan Penjemputan.
+                          // Tombol pembatalan pesanan
                           if (status == 'scheduled')
                             _buildCancelButton(),
                         ],
@@ -364,7 +361,7 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
     );
   }
 
-  // Peta flutter_map persegi (tinggi 260px) dengan overlay ETA.
+  // Komponen peta pelacakan
   Widget _buildMap(String vehicleType) {
     final defaultCenter = LatLng(-6.2088, 106.8456);
 
@@ -390,7 +387,7 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
       width:  double.infinity,
       child: Stack(
         children: [
-          // Peta.
+          // Tampilan peta utama
           ClipRect(
             child: FlutterMap(
               mapController: _mapController,
@@ -406,7 +403,7 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
                   urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
                   userAgentPackageName: 'com.resika.app',
                 ),
-                // Polyline rute dinamis (mulai dari kendaraan ke tujuan saat ini)
+                // Garis rute perjalanan
                 if (_vehiclePosition != null && _origin != null && _destination != null)
                   PolylineLayer(
                     polylines: [
@@ -421,10 +418,10 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
                       ),
                     ],
                   ),
-                // Marker-marker.
+                // Penanda posisi lokasi
                 MarkerLayer(
                   markers: [
-                    // Marker kendaraan.
+                    // Penanda lokasi armada
                     if (_vehiclePosition != null)
                       Marker(
                         point:  _vehiclePosition!,
@@ -438,7 +435,7 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
                           child: Icon(vehicleIcon, color: Colors.white, size: 24),
                         ),
                       ),
-                    // Marker tujuan (rumah user).
+                    // Penanda alamat pengguna
                     if (_destination != null)
                       Marker(
                         point:  _destination!,
@@ -452,7 +449,7 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
             ),
           ),
 
-          // Overlay ETA di bagian bawah peta.
+          // Tampilan estimasi waktu
           Positioned(
             bottom: 16,
             left:   0,
@@ -508,7 +505,7 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
             ),
           ),
 
-          // Indikator loading awal.
+          // Indikator memuat peta
           if (_isInitializing)
             const Center(
               child: CircularProgressIndicator(color: _kBlue, strokeWidth: 2.5),
@@ -518,7 +515,7 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
     );
   }
 
-  // Ilustrasi Menunggu (Jam Pasir) menggantikan peta.
+  // Ilustrasi status menunggu
   Widget _buildWaitingIllustration() {
     return Container(
       height: 260,
@@ -548,7 +545,7 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
     );
   }
 
-  // Ilustrasi Dibatalkan (Silang Merah) menggantikan peta.
+  // Ilustrasi status dibatalkan
   Widget _buildCancelledIllustration() {
     return Container(
       height: 260,
@@ -578,14 +575,14 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
     );
   }
 
-  // Card info driver & kendaraan.
+  // Kartu informasi pengemudi
   Widget _buildDriverCard(String userName, String vehicleType) {
     return _buildCard(
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Row(
           children: [
-            // Avatar driver (placeholder).
+            // Foto profil pengemudi
             Container(
               width:  48,
               height: 48,
@@ -597,7 +594,7 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
             ),
             const SizedBox(width: 12),
 
-            // Info.
+            // Rincian informasi
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,

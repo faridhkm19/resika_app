@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-// Tombol ikon bantuan dan FAQ informasi di sudut atas
+// Tombol bantuan pengguna
 class ResikaHelpButton extends StatelessWidget {
   const ResikaHelpButton({
     super.key,

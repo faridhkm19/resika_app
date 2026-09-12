@@ -11,11 +11,11 @@ import 'recycling_screen.dart';
 import 'resi_coin_screen.dart';
 import 'waste_bank_directory_screen.dart';
 
-// Token warna konsisten dengan Design System
+// Warna dasar antarmuka
 const Color _kBlue  = Color(0xFF5DA1D2);
 const Color _kGreen = Color(0xFF66B054);
 
-// Layar beranda utama aplikasi Resika
+// Halaman utama beranda
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
 
@@ -27,7 +27,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Map<String, dynamic>? _userData;
   bool _isFetching = true;
 
-  // Subscription realtime Firestore agar nama pengguna selalu sinkron
+  // Langganan data profil pengguna
   StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>? _userSub;
 
   static const double _searchBarHeight = 56.0;
@@ -54,8 +54,7 @@ class _HomeScreenState extends State<HomeScreen> {
     super.dispose();
   }
 
-  // Memantau profil pengguna aktif secara realtime dari Firestore
-  // Setiap perubahan data (misal nama) langsung terefleksi di UI
+  // Pantau profil pengguna dari database
   void _startUserStream() {
     final uid = FirebaseAuth.instance.currentUser?.uid;
     if (uid == null) {
@@ -91,7 +90,7 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  // Membuka peta pemilihan alamat
+  // Tampilkan peta pemilihan alamat
   Future<void> _openAddressMapPicker() async {
     final result = await Navigator.of(context).push<Map<String, dynamic>>(
       MaterialPageRoute(
@@ -103,13 +102,13 @@ class _HomeScreenState extends State<HomeScreen> {
     if (result != null && mounted) {
       final newAddress = result['address'] as String?;
       if (newAddress != null && newAddress.isNotEmpty) {
-        // Perbarui state lokal agar tampilan heading langsung berubah
+        // Perbarui tampilan alamat lokal
         setState(() {
           _userData ??= {};
           _userData!['home_address'] = newAddress;
         });
 
-        // Simpan ke Firestore agar PickupLocationScreen bisa membacanya
+        // Simpan alamat ke database
         final uid = FirebaseAuth.instance.currentUser?.uid;
         if (uid != null) {
           try {
@@ -125,7 +124,7 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  // Membuka modal pencarian layanan
+  // Tampilkan pencarian layanan
   void _openServiceSearch() {
     showSearch(
       context: context,
@@ -142,7 +141,7 @@ class _HomeScreenState extends State<HomeScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Area header gradasi atas
+            // Header beranda
             Container(
               width: double.infinity,
               decoration: const BoxDecoration(
@@ -174,14 +173,14 @@ class _HomeScreenState extends State<HomeScreen> {
               child: _buildSearchBar(),
             ),
 
-            // Carousel banner informasi
+            // Banner informasi
             const SizedBox(height: 16),
             _buildBannerCarousel(),
 
             const SizedBox(height: 10),
             _buildDotIndicator(),
 
-            // Bagian menu layanan utama
+            // Menu layanan utama
             const SizedBox(height: 20),
             _buildOurServicesSection(),
 
@@ -192,19 +191,19 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  // Header profil, salam sapa, dan ikon notifikasi
+  // Header profil dan notifikasi
   Widget _buildHeader() {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
-        // Foto profil pengguna.
+        // Foto profil pengguna
         _buildAvatar(),
         const SizedBox(width: 12),
 
-        // Teks sapaan pengguna.
+        // Teks sapaan pengguna
         Expanded(child: _buildGreeting()),
 
-        // Ikon notifikasi dengan badge merah.
+        // Ikon notifikasi
         Container(
           width: 40,
           height: 40,
@@ -279,7 +278,7 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  // Widget sapaan pengguna.
+  // Tampilan sapaan pengguna
   Widget _buildGreeting() {
     if (_isFetching) {
       return Column(
@@ -325,7 +324,7 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  // Baris alamat pengguna.
+  // Tampilan alamat pengguna
   Widget _buildAddressRow() {
     Widget content;
 
@@ -373,7 +372,7 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  // Search bar dengan tampilan read-only.
+  // Bilah pencarian
   Widget _buildSearchBar() {
     return Container(
       height: _searchBarHeight,
@@ -398,11 +397,11 @@ class _HomeScreenState extends State<HomeScreen> {
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: Row(
               children: [
-                // Ikon search.
+                // Ikon pencarian
                 const Icon(Icons.search, color: Color(0xFFAAAAAA), size: 22),
                 const SizedBox(width: 10),
 
-                // Input teks placeholder (read-only).
+                // Teks petunjuk pencarian
                 Expanded(
                   child: TextField(
                     readOnly: true,
@@ -423,7 +422,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                 ),
 
-                // Ikon mikrofon (placeholder).
+                // Ikon mikrofon
                 const Icon(Icons.mic, color: Color(0xFFAAAAAA), size: 22),
               ],
             ),
@@ -433,7 +432,7 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  // Skeleton placeholder saat data sedang dimuat.
+  // Tampilan memuat data
   Widget _skeletonLine({required double width, required double height}) {
     return Container(
       width: width,
@@ -445,7 +444,7 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  // Model data banner carousel
+  // Data banner informasi
   static const List<_BannerItem> _bannerItems = [
     _BannerItem(
       imageAsset: 'assets/banner/gambarlingkungan.webp',
@@ -706,14 +705,14 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 }
 
-// Model data untuk item banner carousel
+// Model data banner
 class _BannerItem {
   const _BannerItem({required this.imageAsset, required this.tag});
   final String imageAsset;
   final String tag;
 }
 
-// Delegate pencarian layanan di beranda
+// Pencarian layanan beranda
 class _ServiceSearchDelegate extends SearchDelegate<String?> {
   final List<Map<String, dynamic>> services = [
     {'name': 'Penjemputan', 'icon': 'assets/icons/pick_up.png', 'screen': () => const PickupWasteScreen()},

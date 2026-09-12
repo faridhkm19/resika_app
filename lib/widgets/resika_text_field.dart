@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-// Komponen input teks kustom dengan efek transisi border dan fokus interaktif
+// Field input teks dengan efek animasi fokus
 class ResikaTextField extends StatefulWidget {
   const ResikaTextField({
     super.key,
@@ -37,7 +37,7 @@ class ResikaTextField extends StatefulWidget {
 class _ResikaTextFieldState extends State<ResikaTextField> {
   late final FocusNode _focusNode;
 
-  // Menentukan status aktif komponen berdasarkan kepemilikan fokus dan isi teks
+  // Status aktif dari fokus atau nilai teks
   bool get _isActive =>
       _focusNode.hasFocus || widget.controller.text.isNotEmpty;
 
@@ -86,7 +86,7 @@ class _ResikaTextFieldState extends State<ResikaTextField> {
           const SizedBox(height: 6),
         ],
 
-        // Kontainer isian input teks utama
+        // Kontainer tempat input teks
         AnimatedContainer(
           duration: const Duration(milliseconds: 200),
           decoration: BoxDecoration(
@@ -116,7 +116,7 @@ class _ResikaTextFieldState extends State<ResikaTextField> {
               hintText : widget.hintText,
               hintStyle: const TextStyle(fontSize: 14, color: _hintColor),
               suffix   : widget.suffix,
-              // Menghapus dekorasi default bawaan TextField
+              // Hapus garis batas bawaan
               border        : InputBorder.none,
               enabledBorder : InputBorder.none,
               focusedBorder : InputBorder.none,

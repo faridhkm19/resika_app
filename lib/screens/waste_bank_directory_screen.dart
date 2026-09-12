@@ -11,10 +11,10 @@ import 'package:latlong2/latlong.dart';
 import '../widgets/resika_page_header.dart';
 import 'waste_bank_full_map_screen.dart';
 
-// Token warna konsisten dengan Design System
+// Warna dasar antarmuka
 const Color _kBlue = Color(0xFF5DA1D2);
 
-// Model data titik bank sampah
+// Model data bank sampah
 class _WasteBank {
   const _WasteBank({
     required this.id,
@@ -53,7 +53,7 @@ class _WasteBank {
   }
 }
 
-// Layar direktori daftar bank sampah dan TPS terdekat
+// Halaman direktori bank sampah
 class WasteBankDirectoryScreen extends StatefulWidget {
   const WasteBankDirectoryScreen({super.key});
 
@@ -154,7 +154,7 @@ class _WasteBankDirectoryScreenState extends State<WasteBankDirectoryScreen> {
     }
   }
 
-  // Mengambil posisi pengguna dan data bank sampah aktif dari Firestore
+  // Ambil posisi lokasi pengguna dan daftar bank sampah
   Future<void> _init() async {
     setState(() {
       _isLoading = true;
@@ -182,7 +182,7 @@ class _WasteBankDirectoryScreenState extends State<WasteBankDirectoryScreen> {
     }
   }
 
-  // Meminta izin akses GPS perangkat
+  // Minta izin akses lokasi
   Future<Position?> _requestLocation() async {
     try {
       LocationPermission permission = await Geolocator.checkPermission();
@@ -211,7 +211,7 @@ class _WasteBankDirectoryScreenState extends State<WasteBankDirectoryScreen> {
     }
   }
 
-  // Mengambil daftar bank sampah aktif dari Firestore
+  // Ambil daftar bank sampah dari database
   Future<List<_WasteBank>> _fetchWasteBanks() async {
     try {
       final snapshot = await FirebaseFirestore.instance
@@ -240,7 +240,7 @@ class _WasteBankDirectoryScreenState extends State<WasteBankDirectoryScreen> {
     }
   }
 
-  // Membuka peta interaktif penuh bank sampah
+  // Tampilkan peta lokasi bank sampah
   void _openFullMap({String? focusedId}) {
     Navigator.of(context).push(
       MaterialPageRoute(
@@ -318,7 +318,7 @@ class _WasteBankDirectoryScreenState extends State<WasteBankDirectoryScreen> {
     );
   }
 
-  // Widget kotak pencarian lokasi
+  // Bilah pencarian lokasi
   Widget _buildSearchBar() {
     return Container(
       height: 50,
@@ -368,7 +368,7 @@ class _WasteBankDirectoryScreenState extends State<WasteBankDirectoryScreen> {
     );
   }
 
-  // Widget preview peta mini bank sampah
+  // Peta mini bank sampah
   Widget _buildMapPreview() {
     final center =
         _searchLocation ??
@@ -431,7 +431,7 @@ class _WasteBankDirectoryScreenState extends State<WasteBankDirectoryScreen> {
     );
   }
 
-  // Tampilan ketika izin lokasi ditolak pengguna
+  // Tampilan izin lokasi ditolak
   Widget _buildPermissionDeniedCard() {
     return Container(
       width: double.infinity,
@@ -483,7 +483,7 @@ class _WasteBankDirectoryScreenState extends State<WasteBankDirectoryScreen> {
     );
   }
 
-  // Tampilan ketika terjadi kegagalan jaringan atau Firestore
+  // Tampilan kendala koneksi
   Widget _buildFirestoreErrorCard() {
     return Container(
       width: double.infinity,
@@ -533,7 +533,7 @@ class _WasteBankDirectoryScreenState extends State<WasteBankDirectoryScreen> {
     );
   }
 
-  // Tampilan ketika daftar bank sampah kosong
+  // Tampilan daftar kosong
   Widget _buildEmptyState() {
     return const Center(
       child: Padding(

@@ -7,7 +7,7 @@ import '../widgets/resika_page_header.dart';
 import '../widgets/resika_text_field.dart';
 import 'sign_up_password_screen.dart';
 
-// Layar input alamat email untuk registrasi akun baru
+// Halaman pendaftaran email
 class SignUpEmailScreen extends StatefulWidget {
   const SignUpEmailScreen({
     super.key,
@@ -34,7 +34,7 @@ class _SignUpEmailScreenState extends State<SignUpEmailScreen> {
       _emailController.text.isNotEmpty &&
       _emailRegex.hasMatch(_emailController.text.trim());
 
-  // Memvalidasi ketersediaan email dan berpindah ke pembuatan password
+  // Validasi email dan lanjut ke password
   Future<void> _onSave() async {
     if (!_isEmailValid || _isLoading) return;
 
@@ -46,7 +46,7 @@ class _SignUpEmailScreenState extends State<SignUpEmailScreen> {
     final String email = _emailController.text.trim();
 
     try {
-      // Memeriksa apakah email sudah terdaftar di Firestore
+      // Cek ketersediaan email di Firestore
       final QuerySnapshot snapshot = await FirebaseFirestore.instance
           .collection('users')
           .where('email', isEqualTo: email)
@@ -81,7 +81,6 @@ class _SignUpEmailScreenState extends State<SignUpEmailScreen> {
     );
   }
 
-  // Lifecycle widget.
   @override
   void initState() {
     super.initState();
@@ -94,7 +93,6 @@ class _SignUpEmailScreenState extends State<SignUpEmailScreen> {
     super.dispose();
   }
 
-  // Build tampilan utama.
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -105,20 +103,18 @@ class _SignUpEmailScreenState extends State<SignUpEmailScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Header halaman.
               ResikaPageHeader(
                 title: 'Daftar',
                 onBackPressed: () => Navigator.of(context).pop(),
                 trailing: ResikaHelpButton(
                   onPressed: () {
-                    // TODO: Buka selector bahasa
+                    // Pilih bahasa
                   },
                 ),
               ),
 
               const SizedBox(height: 20),
 
-              // Judul.
               const Text(
                 'Registrasi Email',
                 style: TextStyle(
@@ -129,7 +125,6 @@ class _SignUpEmailScreenState extends State<SignUpEmailScreen> {
               ),
               const SizedBox(height: 8),
 
-              // Subjudul.
               const Text(
                 'Masukkan dan daftarkan alamat Email Anda!',
                 style: TextStyle(
@@ -141,7 +136,6 @@ class _SignUpEmailScreenState extends State<SignUpEmailScreen> {
 
               const SizedBox(height: 28),
 
-              // Kotak isian email.
               ResikaTextField(
                 label: 'Email',
                 hintText: 'example@mail.com',
@@ -149,7 +143,6 @@ class _SignUpEmailScreenState extends State<SignUpEmailScreen> {
                 keyboardType: TextInputType.emailAddress,
               ),
 
-              // Pesan error.
               if (_errorMessage != null) ...[
                 const SizedBox(height: 8),
                 Text(
@@ -164,7 +157,6 @@ class _SignUpEmailScreenState extends State<SignUpEmailScreen> {
 
               const Spacer(),
 
-              // Tombol simpan.
               _isLoading
                   ? const Center(
                       child: SizedBox(
@@ -187,3 +179,4 @@ class _SignUpEmailScreenState extends State<SignUpEmailScreen> {
     );
   }
 }
+

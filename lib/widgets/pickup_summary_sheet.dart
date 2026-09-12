@@ -7,11 +7,11 @@ import '../screens/login_screen.dart';
 import '../screens/pickup_booking_success_screen.dart';
 import 'gradient_continue_button.dart';
 
-// Token warna konsisten dengan desain sistem
+// Warna utama halaman
 const Color _kBlue  = Color(0xFF5DA1D2);
 const Color _kGreen = Color(0xFF66B054);
 
-// Bottom sheet ringkasan rincian pesanan dan pemilihan metode pembayaran
+// Lembar ringkasan pesanan penjemputan
 class PickupSummarySheet extends StatefulWidget {
   const PickupSummarySheet({
     super.key,
@@ -48,7 +48,7 @@ class _PickupSummarySheetState extends State<PickupSummarySheet> {
   bool get _isBookEnabled => !_isLoading;
   int  get _currentPrice  => widget.priceTotal;
 
-  // Format harga ke format nominal Rupiah
+  // Format nominal Rupiah
   static String formatRupiah(int price) {
     final s      = price.toString();
     final buf    = StringBuffer('Rp');
@@ -60,11 +60,11 @@ class _PickupSummarySheetState extends State<PickupSummarySheet> {
     return buf.toString();
   }
 
-  // Menyimpan pesanan penjemputan baru ke koleksi Firestore
+  // Simpan pesanan penjemputan
   Future<void> _onBook() async {
     if (!_isBookEnabled) return;
 
-    // Guard: pastikan user sudah login sebelum melanjutkan booking
+    // Cek login pengguna
     final User? currentUser = FirebaseAuth.instance.currentUser;
     if (currentUser == null) {
       if (mounted) {
@@ -107,7 +107,7 @@ class _PickupSummarySheetState extends State<PickupSummarySheet> {
     try {
       final uid = currentUser.uid;
 
-      // Ambil nama lengkap pengguna dari Firestore
+      // Ambil nama pengguna
       String userName = '';
       try {
         final userDoc = await FirebaseFirestore.instance
@@ -121,7 +121,7 @@ class _PickupSummarySheetState extends State<PickupSummarySheet> {
         debugPrint('Error fetching user full_name from Firestore: $e');
       }
 
-      // Simulasi status pembayaran berdasarkan metode yang dipilih
+      // Status pembayaran simulasi
       String paymentStatus;
       bool   isPaymentSimulated;
 
@@ -155,12 +155,12 @@ class _PickupSummarySheetState extends State<PickupSummarySheet> {
         isPaymentSimulated = false;
       }
 
-      // Format daftar jenis sampah
+      // Format jenis sampah
       final wasteItemsList = widget.selectedWasteItems.entries
           .map((e) => {'category': e.key, 'size': e.value})
           .toList();
 
-      // Gabungkan tanggal dan jam penjemputan
+      // Format jadwal penjemputan
       final scheduledDateTime = DateTime(
         widget.selectedDate.year,
         widget.selectedDate.month,
@@ -169,7 +169,7 @@ class _PickupSummarySheetState extends State<PickupSummarySheet> {
         widget.selectedTime.minute,
       );
 
-      // Konversi koordinat LatLng ke GeoPoint Firestore
+      // Konversi koordinat lokasi
       final GeoPoint? pickupGeoPoint = widget.pickedLatLng != null
           ? GeoPoint(widget.pickedLatLng!.latitude, widget.pickedLatLng!.longitude)
           : null;
@@ -197,12 +197,12 @@ class _PickupSummarySheetState extends State<PickupSummarySheet> {
         'updated_at':                FieldValue.serverTimestamp(),
       };
 
-      // Simpan dokumen pesanan baru ke Firestore
+      // Simpan pesanan ke database
       final docRef = await FirebaseFirestore.instance
           .collection('pickup_requests')
           .add(requestData);
 
-      // Potong saldo ResiCoins jika digunakan sebagai metode pembayaran
+      // Potong saldo koin jika digunakan
       if (_resicoinsUsed > 0) {
         try {
           await FirebaseFirestore.instance
@@ -262,7 +262,7 @@ class _PickupSummarySheetState extends State<PickupSummarySheet> {
     }
   }
 
-  // Membuka modal pemilihan metode pembayaran
+  // Tampilkan opsi pembayaran
   void _showPaymentSelector() {
     showModalBottomSheet<void>(
       context: context,
@@ -318,7 +318,7 @@ class _PickupSummarySheetState extends State<PickupSummarySheet> {
     );
   }
 
-  // Row statis ringkasan harga
+  // Ringkasan total biaya
   Widget _buildPriceSummaryRow() {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
@@ -364,11 +364,10 @@ class _PickupSummarySheetState extends State<PickupSummarySheet> {
     );
   }
 
-  // Row pembayaran — ikon dan teks disesuaikan dengan metode terpilih
+  // Baris pilihan pembayaran
   Widget _buildPaymentRow() {
     final bool usesCoins  = _resicoinsUsed > 0;
     
-    // Ikon general untuk row pembayaran
     final IconData paymentIcon = Icons.payment_outlined;
 
     String displayMethod;
@@ -427,7 +426,7 @@ class _PickupSummarySheetState extends State<PickupSummarySheet> {
     );
   }
 
-  // Tombol aksi pemesanan dengan indikator loading
+  // Tombol konfirmasi pesanan
   Widget _buildBookButton() {
     final bool enabled = _isBookEnabled;
     return GestureDetector(
@@ -491,7 +490,7 @@ class _PickupSummarySheetState extends State<PickupSummarySheet> {
   }
 }
 
-// Bottom sheet untuk memilih metode pembayaran
+// Lembar dialog pilihan metode pembayaran
 class _PaymentSelectorSheet extends StatefulWidget {
   const _PaymentSelectorSheet({
     required this.currentMethod,
@@ -510,11 +509,8 @@ class _PaymentSelectorSheet extends StatefulWidget {
 }
 
 class _PaymentSelectorSheetState extends State<_PaymentSelectorSheet> {
-  // Toggle penggunaan ResiCoins sebagai metode pembayaran
   bool    _useResicoins = false;
-  // Metode primer (Cash / QRIS) — nullable jika belum dipilih
   String? _primaryMethod;
-  // Saldo ResiCoins aktual yang diambil dari Firestore
   int     _resicoinsBalance = 0;
   bool    _isLoadingBalance = true;
 
@@ -531,7 +527,6 @@ class _PaymentSelectorSheetState extends State<_PaymentSelectorSheet> {
   @override
   void initState() {
     super.initState();
-    // Inisialisasi state dari pilihan sebelumnya
     _useResicoins = widget.currentResicoinsUsed > 0;
     if (widget.currentMethod == 'ResiCoins') {
       _primaryMethod = null;
@@ -545,7 +540,7 @@ class _PaymentSelectorSheetState extends State<_PaymentSelectorSheet> {
     _fetchBalance();
   }
 
-  // Mengambil saldo ResiCoins user dari Firestore
+  // Ambil saldo koin dari database
   Future<void> _fetchBalance() async {
     final uid = FirebaseAuth.instance.currentUser?.uid;
     if (uid == null) {
@@ -561,22 +556,22 @@ class _PaymentSelectorSheetState extends State<_PaymentSelectorSheet> {
     }
   }
 
-  // Sisa pembayaran setelah dikurangi koin (0 jika koin cukup)
+  // Sisa tagihan setelah koin
   int get _remainingAfterCoins =>
       _useResicoins ? (widget.priceTotal - _resicoinsBalance).clamp(0, widget.priceTotal) : widget.priceTotal;
 
-  // Jumlah koin yang benar-benar digunakan (tidak melebihi total harga)
+  // Jumlah koin terpakai
   int get _coinsToUse =>
       _useResicoins ? _resicoinsBalance.clamp(0, widget.priceTotal) : 0;
 
-  // Validasi tombol Lanjutkan
+  // Cek kelayakan kelanjutan pembayaran
   bool get _canProceed {
     if (!_useResicoins) return _primaryMethod != null;
     if (_resicoinsBalance >= widget.priceTotal) return true; // koin cukup, tidak perlu primer
     return _primaryMethod != null; // koin tidak cukup: wajib pilih metode pelengkap
   }
 
-  // Konfirmasi dan kembalikan hasil ke parent
+  // Kirim pilihan pembayaran
   void _onConfirm() {
     final String method;
     final int coinsUsed = _coinsToUse;
@@ -640,11 +635,11 @@ class _PaymentSelectorSheetState extends State<_PaymentSelectorSheet> {
             ),
             const SizedBox(height: 20),
 
-            // ── Bagian ResiCoins dengan toggle ────────────────────────────────
+            // Opsi penggunaan koin
             _buildResiCoinsSection(),
             const SizedBox(height: 20),
 
-            // ── Metode Pembayaran Primer ──────────────────────────────────────
+            // Opsi pembayaran utama
             _buildSectionLabel(
               title: (_useResicoins && _remainingAfterCoins == 0)
                   ? 'Metode Pembayaran (Opsional)'
@@ -669,7 +664,7 @@ class _PaymentSelectorSheetState extends State<_PaymentSelectorSheet> {
             const Divider(height: 1, thickness: 1, color: Color(0xFFE8E8E8)),
             const SizedBox(height: 20),
 
-            // ── Metode Tambahan (non-aktif) ───────────────────────────────────
+            // Opsi pembayaran tambahan
             _buildSectionLabel(title: 'Metode Tambahan', subtitle: null),
             const SizedBox(height: 8),
             const Divider(height: 1, thickness: 1, color: Color(0xFFE8E8E8)),
@@ -684,7 +679,7 @@ class _PaymentSelectorSheetState extends State<_PaymentSelectorSheet> {
             const Divider(height: 1, thickness: 1, color: Color(0xFFE8E8E8)),
             const SizedBox(height: 20),
 
-            // ── Tombol Lanjutkan ─────────────────────────────────────────────
+            // Tombol konfirmasi
             Padding(
               padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
               child: GradientContinueButton(
@@ -699,7 +694,7 @@ class _PaymentSelectorSheetState extends State<_PaymentSelectorSheet> {
     );
   }
 
-  // ── Widget ResiCoins dengan toggle ────────────────────────────────────────
+  // Komponen penggunaan koin
   Widget _buildResiCoinsSection() {
     final bool hasSufficient    = _resicoinsBalance >= widget.priceTotal;
     final bool showInsufficient = _useResicoins && !hasSufficient;
@@ -822,7 +817,7 @@ class _PaymentSelectorSheetState extends State<_PaymentSelectorSheet> {
     );
   }
 
-  // Baris metode primer — klik untuk toggle (pilih/batalkan)
+  // Baris metode pembayaran utama
   Widget _buildPrimaryRow({required _PaymentOption option, required bool isActive}) {
     return InkWell(
       onTap: () => setState(() {
@@ -939,7 +934,7 @@ class _PaymentSelectorSheetState extends State<_PaymentSelectorSheet> {
   }
 }
 
-// Model data opsi metode pembayaran
+// Model opsi pembayaran
 class _PaymentOption {
   const _PaymentOption({required this.label, required this.icon, this.subLabel = ''});
   final String   label;

@@ -9,7 +9,7 @@ import 'login_success_screen.dart';
 import 'onboarding_screen.dart';
 import 'role_selection_screen.dart';
 
-// Layar masuk pengguna menggunakan email dan kata sandi
+// Halaman masuk akun
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
 
@@ -53,7 +53,7 @@ class _LoginScreenState extends State<LoginScreen> {
     super.dispose();
   }
 
-  // Proses otentikasi login pengguna dengan Firebase Auth
+  // Proses autentikasi pengguna
   Future<void> _onLogin() async {
     if (!_isFormValid || _isLoading) return;
 
@@ -134,7 +134,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 },
                 trailing: ResikaHelpButton(
                   onPressed: () {
-                    // Bantuan atau pusat informasi FAQ
+                    // Tombol bantuan
                   },
                 ),
               ),
@@ -207,7 +207,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
               const SizedBox(height: 12),
 
-              // Tombol navigasi ke pembuatan akun baru
+              // Tautan pembuatan akun
               GestureDetector(
                 onTap: () {
                   Navigator.of(context).push(
