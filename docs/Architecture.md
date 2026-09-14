@@ -66,7 +66,7 @@ resika_app/
 │   │   ├── main_navigation_screen.dart <- 3 Tab Navigasi, inisialisasi listener global tracking
 │   │   ├── home_screen.dart          <- Beranda: header gradien realtime, banner lokal WebP, grid layanan, search
 │   │   ├── activity_screen.dart      <- 3 Tab (Riwayat, Proses, Jadwal) dengan filter kendaraan & status
-│   │   ├── profile_screen.dart       <- Placeholder Profil
+│   │   ├── profile_screen.dart       <- Tampilan profil fungsional dengan level dan menu edit
 │   │   ├── waste_bank_directory_screen.dart
 │   │   ├── waste_bank_full_map_screen.dart
 │   │   ├── pickup_waste_screen.dart
@@ -80,7 +80,8 @@ resika_app/
 │   │   ├── resi_coin_screen.dart     <- Saldo ResiCoin (realtime stream), breakdown per kategori, riwayat transaksi
 │   │   ├── voucher_screen.dart       <- Daftar voucher aktif dari `vouchers`, penukaran koin dengan Firestore Transaction
 │   │   ├── transfer_resicoin_screen.dart <- Transfer koin antar pengguna via nomor HP, Firestore Transaction atomik
-│   │   └── green_tips_screen.dart   <- Placeholder
+│   │   ├── green_tips_list_screen.dart <- Daftar Tips Hijau dengan filter kategori
+│   │   └── green_tip_detail_screen.dart <- Halaman baca detail Tips Hijau
 │   └── widgets/                      <- Komponen UI reusable — 7 file
 │       ├── gradient_continue_button.dart
 │       ├── resika_text_field.dart
@@ -302,7 +303,7 @@ Setelah login berhasil, pengguna masuk ke `MainNavigationScreen` yang menjadi sh
 |---|---|---|---|---|
 | 0 | Home | `HomeScreen` | `Icons.home` (Material) | Selesai |
 | 1 | Activity | `ActivityScreen` | `Icons.event_note` (Material) | Selesai |
-| 2 | Profile | `ProfileScreen` | `Icons.person` (Material) | Placeholder |
+| 2 | Profile | `ProfileScreen` | `Icons.person` (Material) | Selesai |
 
 **Catatan tentang aset:** file PNG di `assets/icons/` (pick_up.png, recycling.png, dll.) **bukan** ikon yang dipakai di NavBar. Ikon NavBar menggunakan `Icons.*` dari Material Icons, sementara ikon PNG di `assets/icons/` dipakai sebagai ilustrasi pada grid layanan di `HomeScreen`.
 

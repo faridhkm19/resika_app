@@ -255,7 +255,7 @@ Layar `RoleSelectionScreen` menampilkan tiga kartu peran: **Resident**, **Commun
 
 **Fondasi untuk Fitur Lanjutan**
 - Layar Activity untuk melihat riwayat pesanan (telah selesai dibangun)
-- Halaman placeholder siap dikembangkan: Profile, ResiCoin, Recycling, Green Tips
+- Halaman fungsional penuh: Profile, Edit Profile, ResiCoin, Recycling, dan Green Tips (telah selesai dibangun)
 
 ---
 

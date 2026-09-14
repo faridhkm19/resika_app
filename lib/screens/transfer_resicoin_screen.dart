@@ -6,12 +6,13 @@ import 'package:flutter/services.dart';
 import '../widgets/gradient_continue_button.dart';
 import '../widgets/resika_page_header.dart';
 import '../widgets/resika_text_field.dart';
+import 'transfer_detail_screen.dart';
 
 // Warna utama halaman
 const Color _kBlue  = Color(0xFF5DA1D2);
 const Color _kGreen = Color(0xFF66B054);
 
-// Halaman transfer ResiCoin ke pengguna lain
+// Halaman pencarian penerima transfer ResiCoin (Halaman 1)
 class TransferResiCoinScreen extends StatefulWidget {
   const TransferResiCoinScreen({super.key});
 
@@ -20,8 +21,7 @@ class TransferResiCoinScreen extends StatefulWidget {
 }
 
 class _TransferResiCoinScreenState extends State<TransferResiCoinScreen> {
-  final TextEditingController _phoneController  = TextEditingController();
-  final TextEditingController _amountController = TextEditingController();
+  final TextEditingController _phoneController = TextEditingController();
 
   // Data penerima koin
   Map<String, dynamic>? _recipientData;
@@ -30,9 +30,8 @@ class _TransferResiCoinScreenState extends State<TransferResiCoinScreen> {
   // Saldo pengirim koin
   int _senderBalance = 0;
 
-  bool _isSearching   = false;
-  bool _isTransfering = false;
-  bool _searchDone    = false;
+  bool _isSearching = false;
+  bool _searchDone  = false;
   String _searchError = '';
 
   @override
@@ -44,7 +43,6 @@ class _TransferResiCoinScreenState extends State<TransferResiCoinScreen> {
   @override
   void dispose() {
     _phoneController.dispose();
-    _amountController.dispose();
     super.dispose();
   }
 
@@ -78,15 +76,61 @@ class _TransferResiCoinScreenState extends State<TransferResiCoinScreen> {
     });
 
     try {
-      final snap = await FirebaseFirestore.instance
+      final digits = phone.replaceAll(RegExp(r'\D'), '');
+
+      // Buat variasi format nomor HP yang mungkin tersimpan di Firestore
+      final Set<String> variants = {phone, digits};
+      if (digits.isNotEmpty) {
+        if (digits.startsWith('62')) {
+          final national = digits.substring(2);
+          variants.add('+$digits');
+          variants.add('0$national');
+          variants.add(digits);
+        } else if (digits.startsWith('0')) {
+          final national = digits.substring(1);
+          variants.add('+62$national');
+          variants.add('62$national');
+          variants.add(digits);
+        } else {
+          variants.add('+62$digits');
+          variants.add('0$digits');
+          variants.add('62$digits');
+        }
+      }
+
+      final variantList = variants.where((s) => s.isNotEmpty).toList();
+
+      QuerySnapshot<Map<String, dynamic>> snap = await FirebaseFirestore.instance
           .collection('users')
-          .where('phone_number', isEqualTo: phone)
+          .where('phone_number', whereIn: variantList)
           .limit(1)
           .get();
 
+      // Fallback: Jika tidak cocok via whereIn, bandingkan digit murni dokumen users
+      DocumentSnapshot<Map<String, dynamic>>? foundDoc;
+      if (snap.docs.isNotEmpty) {
+        foundDoc = snap.docs.first;
+      } else if (digits.length >= 8) {
+        final allUsersSnap = await FirebaseFirestore.instance
+            .collection('users')
+            .limit(50)
+            .get();
+        for (final doc in allUsersSnap.docs) {
+          final dbPhone = doc.data()['phone_number'] as String? ?? '';
+          final dbDigits = dbPhone.replaceAll(RegExp(r'\D'), '');
+          if (dbDigits.isNotEmpty &&
+              (dbDigits == digits ||
+                  dbDigits.endsWith(digits) ||
+                  digits.endsWith(dbDigits))) {
+            foundDoc = doc;
+            break;
+          }
+        }
+      }
+
       if (!mounted) return;
 
-      if (snap.docs.isEmpty) {
+      if (foundDoc == null) {
         setState(() {
           _isSearching = false;
           _searchDone  = true;
@@ -95,8 +139,7 @@ class _TransferResiCoinScreenState extends State<TransferResiCoinScreen> {
         return;
       }
 
-      final doc = snap.docs.first;
-      if (doc.id == myUid) {
+      if (foundDoc.id == myUid) {
         setState(() {
           _isSearching = false;
           _searchDone  = true;
@@ -108,8 +151,8 @@ class _TransferResiCoinScreenState extends State<TransferResiCoinScreen> {
       setState(() {
         _isSearching   = false;
         _searchDone    = true;
-        _recipientData = doc.data();
-        _recipientUid  = doc.id;
+        _recipientData = foundDoc!.data();
+        _recipientUid  = foundDoc.id;
       });
     } catch (e) {
       if (!mounted) return;
@@ -122,164 +165,14 @@ class _TransferResiCoinScreenState extends State<TransferResiCoinScreen> {
     }
   }
 
-  bool get _isFormValid {
-    if (_recipientUid == null) return false;
-    final amount = int.tryParse(_amountController.text.trim()) ?? 0;
-    return amount > 0 && amount <= _senderBalance;
-  }
-
-  // Proses transaksi transfer koin
-  Future<void> _executeTransfer() async {
-    if (!_isFormValid || _isTransfering) return;
-
-    final amount = int.parse(_amountController.text.trim());
-    final confirm = await _showConfirmDialog(amount);
-    if (!confirm) return;
-
-    setState(() => _isTransfering = true);
-
-    try {
-      final senderUid = FirebaseAuth.instance.currentUser?.uid;
-      if (senderUid == null) throw Exception('Sesi tidak valid.');
-
-      final db = FirebaseFirestore.instance;
-      await db.runTransaction((tx) async {
-        final senderRef    = db.collection('users').doc(senderUid);
-        final recipientRef = db.collection('users').doc(_recipientUid);
-
-        final senderSnap    = await tx.get(senderRef);
-        final recipientSnap = await tx.get(recipientRef);
-
-        final currentSenderBalance    = (senderSnap.data()?['resicoin_balance'] as num?)?.toInt() ?? 0;
-        final currentRecipientBalance = (recipientSnap.data()?['resicoin_balance'] as num?)?.toInt() ?? 0;
-
-        if (currentSenderBalance < amount) {
-          throw Exception('Saldo tidak mencukupi.');
-        }
-
-        tx.update(senderRef, {
-          'resicoin_balance': currentSenderBalance - amount,
-          'updated_at'      : FieldValue.serverTimestamp(),
-        });
-        tx.update(recipientRef, {
-          'resicoin_balance': currentRecipientBalance + amount,
-          'updated_at'      : FieldValue.serverTimestamp(),
-        });
-
-        // Catat transaksi keluar
-        final txOutRef = db.collection('resicoin_transactions').doc();
-        tx.set(txOutRef, {
-          'user_id'    : senderUid,
-          'type'       : 'transfer_out',
-          'amount'     : amount,
-          'ref_user_id': _recipientUid,
-          'status'     : 'completed',
-          'created_at' : FieldValue.serverTimestamp(),
-        });
-
-        // Catat transaksi masuk
-        final txInRef = db.collection('resicoin_transactions').doc();
-        tx.set(txInRef, {
-          'user_id'    : _recipientUid,
-          'type'       : 'transfer_in',
-          'amount'     : amount,
-          'ref_user_id': senderUid,
-          'status'     : 'completed',
-          'created_at' : FieldValue.serverTimestamp(),
-        });
-      });
-
-      if (!mounted) return;
-      setState(() {
-        _isTransfering = false;
-        _senderBalance -= amount;
-      });
-      _showSuccessSheet(amount);
-    } catch (e) {
-      if (!mounted) return;
-      debugPrint('TransferResiCoinScreen: transfer error -- $e');
-      setState(() => _isTransfering = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content        : Text('Transfer gagal: ${e.toString().replaceAll('Exception: ', '')}'),
-          backgroundColor: Colors.red.shade600,
-          behavior       : SnackBarBehavior.floating,
-          shape          : RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-        ),
-      );
-    }
-  }
-
-  Future<bool> _showConfirmDialog(int amount) async {
-    final name = _recipientData?['full_name'] as String? ?? 'Pengguna';
-    return await showDialog<bool>(
-          context: context,
-          builder: (_) => AlertDialog(
-            shape          : RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-            title          : const Text('Konfirmasi Transfer', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
-            content        : Text(
-              'Transfer $amount koin ke $name?',
-              style: const TextStyle(fontSize: 14, color: Color(0xFF555555)),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(context, false),
-                child    : const Text('Batal', style: TextStyle(color: Color(0xFF888888))),
-              ),
-              TextButton(
-                onPressed: () => Navigator.pop(context, true),
-                child    : Text('Transfer', style: TextStyle(color: _kBlue, fontWeight: FontWeight.w700)),
-              ),
-            ],
-          ),
-        ) ??
-        false;
-  }
-
-  void _showSuccessSheet(int amount) {
-    final name = _recipientData?['full_name'] as String? ?? 'Pengguna';
-    showModalBottomSheet<void>(
-      context        : context,
-      isDismissible  : false,
-      enableDrag     : false,
-      backgroundColor: Colors.white,
-      shape          : const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (_) => Padding(
-        padding: const EdgeInsets.fromLTRB(24, 24, 24, 40),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width : 56, height: 56,
-              decoration: BoxDecoration(
-                gradient    : const LinearGradient(colors: [_kBlue, _kGreen]),
-                borderRadius: BorderRadius.circular(28),
-              ),
-              child: const Icon(Icons.check_rounded, color: Colors.white, size: 32),
-            ),
-            const SizedBox(height: 20),
-            const Text(
-              'Transfer Berhasil!',
-              style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Color(0xFF1A1A1A)),
-            ),
-            const SizedBox(height: 10),
-            Text(
-              '$amount koin berhasil dikirim ke $name.',
-              textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 13, height: 1.6, color: Color(0xFF888888)),
-            ),
-            const SizedBox(height: 28),
-            GradientContinueButton(
-              label    : 'Selesai',
-              isEnabled: true,
-              onPressed: () {
-                Navigator.of(context).pop(); // tutup sheet
-                Navigator.of(context).pop(); // kembali ke halaman sebelumnya
-              },
-            ),
-          ],
+  void _goToDetailScreen() {
+    if (_recipientUid == null || _recipientData == null) return;
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => TransferDetailScreen(
+          recipientUid  : _recipientUid!,
+          recipientData : _recipientData!,
+          senderBalance : _senderBalance,
         ),
       ),
     );
@@ -306,6 +199,7 @@ class _TransferResiCoinScreenState extends State<TransferResiCoinScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    // Kartu Saldo Saya
                     Container(
                       padding   : const EdgeInsets.all(16),
                       decoration: BoxDecoration(
@@ -345,15 +239,16 @@ class _TransferResiCoinScreenState extends State<TransferResiCoinScreen> {
                     ),
                     const SizedBox(height: 12),
 
+                    // Form Pencarian Nomor HP
                     Row(
                       children: [
                         Expanded(
                           child: ResikaTextField(
-                            controller : _phoneController,
-                            hintText   : 'Contoh: 08xxxxxxxxxx',
-                            keyboardType: TextInputType.phone,
+                            controller     : _phoneController,
+                            hintText       : 'Contoh: 08xxxxxxxxxx',
+                            keyboardType   : TextInputType.phone,
                             inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                            onChanged  : (_) {
+                            onChanged      : (_) {
                               if (_searchDone) {
                                 setState(() {
                                   _searchDone    = false;
@@ -399,60 +294,14 @@ class _TransferResiCoinScreenState extends State<TransferResiCoinScreen> {
                       ),
 
                     if (_recipientData != null) ...[
-                      const SizedBox(height: 14),
+                      const SizedBox(height: 16),
                       _RecipientCard(data: _recipientData!),
-                    ],
-
-                    if (_recipientUid != null) ...[
-                      const SizedBox(height: 28),
-
-                      const Text(
-                        'Jumlah Koin',
-                        style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: Color(0xFF1A1A1A)),
-                      ),
-                      const SizedBox(height: 12),
-
-                      ResikaTextField(
-                        controller   : _amountController,
-                        hintText     : 'Masukkan jumlah koin',
-                        keyboardType : TextInputType.number,
-                        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                        onChanged    : (_) => setState(() {}),
-                        suffix       : const Text(
-                          'koin',
-                          style: TextStyle(fontSize: 14, color: Color(0xFF888888), fontWeight: FontWeight.w500),
-                        ),
-                      ),
-
-                      Builder(builder: (_) {
-                        final amount = int.tryParse(_amountController.text.trim()) ?? 0;
-                        if (amount > _senderBalance && amount > 0) {
-                          return Padding(
-                            padding: const EdgeInsets.only(top: 8),
-                            child: Text(
-                              'Jumlah melebihi saldo ($_senderBalance koin).',
-                              style: const TextStyle(fontSize: 13, color: Color(0xFFE57373)),
-                            ),
-                          );
-                        }
-                        return const SizedBox.shrink();
-                      }),
-
                       const SizedBox(height: 32),
-
-                      _isTransfering
-                          ? const Center(
-                              child: SizedBox(
-                                width : 28,
-                                height: 28,
-                                child : CircularProgressIndicator(strokeWidth: 2.5),
-                              ),
-                            )
-                          : GradientContinueButton(
-                              label    : 'Transfer Sekarang',
-                              isEnabled: _isFormValid,
-                              onPressed: _executeTransfer,
-                            ),
+                      GradientContinueButton(
+                        label    : 'Lanjutkan',
+                        isEnabled: _recipientUid != null,
+                        onPressed: _goToDetailScreen,
+                      ),
                     ],
                   ],
                 ),
@@ -471,8 +320,8 @@ class _RecipientCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final name  = data['full_name'] as String? ?? 'Pengguna';
-    final phone = data['phone_number'] as String? ?? '-';
+    final name    = data['full_name'] as String? ?? 'Pengguna';
+    final phone   = data['phone_number'] as String? ?? '-';
     final initial = name.isNotEmpty ? name[0].toUpperCase() : 'U';
 
     return Container(

@@ -10,7 +10,7 @@ import 'package:resika_app/widgets/resika_page_header.dart';
 import '../services/tracking_simulator.dart';
 
 // Warna dasar antarmuka
-const Color _kBlue  = Color(0xFF5DA1D2);
+const Color _kBlue = Color(0xFF5DA1D2);
 
 // Halaman pelacakan lokasi dan status penjemputan
 class LiveTrackingScreen extends StatefulWidget {
@@ -39,7 +39,7 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
 
   int _etaMinutes = 0;
   bool _isInitializing = true;
-  String _tpsName    = 'TPS Terdekat';
+  String _tpsName = 'TPS Terdekat';
   String _tpsAddress = '';
 
   StreamSubscription<QuerySnapshot>? _trackingSubscription;
@@ -81,7 +81,7 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
     // Ambil koordinat lokasi penjemputan
     final rawGeo = widget.requestData['pickup_location_geopoint'];
     final LatLng dest;
-    
+
     if (rawGeo == null || rawGeo is! GeoPoint) {
       dest = const LatLng(-6.2088, 106.8456);
     } else {
@@ -107,19 +107,21 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
 
     if (!mounted) return;
     setState(() {
-      _destination     = dest;
-      _origin          = origin;
+      _destination = dest;
+      _origin = origin;
       _vehiclePosition ??= origin;
-      _tpsName         = tpsName;
-      _tpsAddress      = tpsAddr;
-      _isInitializing  = false;
+      _tpsName = tpsName;
+      _tpsAddress = tpsAddr;
+      _isInitializing = false;
 
       // Hitung estimasi waktu tiba
       final currentPos = _vehiclePosition ?? origin;
       final target = _isReturning ? origin : dest;
       final dist = TrackingSimulator.haversineKm(currentPos, target);
       _etaMinutes = (dist * 5).ceil().clamp(1, 60);
-      _statusText = _isReturning ? 'Membawa sampah dalam' : 'Menjemput sampah dalam';
+      _statusText = _isReturning
+          ? 'Membawa sampah dalam'
+          : 'Menjemput sampah dalam';
     });
 
     // Arahkan posisi peta ke kurir
@@ -131,10 +133,10 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
     final initialStatus = widget.requestData['status'] as String?;
     if (initialStatus == 'in_process') {
       await TrackingSimulator.instance.start(
-        requestId:  widget.requestId,
+        requestId: widget.requestId,
         destination: dest,
-        origin:      origin,
-        totalSteps:  40,
+        origin: origin,
+        totalSteps: 40,
         intervalSeconds: 3,
       );
     }
@@ -149,44 +151,46 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
         .doc(widget.requestId)
         .snapshots()
         .listen((snap) async {
-      if (!mounted || !snap.exists) return;
+          if (!mounted || !snap.exists) return;
 
-      final data = snap.data() as Map<String, dynamic>;
-      final newStatus = (data['status'] as String?) ?? '';
-      final oldStatus = (_requestData['status'] as String?) ?? '';
+          final data = snap.data() as Map<String, dynamic>;
+          final newStatus = (data['status'] as String?) ?? '';
+          final oldStatus = (_requestData['status'] as String?) ?? '';
 
-      setState(() {
-        _requestData = data;
-      });
+          setState(() {
+            _requestData = data;
+          });
 
-      // Hentikan pelacakan jika pesanan selesai atau dibatalkan
-      if (newStatus == 'cancelled' || newStatus == 'finished') {
-        TrackingSimulator.instance.stop(requestId: widget.requestId);
-      }
+          // Hentikan pelacakan jika pesanan selesai atau dibatalkan
+          if (newStatus == 'cancelled' || newStatus == 'finished') {
+            TrackingSimulator.instance.stop(requestId: widget.requestId);
+          }
 
-      // Reward ResiCoins dikreditkan oleh TrackingSimulator.dart saat
-      // status diubah ke finished — tidak perlu diproses di sini.
+          // Reward ResiCoins dikreditkan oleh TrackingSimulator.dart saat
+          // status diubah ke finished — tidak perlu diproses di sini.
 
-      // Mulai pelacakan jika pesanan diproses
-      if (newStatus == 'in_process' && oldStatus != 'in_process') {
-         _listenToTrackingLogs();
+          // Mulai pelacakan jika pesanan diproses
+          if (newStatus == 'in_process' && oldStatus != 'in_process') {
+            _listenToTrackingLogs();
 
-         LatLng dest = _destination ?? const LatLng(-6.2088, 106.8456);
-         if (_destination == null && data['pickup_location_geopoint'] is GeoPoint) {
-           final gp = data['pickup_location_geopoint'] as GeoPoint;
-           dest = LatLng(gp.latitude, gp.longitude);
-         }
-         LatLng orig = _origin ?? LatLng(dest.latitude + 0.018, dest.longitude);
-         
-         await TrackingSimulator.instance.start(
-            requestId: widget.requestId,
-            destination: dest,
-            origin: orig,
-            totalSteps: 40,
-            intervalSeconds: 3,
-         );
-      }
-    });
+            LatLng dest = _destination ?? const LatLng(-6.2088, 106.8456);
+            if (_destination == null &&
+                data['pickup_location_geopoint'] is GeoPoint) {
+              final gp = data['pickup_location_geopoint'] as GeoPoint;
+              dest = LatLng(gp.latitude, gp.longitude);
+            }
+            LatLng orig =
+                _origin ?? LatLng(dest.latitude + 0.018, dest.longitude);
+
+            await TrackingSimulator.instance.start(
+              requestId: widget.requestId,
+              destination: dest,
+              origin: orig,
+              totalSteps: 40,
+              intervalSeconds: 3,
+            );
+          }
+        });
   }
 
   // Pantau log posisi kurir
@@ -200,64 +204,70 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
         .limit(1)
         .snapshots()
         .listen((snap) {
-      if (!mounted || snap.docs.isEmpty) return;
+          if (!mounted || snap.docs.isEmpty) return;
 
-      final data = snap.docs.first.data();
-      final geo  = data['vehicle_geopoint'] as GeoPoint?;
-      if (geo == null) return;
+          final data = snap.docs.first.data();
+          final geo = data['vehicle_geopoint'] as GeoPoint?;
+          if (geo == null) return;
 
-      final newPos = LatLng(geo.latitude, geo.longitude);
-      final isRet = (data['status'] as String?) == 'returning';
-      
-      final dest = _destination ?? const LatLng(-6.2088, 106.8456);
-      final orig = _origin ?? LatLng(dest.latitude + 0.018, dest.longitude);
-      final target = isRet ? orig : dest;
-      final dist = TrackingSimulator.haversineKm(newPos, target);
-      final eta = (dist * 5).ceil().clamp(1, 60);
+          final newPos = LatLng(geo.latitude, geo.longitude);
+          final isRet = (data['status'] as String?) == 'returning';
 
-      setState(() {
-        _vehiclePosition = newPos;
-        _isReturning = isRet;
-        _statusText = isRet ? 'Membawa sampah dalam' : 'Menjemput sampah dalam';
-        _etaMinutes = eta;
-      });
-      // Geser posisi peta ke lokasi armada
-      try {
-        _mapController.move(newPos, 14.0);
-      } catch (_) {
-        // Abaikan jika mapController belum terpasang sepenuhnya
-      }
-    });
+          final dest = _destination ?? const LatLng(-6.2088, 106.8456);
+          final orig = _origin ?? LatLng(dest.latitude + 0.018, dest.longitude);
+          final target = isRet ? orig : dest;
+          final dist = TrackingSimulator.haversineKm(newPos, target);
+          final eta = (dist * 5).ceil().clamp(1, 60);
+
+          setState(() {
+            _vehiclePosition = newPos;
+            _isReturning = isRet;
+            _statusText = isRet
+                ? 'Membawa sampah dalam'
+                : 'Menjemput sampah dalam';
+            _etaMinutes = eta;
+          });
+          // Geser posisi peta ke lokasi armada
+          try {
+            _mapController.move(newPos, 14.0);
+          } catch (_) {
+            // Abaikan jika mapController belum terpasang sepenuhnya
+          }
+        });
   }
 
   // Hitung distance tidak diperlukan manual lagi karena ada haversineKm di TrackingSimulator
 
   @override
   Widget build(BuildContext context) {
-    final data         = _requestData;
-    final address      = (data['pickup_address']  as String?) ?? '-';
-    final rawVehicle   = (data['vehicle_type']    as String?) ?? '-';
+    final data = _requestData;
+    final address = (data['pickup_address'] as String?) ?? '-';
+    final rawVehicle = (data['vehicle_type'] as String?) ?? '-';
     String vehicleType = rawVehicle;
     if (rawVehicle == 'motor_tiga_roda') vehicleType = 'Motor Roda Tiga';
     if (rawVehicle == 'mobil_pickup') vehicleType = 'Mobil Pick Up';
     if (rawVehicle == 'truk_kontainer') vehicleType = 'Truk Kontainer';
 
     final paymentMethod = (data['payment_method'] as String?) ?? 'Cash';
-    final priceEstimate = ((data['price_estimate'] as num?)   ?? 0).toInt();
-    
+    final priceEstimate = ((data['price_estimate'] as num?) ?? 0).toInt();
+
     // Nama operator atau fallback default
     final opStr = data['operator_name'] as String?;
-    final operatorName = (opStr != null && opStr.isNotEmpty) ? opStr : 'Petugas TPS';
-    
-    final bookingId    = widget.requestId;
-    final shortId      = 'F-${bookingId.substring(0, 10).toUpperCase()}';
+    final operatorName = (opStr != null && opStr.isNotEmpty)
+        ? opStr
+        : 'Petugas TPS';
+
+    final bookingId = widget.requestId;
+    final shortId = 'F-${bookingId.substring(0, 10).toUpperCase()}';
 
     // Status dan jadwal pesanan
     final status = (data['status'] as String?) ?? 'scheduled';
     final isWaiting = status == 'scheduled' || status == 'pending_acceptance';
     final isCancelled = status == 'cancelled';
     final Timestamp? scheduledTs = data['scheduled_date'] as Timestamp?;
-    final String scheduledDateStr = scheduledTs != null ? _formatTimestamp(scheduledTs.toDate()) : '-';
+    final String scheduledDateStr = scheduledTs != null
+        ? _formatTimestamp(scheduledTs.toDate())
+        : '-';
 
     // Rincian barang daur ulang
     final wasteItems = (data['waste_items'] as List<dynamic>? ?? [])
@@ -302,9 +312,15 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
                         children: [
                           // Informasi kurir dan armada
                           if (isCancelled)
-                            _buildDriverCard('Penjemputan Dibatalkan', 'Pesanan ini tidak dilanjutkan')
+                            _buildDriverCard(
+                              'Penjemputan Dibatalkan',
+                              'Pesanan ini tidak dilanjutkan',
+                            )
                           else if (isWaiting)
-                            _buildDriverCard('Petugas TPS', 'Dijadwalkan: $scheduledDateStr')
+                            _buildDriverCard(
+                              'Petugas TPS',
+                              'Dijadwalkan: $scheduledDateStr',
+                            )
                           else
                             _buildDriverCard(operatorName, vehicleType),
 
@@ -346,8 +362,7 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
                           const SizedBox(height: 24),
 
                           // Tombol pembatalan pesanan
-                          if (status == 'scheduled')
-                            _buildCancelButton(),
+                          if (status == 'scheduled') _buildCancelButton(),
                         ],
                       ),
                     ),
@@ -384,7 +399,7 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
 
     return SizedBox(
       height: 260,
-      width:  double.infinity,
+      width: double.infinity,
       child: Stack(
         children: [
           // Tampilan peta utama
@@ -393,7 +408,7 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
               mapController: _mapController,
               options: MapOptions(
                 initialCenter: _vehiclePosition ?? defaultCenter,
-                initialZoom:   14.0,
+                initialZoom: 14.0,
                 interactionOptions: const InteractionOptions(
                   flags: InteractiveFlag.pinchZoom | InteractiveFlag.drag,
                 ),
@@ -404,17 +419,19 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
                   userAgentPackageName: 'com.resika.app',
                 ),
                 // Garis rute perjalanan
-                if (_vehiclePosition != null && _origin != null && _destination != null)
+                if (_vehiclePosition != null &&
+                    _origin != null &&
+                    _destination != null)
                   PolylineLayer(
                     polylines: [
                       Polyline(
-                        points:       [
+                        points: [
                           _vehiclePosition!,
                           _isReturning ? _origin! : _destination!,
                         ],
-                        color:        _kBlue.withValues(alpha: 0.7),
-                        strokeWidth:  4,
-                        strokeCap:    StrokeCap.round,
+                        color: _kBlue.withValues(alpha: 0.7),
+                        strokeWidth: 4,
+                        strokeCap: StrokeCap.round,
                       ),
                     ],
                   ),
@@ -424,24 +441,32 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
                     // Penanda lokasi armada
                     if (_vehiclePosition != null)
                       Marker(
-                        point:  _vehiclePosition!,
-                        width:  48,
+                        point: _vehiclePosition!,
+                        width: 48,
                         height: 48,
                         child: Container(
                           decoration: const BoxDecoration(
                             color: _kBlue,
                             shape: BoxShape.circle,
                           ),
-                          child: Icon(vehicleIcon, color: Colors.white, size: 24),
+                          child: Icon(
+                            vehicleIcon,
+                            color: Colors.white,
+                            size: 24,
+                          ),
                         ),
                       ),
                     // Penanda alamat pengguna
                     if (_destination != null)
                       Marker(
-                        point:  _destination!,
-                        width:  44,
+                        point: _destination!,
+                        width: 44,
                         height: 44,
-                        child: const Icon(Icons.location_on, color: _kBlue, size: 44),
+                        child: const Icon(
+                          Icons.location_on,
+                          color: _kBlue,
+                          size: 44,
+                        ),
                       ),
                   ],
                 ),
@@ -452,11 +477,16 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
           // Tampilan estimasi waktu
           Positioned(
             bottom: 16,
-            left:   0,
-            right:  0,
+            left: 0,
+            right: 0,
             child: Center(
               child: Container(
-                padding: EdgeInsets.fromLTRB(16, 6, _isInitializing ? 16 : 6, 6),
+                padding: EdgeInsets.fromLTRB(
+                  16,
+                  6,
+                  _isInitializing ? 16 : 6,
+                  6,
+                ),
                 decoration: BoxDecoration(
                   color: Colors.white,
                   borderRadius: BorderRadius.circular(30),
@@ -472,9 +502,7 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(
-                      _isInitializing
-                          ? 'Menyiapkan simulasi...'
-                          : _statusText,
+                      _isInitializing ? 'Menyiapkan simulasi...' : _statusText,
                       style: const TextStyle(
                         color: Color(0xFF1A1A1A),
                         fontSize: 13,
@@ -484,16 +512,19 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
                     if (!_isInitializing) ...[
                       const SizedBox(width: 8),
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 6,
+                        ),
                         decoration: BoxDecoration(
-                          color:        _kBlue,
+                          color: _kBlue,
                           borderRadius: BorderRadius.circular(20),
                         ),
                         child: Text(
                           '${_etaMinutes == 0 ? '<1' : _etaMinutes} menit',
                           style: const TextStyle(
-                            color:      Colors.white,
-                            fontSize:   12,
+                            color: Colors.white,
+                            fontSize: 12,
                             fontWeight: FontWeight.bold,
                           ),
                         ),
@@ -519,7 +550,7 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
   Widget _buildWaitingIllustration() {
     return Container(
       height: 260,
-      width:  double.infinity,
+      width: double.infinity,
       color: Colors.white,
       child: Center(
         child: Container(
@@ -528,17 +559,10 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
           decoration: BoxDecoration(
             shape: BoxShape.circle,
             color: const Color(0xFFF0F7FF),
-            border: Border.all(
-              color: _kBlue.withValues(alpha: 0.3),
-              width: 3,
-            ),
+            border: Border.all(color: _kBlue.withValues(alpha: 0.3), width: 3),
           ),
           child: const Center(
-            child: Icon(
-              Icons.hourglass_top_rounded,
-              color: _kBlue,
-              size: 58,
-            ),
+            child: Icon(Icons.hourglass_top_rounded, color: _kBlue, size: 58),
           ),
         ),
       ),
@@ -549,7 +573,7 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
   Widget _buildCancelledIllustration() {
     return Container(
       height: 260,
-      width:  double.infinity,
+      width: double.infinity,
       color: Colors.white,
       child: Center(
         child: Container(
@@ -584,7 +608,7 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
           children: [
             // Foto profil pengemudi
             Container(
-              width:  48,
+              width: 48,
               height: 48,
               decoration: const BoxDecoration(
                 color: Color(0xFFE8F4FD),
@@ -602,18 +626,15 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
                   Text(
                     userName,
                     style: const TextStyle(
-                      fontSize:   15,
+                      fontSize: 15,
                       fontWeight: FontWeight.bold,
-                      color:      Color(0xFF1A1A1A),
+                      color: Color(0xFF1A1A1A),
                     ),
                   ),
                   const SizedBox(height: 2),
                   Text(
                     vehicleType,
-                    style: TextStyle(
-                      fontSize: 13,
-                      color:    Colors.grey.shade600,
-                    ),
+                    style: TextStyle(fontSize: 13, color: Colors.grey.shade600),
                   ),
                 ],
               ),
@@ -648,7 +669,11 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
                     width: 20,
                     child: Column(
                       children: [
-                        const Icon(Icons.home_outlined, color: _kBlue, size: 20),
+                        const Icon(
+                          Icons.home_outlined,
+                          color: _kBlue,
+                          size: 20,
+                        ),
                         const SizedBox(height: 4),
                         Expanded(
                           child: Container(
@@ -669,15 +694,18 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
                         children: [
                           const Text(
                             'Alamat Penjemputan',
-                            style: TextStyle(fontSize: 11, color: Color(0xFFAAAAAA)),
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: Color(0xFFAAAAAA),
+                            ),
                           ),
                           const SizedBox(height: 2),
                           Text(
                             pickupAddress,
                             style: const TextStyle(
-                              fontSize:   13,
+                              fontSize: 13,
                               fontWeight: FontWeight.w600,
-                              color:      Color(0xFF1A1A1A),
+                              color: Color(0xFF1A1A1A),
                             ),
                           ),
                         ],
@@ -701,22 +729,28 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
                     children: [
                       const Text(
                         'Tujuan Pengantaran',
-                        style: TextStyle(fontSize: 11, color: Color(0xFFAAAAAA)),
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: Color(0xFFAAAAAA),
+                        ),
                       ),
                       const SizedBox(height: 2),
                       Text(
                         _tpsName,
                         style: const TextStyle(
-                          fontSize:   13,
+                          fontSize: 13,
                           fontWeight: FontWeight.w600,
-                          color:      Color(0xFF1A1A1A),
+                          color: Color(0xFF1A1A1A),
                         ),
                       ),
                       if (_tpsAddress.isNotEmpty) ...[
                         const SizedBox(height: 2),
                         Text(
                           _tpsAddress,
-                          style: TextStyle(fontSize: 12, color: Colors.grey.shade500),
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: Colors.grey.shade500,
+                          ),
                         ),
                       ],
                     ],
@@ -737,20 +771,27 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         child: Row(
           children: [
-            const Icon(Icons.account_balance_wallet_outlined, color: _kBlue, size: 20),
+            const Icon(
+              Icons.account_balance_wallet_outlined,
+              color: _kBlue,
+              size: 20,
+            ),
             const SizedBox(width: 10),
             Expanded(
               child: Text(
                 method,
-                style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
+                style: const TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w500,
+                ),
               ),
             ),
             Text(
               _formatRupiah(price),
               style: const TextStyle(
-                fontSize:   14,
+                fontSize: 14,
                 fontWeight: FontWeight.w600,
-                color:      Color(0xFF1A1A1A),
+                color: Color(0xFF1A1A1A),
               ),
             ),
           ],
@@ -771,18 +812,21 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
             const Text(
               'Jenis Sampah',
               style: TextStyle(
-                fontSize:   14,
+                fontSize: 14,
                 fontWeight: FontWeight.bold,
-                color:      Color(0xFF1A1A1A),
+                color: Color(0xFF1A1A1A),
               ),
             ),
             const SizedBox(height: 10),
             if (items.isEmpty)
-              Text('-', style: TextStyle(fontSize: 13, color: Colors.grey.shade600))
+              Text(
+                '-',
+                style: TextStyle(fontSize: 13, color: Colors.grey.shade600),
+              )
             else
               ...items.map((item) {
-                final cat  = (item['category'] as String?) ?? '-';
-                final size = (item['size']     as String?) ?? '';
+                final cat = (item['category'] as String?) ?? '-';
+                final size = (item['size'] as String?) ?? '';
                 return Padding(
                   padding: const EdgeInsets.only(bottom: 4),
                   child: Row(
@@ -793,7 +837,10 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
                       ],
                       Text(
                         '$cat — $size',
-                        style: const TextStyle(fontSize: 13, color: Color(0xFF3A3A3A)),
+                        style: const TextStyle(
+                          fontSize: 13,
+                          color: Color(0xFF3A3A3A),
+                        ),
                       ),
                     ],
                   ),
@@ -816,9 +863,9 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
             const Text(
               'Ringkasan Biaya',
               style: TextStyle(
-                fontSize:   14,
+                fontSize: 14,
                 fontWeight: FontWeight.bold,
-                color:      Color(0xFF1A1A1A),
+                color: Color(0xFF1A1A1A),
               ),
             ),
             const SizedBox(height: 12),
@@ -836,9 +883,12 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
     int totalRewardCoins = 0;
     for (var item in items) {
       final size = item['size'] as String?;
-      if (size == 'Kecil' || size == 'Ringan') totalRewardCoins += 10;
-      else if (size == 'Sedang') totalRewardCoins += 20;
-      else if (size == 'Besar' || size == 'Berat') totalRewardCoins += 30;
+      if (size == 'Kecil' || size == 'Ringan')
+        totalRewardCoins += 10;
+      else if (size == 'Sedang')
+        totalRewardCoins += 20;
+      else if (size == 'Besar' || size == 'Berat')
+        totalRewardCoins += 30;
     }
 
     return _buildCard(
@@ -892,7 +942,7 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
 
   // Card kode pesanan.
   Widget _buildOrderCodeCard(String shortId, Map<String, dynamic> data) {
-    final ts          = data['created_at'] as Timestamp?;
+    final ts = data['created_at'] as Timestamp?;
     final createdDate = ts != null ? _formatTimestamp(ts.toDate()) : '-';
 
     return _buildCard(
@@ -906,10 +956,10 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
                 Text(
                   shortId,
                   style: const TextStyle(
-                    fontSize:      14,
-                    fontWeight:    FontWeight.w700,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
                     letterSpacing: 1,
-                    color:         Color(0xFF1A1A1A),
+                    color: Color(0xFF1A1A1A),
                   ),
                 ),
                 const SizedBox(width: 8),
@@ -920,7 +970,11 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
                       const SnackBar(content: Text('ID pesanan disalin')),
                     );
                   },
-                  child: Icon(Icons.copy_outlined, size: 16, color: Colors.grey.shade500),
+                  child: Icon(
+                    Icons.copy_outlined,
+                    size: 16,
+                    color: Colors.grey.shade500,
+                  ),
                 ),
               ],
             ),
@@ -946,9 +1000,9 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
             const Text(
               'Butuh bantuan?',
               style: TextStyle(
-                fontSize:   14,
+                fontSize: 14,
                 fontWeight: FontWeight.bold,
-                color:      Color(0xFF1A1A1A),
+                color: Color(0xFF1A1A1A),
               ),
             ),
             const SizedBox(height: 4),
@@ -962,14 +1016,22 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
                 onPressed: () {
                   // TODO: navigasi ke halaman bantuan saat fitur FAQ selesai.
                 },
-                icon:  const Icon(Icons.headset_mic_outlined, size: 16),
+                icon: const Icon(Icons.headset_mic_outlined, size: 16),
                 label: const Text('Buka Pusat Bantuan'),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: _kBlue,
                   foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                  textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 10,
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  textStyle: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
             ),
@@ -990,10 +1052,7 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
         ),
         child: const Text(
           'Batalkan Penjemputan',
-          style: TextStyle(
-            fontSize: 14,
-            fontWeight: FontWeight.w600,
-          ),
+          style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
         ),
       ),
     );
@@ -1013,7 +1072,13 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
           ),
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('Ya, Batalkan', style: TextStyle(color: Color(0xFFE57373), fontWeight: FontWeight.bold)),
+            child: const Text(
+              'Ya, Batalkan',
+              style: TextStyle(
+                color: Color(0xFFE57373),
+                fontWeight: FontWeight.bold,
+              ),
+            ),
           ),
         ],
       ),
@@ -1028,7 +1093,7 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
             .collection('pickup_requests')
             .doc(widget.requestId)
             .update({'status': 'cancelled'});
-            
+
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(content: Text('Penjemputan berhasil dibatalkan.')),
@@ -1036,9 +1101,9 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
         }
       } catch (e) {
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Gagal membatalkan: $e')),
-          );
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(SnackBar(content: Text('Gagal membatalkan: $e')));
         }
       }
     }
@@ -1049,14 +1114,14 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
     return Container(
       width: double.infinity,
       decoration: BoxDecoration(
-        color:        Colors.white,
+        color: Colors.white,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: const Color(0xFFE8E8E8)),
         boxShadow: [
           BoxShadow(
-            color:      Colors.black.withValues(alpha: 0.04),
+            color: Colors.black.withValues(alpha: 0.04),
             blurRadius: 6,
-            offset:     const Offset(0, 2),
+            offset: const Offset(0, 2),
           ),
         ],
       ),
@@ -1069,10 +1134,10 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
     return GestureDetector(
       onTap: onTap,
       child: Container(
-        width:  36,
+        width: 36,
         height: 36,
         decoration: BoxDecoration(
-          color:  const Color(0xFFE8F4FD),
+          color: const Color(0xFFE8F4FD),
           shape: BoxShape.circle,
         ),
         child: Icon(icon, color: _kBlue, size: 18),
@@ -1088,17 +1153,17 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
         Text(
           label,
           style: TextStyle(
-            fontSize:   13,
+            fontSize: 13,
             fontWeight: bold ? FontWeight.bold : FontWeight.normal,
-            color:      const Color(0xFF3A3A3A),
+            color: const Color(0xFF3A3A3A),
           ),
         ),
         Text(
           _formatRupiah(amount),
           style: TextStyle(
-            fontSize:   13,
+            fontSize: 13,
             fontWeight: bold ? FontWeight.bold : FontWeight.w500,
-            color:      const Color(0xFF1A1A1A),
+            color: const Color(0xFF1A1A1A),
           ),
         ),
       ],
@@ -1107,8 +1172,8 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
 
   // Format harga ke Rp10.000.
   String _formatRupiah(int price) {
-    final s      = price.toString();
-    final buf    = StringBuffer('Rp');
+    final s = price.toString();
+    final buf = StringBuffer('Rp');
     final offset = s.length % 3;
     for (int i = 0; i < s.length; i++) {
       if (i != 0 && (i - offset) % 3 == 0) buf.write('.');
@@ -1119,8 +1184,20 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
 
   // Format timestamp ke "Hari, DD MMM YYYY HH:MM".
   String _formatTimestamp(DateTime dt) {
-    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun',
-                    'Jul', 'Agt', 'Sep', 'Okt', 'Nov', 'Des'];
+    const months = [
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'Mei',
+      'Jun',
+      'Jul',
+      'Agt',
+      'Sep',
+      'Okt',
+      'Nov',
+      'Des',
+    ];
     return '${dt.day} ${months[dt.month - 1]} ${dt.year}, '
         '${dt.hour.toString().padLeft(2, '0')}:${dt.minute.toString().padLeft(2, '0')}';
   }

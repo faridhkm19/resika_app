@@ -7,7 +7,38 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'help_center_screen.dart';
+import 'my_vouchers_screen.dart';
 import 'personal_info_screen.dart';
+
+// Logika Level Daur Ulang
+int _getLevel(int total) {
+  if (total >= 21) return 5;
+  if (total >= 16) return 4;
+  if (total >= 11) return 3;
+  if (total >= 6)  return 2;
+  return 1;
+}
+
+String _getPlantEmoji(int level) {
+  switch (level) {
+    case 5:  return '🌳';
+    case 4:  return '🌲';
+    case 3:  return '🪴';
+    case 2:  return '🌿';
+    default: return '🌱';
+  }
+}
+
+String _getPlantStage(int level) {
+  switch (level) {
+    case 5:  return 'Pohon Penuh';
+    case 4:  return 'Tanaman Dewasa';
+    case 3:  return 'Tanaman Muda';
+    case 2:  return 'Tunas Muncul';
+    default: return 'Biji Ditanam';
+  }
+}
 
 // Warna dasar antarmuka
 const Color _kBlue  = Color(0xFF5DA1D2);
@@ -505,6 +536,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final displayName =
         (fullName != null && fullName.isNotEmpty) ? fullName : 'Pengguna';
 
+    // Kalkulasi Level
+    final breakdown = (_userData?['recycling_breakdown'] as Map<String, dynamic>?) ?? {};
+    final total = breakdown.values.fold<int>(
+      0, (sum, v) => sum + ((v as num?)?.toInt() ?? 0),
+    );
+    final level = _getLevel(total);
+
     return Column(
       children: [
         // Foto profil dengan overlay tombol edit
@@ -598,6 +636,74 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   letterSpacing: 0.1,
                 ),
               ),
+
+        const SizedBox(height: 20),
+
+        // Kartu Level Pengguna
+        if (!_isFetching)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  colors: [_kBlue, _kGreen],
+                  begin: Alignment.centerLeft,
+                  end: Alignment.centerRight,
+                ),
+                borderRadius: BorderRadius.circular(16),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.08),
+                    blurRadius: 10,
+                    offset: const Offset(0, 4),
+                  ),
+                ],
+              ),
+              child: Row(
+                children: [
+                  Container(
+                    width: 44,
+                    height: 44,
+                    decoration: const BoxDecoration(
+                      color: Colors.white,
+                      shape: BoxShape.circle,
+                    ),
+                    child: Center(
+                      child: Text(
+                        _getPlantEmoji(level),
+                        style: const TextStyle(fontSize: 22),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Level $level: ${_getPlantStage(level)}',
+                          style: const TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.bold,
+                            color: Colors.white,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          '$total Barang Didaur Ulang',
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: Colors.white70,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
       ],
     );
   }
@@ -623,12 +729,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
       _ProfileMenuItem(
         icon: Icons.discount_outlined,
         label: 'Voucher Saya',
-        onTap: () => _showComingSoon('Voucher Saya'),
+        onTap: () => Navigator.of(context).push(
+          MaterialPageRoute(builder: (_) => const MyVouchersScreen()),
+        ),
       ),
       _ProfileMenuItem(
         icon: Icons.help_outline_rounded,
         label: 'Pusat Bantuan',
-        onTap: () => _showComingSoon('Pusat Bantuan'),
+        onTap: () => Navigator.of(context).push(
+          MaterialPageRoute(builder: (_) => const HelpCenterScreen()),
+        ),
       ),
       _ProfileMenuItem(
         icon: Icons.settings_outlined,

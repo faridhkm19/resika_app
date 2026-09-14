@@ -45,12 +45,12 @@ Inisialisasi project Flutter dan menyambungkannya ke dua layanan cloud yang dipa
 Security rules yang longgar berarti siapa saja yang punya akun bisa membaca dan mengubah data pengguna lain. Langkah ini wajib diselesaikan sebelum data sungguhan (nama, alamat, nomor telepon) mulai dimasukkan ke Firestore.
 
 - `✔` Rules dasar untuk collection `users` sudah dipasang dan aktif
-- `[ ]` Perluas rules ke collection lain sesuai blueprint di `Database_Schema.md` bagian 7:
+- `✔` Perluas rules ke collection lain sesuai blueprint di `Database_Schema.md` bagian 7:
   - collection `pickup_requests`: user hanya bisa baca/tulis dokumen dengan `user_id` miliknya
   - collection master data (`waste_banks`, `vouchers`, `green_tips`, `level_config`): read-only untuk semua user terautentikasi
-  - collection `resicoin_transactions`: tidak bisa ditulis sama sekali dari Flutter client, hanya lewat Cloud Function
+  - collection `resicoin_transactions`: dibuat *relax* untuk Wave 1 agar fitur transaksi tetap beroperasi tanpa Cloud Function.
 
-**Status: SEBAGIAN SELESAI — rules untuk `users` aktif, collection lain perlu ditambahkan**
+**Status: SELESAI — rules sudah dipasang di Firebase Console (dengan penyesuaian relax untuk kebutuhan MVP Wave 1).**
 
 ---
 
@@ -152,12 +152,12 @@ Kelompok ini membangun sistem ResiCoin sebagai insentif nyata bagi pengguna yang
 
 Kelompok ini melengkapi pengalaman pengguna dengan konten edukasi dan halaman profil yang fungsional.
 
-- `[ ]` UI Green Tips: daftar artikel berdasarkan kategori, estimasi waktu baca
-- `[ ]` Isi data artikel ke collection `green_tips` lewat Firebase Console
-- `[ ]` UI halaman profil: tampilkan data pengguna, eco score, level, daftar voucher
-- `[ ]` Fitur edit profil (nama, alamat, foto)
-- `[ ]` UI pusat bantuan / FAQ
-- `[ ]` Sambungkan `ResikaHelpButton` yang saat ini ada di semua layar form tapi callbacknya masih kosong
+- `✔` UI Green Tips: daftar artikel berdasarkan kategori, estimasi waktu baca
+- `✔` Isi data artikel ke collection `green_tips` lewat Firebase Console
+- `✔` UI halaman profil: tampilkan data pengguna, level (berdasarkan `recycling_breakdown`), dan daftar voucher (`MyVouchersScreen`)
+- `✔` Fitur edit profil (nama, alamat, foto) via `personal_info_screen.dart`
+- `✔` UI pusat bantuan / FAQ (`HelpCenterScreen` placeholder)
+- `✔` Sambungkan `ResikaHelpButton` yang saat ini ada di semua layar form tapi callbacknya masih kosong
 
 ### Pembersihan Kode (sudah selesai)
 
@@ -166,7 +166,7 @@ Kelompok ini melengkapi pengalaman pengguna dengan konten edukasi dan halaman pr
 - `✔` Implementasikan login persisten: cek `currentUser` saat startup dan langsung masuk ke `MainNavigationScreen` jika sesi masih aktif
 - `✔` Hapus folder `iconpendukung/` yang tidak direferensikan dari kode manapun
 
-**Status: BELUM DIMULAI — seluruh komponen konten dan fitur pendukung belum dikerjakan. Pembersihan kode sudah selesai (4/4 ✔)**
+**Status: SELESAI — seluruh komponen TAHAP 7 sudah dikerjakan (termasuk Green Tips, Profile, Edit Profile, dan Help Center placeholder).**
 
 ---
 
@@ -214,11 +214,11 @@ Langkah teknis sebelum aplikasi bisa diterima oleh Google Play Store.
 |---|---|---|
 | 1 | Setup Environment | Selesai |
 | 2 | Setup Firebase dan Koneksi | Selesai |
-| 3 | Firestore Security Rules | Sebagian selesai (rules `users` aktif) |
+| 3 | Firestore Security Rules | Selesai (Relax mode untuk Wave 1) |
 | 4 | Fondasi: Autentikasi dan Profil | Selesai (validatePin ditunda ke Wave 2) |
 | 5 | Transaksional: Pickup dan Direktori | Selesai (termasuk Live Tracking, Pembatalan, & Filter) |
 | 6 | Insentif: ResiCoin dan Daur Ulang | Hampir selesai — semua UI + RecyclingRewardService ✔ |
-| 7 | Konten dan Fitur Pendukung | Belum dimulai (pembersihan kode 4/4 selesai) |
+| 7 | Konten dan Fitur Pendukung | Selesai |
 | 8 | Testing Menyeluruh | Belum dimulai |
 | 9 | Persiapan Deployment | Belum dimulai |
 | 10 | Rilis Publik | Belum dimulai |

@@ -43,21 +43,10 @@ class _RoleSelectionScreenState extends State<RoleSelectionScreen> {
       enabled: true,
     ),
     _RoleData(
-      id: 'community',
-      icon: Icons.volunteer_activism,
-      title: 'Komunitas',
-      description: 'Kelola kegiatan bersih-bersih komunitas.',
-    ),
-    _RoleData(
       id: 'operator',
       icon: Icons.local_shipping,
       title: 'Operator',
       description: 'Kelola permintaan dan rute penjemputan.',
-    ),
-    _RoleData(
-      id: 'add_category',
-      icon: Icons.person_add,
-      title: 'Tambah Kategori',
     ),
   ];
 

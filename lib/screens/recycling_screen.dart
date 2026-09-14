@@ -11,7 +11,7 @@ import 'recycling_report_screen.dart';
 import '../services/recycling_reward_service.dart';
 
 // Warna utama halaman
-const Color _kBlue  = Color(0xFF5DA1D2);
+const Color _kBlue = Color(0xFF5DA1D2);
 const Color _kGreen = Color(0xFF66B054);
 
 // Target barang daur ulang
@@ -22,29 +22,39 @@ int _getLevel(int total) {
   if (total >= 21) return 5;
   if (total >= 16) return 4;
   if (total >= 11) return 3;
-  if (total >= 6)  return 2;
+  if (total >= 6) return 2;
   return 1;
 }
 
 /// Batas awal item level
 int _getLevelStart(int level) {
   switch (level) {
-    case 2:  return 5;
-    case 3:  return 10;
-    case 4:  return 15;
-    case 5:  return 20;
-    default: return 0;
+    case 2:
+      return 5;
+    case 3:
+      return 10;
+    case 4:
+      return 15;
+    case 5:
+      return 20;
+    default:
+      return 0;
   }
 }
 
 /// Target item per level
 int _getLevelTarget(int level) {
   switch (level) {
-    case 1:  return 5;
-    case 2:  return 10;
-    case 3:  return 15;
-    case 4:  return 20;
-    default: return _kLevel5Target; // Level 5 = sudah max
+    case 1:
+      return 5;
+    case 2:
+      return 10;
+    case 3:
+      return 15;
+    case 4:
+      return 20;
+    default:
+      return _kLevel5Target; // Level 5 = sudah max
   }
 }
 
@@ -59,34 +69,69 @@ double _getLevelProgress(int total, int level) {
 /// Emoji tanaman per level
 String _getPlantEmoji(int level) {
   switch (level) {
-    case 5:  return '🌳';
-    case 4:  return '🌲';
-    case 3:  return '🪴';
-    case 2:  return '🌿';
-    default: return '🌱';
+    case 5:
+      return '🌳';
+    case 4:
+      return '🌲';
+    case 3:
+      return '🪴';
+    case 2:
+      return '🌿';
+    default:
+      return '🌱';
   }
 }
 
 /// Status tanaman per level
 String _getPlantStage(int level) {
   switch (level) {
-    case 5:  return 'Pohon Penuh';
-    case 4:  return 'Tanaman Dewasa';
-    case 3:  return 'Tanaman Muda';
-    case 2:  return 'Tunas Muncul';
-    default: return 'Biji Ditanam';
+    case 5:
+      return 'Pohon Penuh';
+    case 4:
+      return 'Tanaman Dewasa';
+    case 3:
+      return 'Tanaman Muda';
+    case 2:
+      return 'Tunas Muncul';
+    default:
+      return 'Biji Ditanam';
   }
 }
 
 /// Kategori daur ulang
 const List<Map<String, dynamic>> _kBreakdownCategories = [
-  {'key': 'plastic',    'keyAlt': 'Plastic',    'label': 'Plastik',    'icon': Icons.local_drink},
-  {'key': 'paper',      'keyAlt': 'Paper',       'label': 'Kertas',     'icon': Icons.description},
-  {'key': 'cardboard',  'keyAlt': 'Cardboard',   'label': 'Kardus',     'icon': Icons.inventory_2},
-  {'key': 'glass',      'keyAlt': 'Glass',       'label': 'Kaca',       'icon': Icons.wine_bar},
-  {'key': 'metal',      'keyAlt': 'Metal',       'label': 'Logam',      'icon': Icons.hardware},
-  {'key': 'electronic', 'keyAlt': 'Electronic',  'label': 'Elektronik', 'icon': Icons.electrical_services},
-  {'key': 'textile',    'keyAlt': 'Textile',     'label': 'Tekstil',    'icon': Icons.checkroom},
+  {
+    'key': 'plastic',
+    'keyAlt': 'Plastic',
+    'label': 'Plastik',
+    'icon': Icons.local_drink,
+  },
+  {
+    'key': 'paper',
+    'keyAlt': 'Paper',
+    'label': 'Kertas',
+    'icon': Icons.description,
+  },
+  {
+    'key': 'cardboard',
+    'keyAlt': 'Cardboard',
+    'label': 'Kardus',
+    'icon': Icons.inventory_2,
+  },
+  {'key': 'glass', 'keyAlt': 'Glass', 'label': 'Kaca', 'icon': Icons.wine_bar},
+  {'key': 'metal', 'keyAlt': 'Metal', 'label': 'Logam', 'icon': Icons.hardware},
+  {
+    'key': 'electronic',
+    'keyAlt': 'Electronic',
+    'label': 'Elektronik',
+    'icon': Icons.electrical_services,
+  },
+  {
+    'key': 'textile',
+    'keyAlt': 'Textile',
+    'label': 'Tekstil',
+    'icon': Icons.checkroom,
+  },
 ];
 
 /// Halaman utama daur ulang
@@ -117,23 +162,20 @@ class _RecyclingScreenState extends State<RecyclingScreen> {
                 Padding(
                   padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
                   child: ResikaPageHeader(
-                    title        : 'Daur Ulang',
+                    title: 'Daur Ulang',
                     onBackPressed: () => Navigator.of(context).pop(),
                   ),
                 ),
                 Expanded(
                   child: IndexedStack(
-                    index   : _currentTabIndex,
+                    index: _currentTabIndex,
                     children: const [_MyStatsTab(), _HistoryTab()],
                   ),
                 ),
               ],
             ),
           ),
-          Positioned(
-            bottom: 0, left: 0, right: 0,
-            child : _buildBottomNavBar(),
-          ),
+          Positioned(bottom: 0, left: 0, right: 0, child: _buildBottomNavBar()),
         ],
       ),
     );
@@ -143,19 +185,19 @@ class _RecyclingScreenState extends State<RecyclingScreen> {
     final safeBottom = MediaQuery.of(context).padding.bottom;
     return Stack(
       clipBehavior: Clip.none,
-      alignment   : Alignment.topCenter,
-      children    : [
+      alignment: Alignment.topCenter,
+      children: [
         // ── Gradient bar dengan notch semicircle dipotong via ClipPath ──────
         // Path.combine(difference) memotong lingkaran dari persegi panjang bar
         // secara tepat dan smooth tanpa artefak rendering.
         ClipPath(
           clipper: _SemicircleNotchClipper(_kNotchR),
-          child  : Container(
+          child: Container(
             decoration: const BoxDecoration(
               gradient: LinearGradient(
                 colors: [_kGreen, _kBlue],
-                begin : Alignment.centerLeft,
-                end   : Alignment.centerRight,
+                begin: Alignment.centerLeft,
+                end: Alignment.centerRight,
               ),
             ),
             child: Column(
@@ -163,9 +205,13 @@ class _RecyclingScreenState extends State<RecyclingScreen> {
               children: [
                 SizedBox(
                   height: 64,
-                  child : Row(
+                  child: Row(
                     children: [
-                      _buildTabItem(0, Icons.insert_chart_outlined_rounded, 'Statistik'),
+                      _buildTabItem(
+                        0,
+                        Icons.insert_chart_outlined_rounded,
+                        'Statistik',
+                      ),
                       // Ruang untuk notch — lebarnya = diameter notch + margin
                       SizedBox(width: _kNotchR * 2 + 8),
                       _buildTabItem(1, Icons.history_rounded, 'Riwayat'),
@@ -179,32 +225,38 @@ class _RecyclingScreenState extends State<RecyclingScreen> {
         ),
         // ── FAB kamera, posisi center tepat di tengah notch ─────────────────
         Positioned(
-          top  : -30.0,
+          top: -30.0,
           child: GestureDetector(
             onTap: _openCamera,
             child: Container(
-              width : 60, height: 60,
+              width: 60,
+              height: 60,
               decoration: const BoxDecoration(
                 gradient: LinearGradient(
                   colors: [_kGreen, _kBlue],
-                  begin : Alignment.centerLeft,
-                  end   : Alignment.centerRight,
+                  begin: Alignment.centerLeft,
+                  end: Alignment.centerRight,
                 ),
                 shape: BoxShape.circle,
               ),
               child: _isCameraLoading
                   ? const SizedBox(
-                      width: 24, height: 24,
+                      width: 24,
+                      height: 24,
                       child: CircularProgressIndicator(
-                        color      : Colors.white,
+                        color: Colors.white,
                         strokeWidth: 2.5,
                       ),
                     )
-                  : const Icon(Icons.add_a_photo_outlined, color: Colors.white, size: 26),
+                  : const Icon(
+                      Icons.add_a_photo_outlined,
+                      color: Colors.white,
+                      size: 26,
+                    ),
             ),
           ),
         ),
-      ],   // end Stack children
+      ], // end Stack children
     );
   }
 
@@ -214,7 +266,7 @@ class _RecyclingScreenState extends State<RecyclingScreen> {
     setState(() => _isCameraLoading = true);
     try {
       final XFile? file = await ImagePicker().pickImage(
-        source      : ImageSource.camera,
+        source: ImageSource.camera,
         imageQuality: 85,
       );
       if (file == null || !mounted) return;
@@ -232,19 +284,23 @@ class _RecyclingScreenState extends State<RecyclingScreen> {
     final isActive = _currentTabIndex == index;
     return Expanded(
       child: GestureDetector(
-        onTap    : () => setState(() => _currentTabIndex = index),
-        behavior : HitTestBehavior.opaque,
-        child    : Column(
+        onTap: () => setState(() => _currentTabIndex = index),
+        behavior: HitTestBehavior.opaque,
+        child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(icon, size: 22, color: isActive ? Colors.white : Colors.white54),
+            Icon(
+              icon,
+              size: 22,
+              color: isActive ? Colors.white : Colors.white54,
+            ),
             const SizedBox(height: 4),
             Text(
               label,
               style: TextStyle(
-                fontSize  : 10,
+                fontSize: 10,
                 fontWeight: isActive ? FontWeight.w600 : FontWeight.w400,
-                color     : isActive ? Colors.white : Colors.white54,
+                color: isActive ? Colors.white : Colors.white54,
               ),
             ),
           ],
@@ -253,7 +309,6 @@ class _RecyclingScreenState extends State<RecyclingScreen> {
     );
   }
 }
-
 
 /// Potongan kurva tombol kamera
 class _SemicircleNotchClipper extends CustomClipper<Path> {
@@ -268,16 +323,14 @@ class _SemicircleNotchClipper extends CustomClipper<Path> {
     // Lingkaran penuh berpusat di tepi atas tengah.
     // Hanya setengah bawahnya yang overlap dengan bar → menciptakan notch semicircle.
     final circle = Path()
-      ..addOval(Rect.fromCircle(
-        center: Offset(cx, 0),
-        radius: notchRadius,
-      ));
+      ..addOval(Rect.fromCircle(center: Offset(cx, 0), radius: notchRadius));
     // Kurangkan area lingkaran dari persegi → notch bersih
     return Path.combine(PathOperation.difference, barRect, circle);
   }
 
   @override
-  bool shouldReclip(_SemicircleNotchClipper old) => old.notchRadius != notchRadius;
+  bool shouldReclip(_SemicircleNotchClipper old) =>
+      old.notchRadius != notchRadius;
 }
 
 /// Tab statistik daur ulang
@@ -289,12 +342,18 @@ class _MyStatsTab extends StatelessWidget {
     final uid = FirebaseAuth.instance.currentUser?.uid;
     if (uid == null) {
       return const Center(
-        child: Text('Pengguna tidak ditemukan.', style: TextStyle(color: Color(0xFF888888))),
+        child: Text(
+          'Pengguna tidak ditemukan.',
+          style: TextStyle(color: Color(0xFF888888)),
+        ),
       );
     }
 
     return StreamBuilder<DocumentSnapshot>(
-      stream : FirebaseFirestore.instance.collection('users').doc(uid).snapshots(),
+      stream: FirebaseFirestore.instance
+          .collection('users')
+          .doc(uid)
+          .snapshots(),
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
           return const Center(
@@ -302,17 +361,19 @@ class _MyStatsTab extends StatelessWidget {
           );
         }
 
-        final data      = snapshot.data?.data() as Map<String, dynamic>?;
-        final breakdown = (data?['recycling_breakdown'] as Map<String, dynamic>?) ?? {};
+        final data = snapshot.data?.data() as Map<String, dynamic>?;
+        final breakdown =
+            (data?['recycling_breakdown'] as Map<String, dynamic>?) ?? {};
         // Jumlahkan semua nilai dalam breakdown map
-        final total     = breakdown.values.fold<int>(
-          0, (sum, v) => sum + ((v as num?)?.toInt() ?? 0),
+        final total = breakdown.values.fold<int>(
+          0,
+          (sum, v) => sum + ((v as num?)?.toInt() ?? 0),
         );
         final level = _getLevel(total);
 
         return SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(20, 20, 20, 120),
-          child  : Column(
+          child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               // Indikator level tanaman dengan arc progress
@@ -321,7 +382,11 @@ class _MyStatsTab extends StatelessWidget {
 
               const Text(
                 'Barang Didaur Ulang',
-                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: Color(0xFF1A1A1A)),
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                  color: Color(0xFF1A1A1A),
+                ),
               ),
               const SizedBox(height: 12),
 
@@ -339,16 +404,18 @@ class _MyStatsTab extends StatelessWidget {
   List<Widget> _buildBreakdownCards(Map<String, dynamic> breakdown) {
     final result = <Widget>[];
     for (final cat in _kBreakdownCategories) {
-      final key    = cat['key']    as String;
+      final key = cat['key'] as String;
       final keyAlt = cat['keyAlt'] as String;
       // Coba kunci lowercase terlebih dahulu, lalu fallback ke ID capitalized
-      final count  = ((breakdown[key] ?? breakdown[keyAlt] ?? 0) as num).toInt();
+      final count = ((breakdown[key] ?? breakdown[keyAlt] ?? 0) as num).toInt();
       if (count > 0) {
-        result.add(_BreakdownCard(
-          icon : cat['icon']  as IconData,
-          label: cat['label'] as String,
-          count: count,
-        ));
+        result.add(
+          _BreakdownCard(
+            icon: cat['icon'] as IconData,
+            label: cat['label'] as String,
+            count: count,
+          ),
+        );
         result.add(const SizedBox(height: 10));
       }
     }
@@ -371,24 +438,24 @@ class _LevelCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     // Progress arc: relatif terhadap target level saat ini
-    final progress   = _getLevelProgress(total, level);
+    final progress = _getLevelProgress(total, level);
     final isMaxLevel = level >= 5;
     // Teks banner: "total/targetLevel Daur Ulang Diperlukan"
     // Contoh: Level 1 → "0/5", Level 2 → "6/10", Level 5 → pesan max
     final levelTarget = _getLevelTarget(level);
-    final bannerText  = isMaxLevel
+    final bannerText = isMaxLevel
         ? '$total Item Didaur Ulang · Level Maksimal 🎉'
         : '$total/$levelTarget Daur Ulang Diperlukan';
 
     return Container(
-      decoration : BoxDecoration(
-        color       : Colors.white,
+      decoration: BoxDecoration(
+        color: Colors.white,
         borderRadius: BorderRadius.circular(20),
-        boxShadow   : [
+        boxShadow: [
           BoxShadow(
-            color     : Colors.black.withValues(alpha: 0.08),
+            color: Colors.black.withValues(alpha: 0.08),
             blurRadius: 16,
-            offset    : const Offset(0, 4),
+            offset: const Offset(0, 4),
           ),
         ],
       ),
@@ -398,15 +465,16 @@ class _LevelCard extends StatelessWidget {
           // ── Area arc + visual tanaman ───────────────────────────────────
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 32, 20, 24),
-            child  : Center(
+            child: Center(
               child: SizedBox(
-                width : 200, height: 200,
-                child : Stack(
+                width: 200,
+                height: 200,
+                child: Stack(
                   alignment: Alignment.center,
-                  children  : [
+                  children: [
                     // Arc progress indicator
                     CustomPaint(
-                      size   : const Size(200, 200),
+                      size: const Size(200, 200),
                       painter: _ArcPainter(progress: progress),
                     ),
                     // Konten tanaman di tengah arc
@@ -421,14 +489,17 @@ class _LevelCard extends StatelessWidget {
                         Text(
                           'Level $level',
                           style: const TextStyle(
-                            fontSize  : 18,
+                            fontSize: 18,
                             fontWeight: FontWeight.bold,
-                            color     : Color(0xFF1A1A1A),
+                            color: Color(0xFF1A1A1A),
                           ),
                         ),
                         Text(
                           _getPlantStage(level),
-                          style: const TextStyle(fontSize: 11, color: Color(0xFF888888)),
+                          style: const TextStyle(
+                            fontSize: 11,
+                            color: Color(0xFF888888),
+                          ),
                         ),
                       ],
                     ),
@@ -439,22 +510,22 @@ class _LevelCard extends StatelessWidget {
           ),
           // ── Banner progres di bawah kartu ──────────────────────────────
           Container(
-            width      : double.infinity,
-            padding    : const EdgeInsets.symmetric(vertical: 14),
-            decoration : const BoxDecoration(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(vertical: 14),
+            decoration: const BoxDecoration(
               gradient: LinearGradient(
                 colors: [_kBlue, _kGreen],
-                begin : Alignment.centerLeft,
-                end   : Alignment.centerRight,
+                begin: Alignment.centerLeft,
+                end: Alignment.centerRight,
               ),
             ),
             child: Text(
               bannerText,
               textAlign: TextAlign.center,
-              style    : const TextStyle(
-                fontSize  : 13,
+              style: const TextStyle(
+                fontSize: 13,
                 fontWeight: FontWeight.w600,
-                color     : Colors.white,
+                color: Colors.white,
               ),
             ),
           ),
@@ -472,37 +543,43 @@ class _ArcPainter extends CustomPainter {
 
   static const double _startAngle = 135.0 * pi / 180.0; // 135°
   static const double _sweepTotal = 270.0 * pi / 180.0; // 270°
-  static const double _strokeW    = 14.0;
+  static const double _strokeW = 14.0;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final center  = Offset(size.width / 2, size.height / 2);
-    final radius  = size.width / 2 - 18;
+    final center = Offset(size.width / 2, size.height / 2);
+    final radius = size.width / 2 - 18;
     final arcRect = Rect.fromCircle(center: center, radius: radius);
 
     // Latar track abu-abu hijau muda
     canvas.drawArc(
-      arcRect, _startAngle, _sweepTotal, false,
+      arcRect,
+      _startAngle,
+      _sweepTotal,
+      false,
       Paint()
-        ..color      = const Color(0xFFD6EFD8)
-        ..style      = PaintingStyle.stroke
-        ..strokeWidth= _strokeW
-        ..strokeCap  = StrokeCap.round,
+        ..color = const Color(0xFFD6EFD8)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = _strokeW
+        ..strokeCap = StrokeCap.round,
     );
 
     // Progress arc dengan gradient biru → hijau
     if (progress > 0.0) {
       canvas.drawArc(
-        arcRect, _startAngle, _sweepTotal * progress, false,
+        arcRect,
+        _startAngle,
+        _sweepTotal * progress,
+        false,
         Paint()
-          ..shader     = const LinearGradient(
-              colors: [_kBlue, _kGreen],
-              begin : Alignment.topLeft,
-              end   : Alignment.bottomRight,
-            ).createShader(arcRect)
-          ..style      = PaintingStyle.stroke
-          ..strokeWidth= _strokeW
-          ..strokeCap  = StrokeCap.round,
+          ..shader = const LinearGradient(
+            colors: [_kBlue, _kGreen],
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+          ).createShader(arcRect)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = _strokeW
+          ..strokeCap = StrokeCap.round,
       );
     }
   }
@@ -520,22 +597,22 @@ class _BreakdownCard extends StatelessWidget {
   });
 
   final IconData icon;
-  final String   label;
-  final int      count;
+  final String label;
+  final int count;
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding   : const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       decoration: BoxDecoration(
-        color       : Colors.white,
+        color: Colors.white,
         borderRadius: BorderRadius.circular(14),
-        border      : Border.all(color: const Color(0xFFF0F0F0)),
-        boxShadow   : [
+        border: Border.all(color: const Color(0xFFF0F0F0)),
+        boxShadow: [
           BoxShadow(
-            color     : Colors.black.withValues(alpha: 0.04),
+            color: Colors.black.withValues(alpha: 0.04),
             blurRadius: 8,
-            offset    : const Offset(0, 2),
+            offset: const Offset(0, 2),
           ),
         ],
       ),
@@ -543,9 +620,10 @@ class _BreakdownCard extends StatelessWidget {
         children: [
           // Ikon dalam kotak biru muda
           Container(
-            width : 44, height: 44,
+            width: 44,
+            height: 44,
             decoration: BoxDecoration(
-              color       : const Color(0xFFEBF4FB),
+              color: const Color(0xFFEBF4FB),
               borderRadius: BorderRadius.circular(12),
             ),
             child: Icon(icon, size: 22, color: _kBlue),
@@ -556,9 +634,9 @@ class _BreakdownCard extends StatelessWidget {
             child: Text(
               label,
               style: const TextStyle(
-                fontSize  : 14,
+                fontSize: 14,
                 fontWeight: FontWeight.w500,
-                color     : Color(0xFF1A1A1A),
+                color: Color(0xFF1A1A1A),
               ),
             ),
           ),
@@ -566,9 +644,9 @@ class _BreakdownCard extends StatelessWidget {
           Text(
             '$count Kali',
             style: const TextStyle(
-              fontSize  : 13,
+              fontSize: 13,
               fontWeight: FontWeight.w600,
-              color     : Color(0xFF1A1A1A),
+              color: Color(0xFF1A1A1A),
             ),
           ),
         ],
@@ -594,13 +672,21 @@ class _EmptyBreakdownWidget extends StatelessWidget {
             const Text(
               'Belum ada barang didaur ulang',
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Color(0xFF3A3A3A)),
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
+                color: Color(0xFF3A3A3A),
+              ),
             ),
             const SizedBox(height: 6),
             const Text(
               'Tekan tombol kamera di bawah untuk\nmelaporkan kegiatan daur ulang pertamamu.',
               textAlign: TextAlign.center,
-              style    : TextStyle(fontSize: 12, height: 1.5, color: Color(0xFF888888)),
+              style: TextStyle(
+                fontSize: 12,
+                height: 1.5,
+                color: Color(0xFF888888),
+              ),
             ),
           ],
         ),
@@ -624,50 +710,66 @@ class _HistoryTabState extends State<_HistoryTab> {
 
   String _statusLabel(String status) {
     switch (status) {
-      case 'approved': return 'Disetujui';
-      case 'rejected': return 'Ditolak';
-      default:         return 'Menunggu';
+      case 'approved':
+        return 'Disetujui';
+      case 'rejected':
+        return 'Ditolak';
+      default:
+        return 'Menunggu';
     }
   }
 
   Color _statusColor(String status) {
     switch (status) {
-      case 'approved': return const Color(0xFF66B054);
-      case 'rejected': return const Color(0xFFE57373);
-      default:         return const Color(0xFFF9A825); // amber/kuning untuk pending
+      case 'approved':
+        return const Color(0xFF66B054);
+      case 'rejected':
+        return const Color(0xFFE57373);
+      default:
+        return const Color(0xFFF9A825); // amber/kuning untuk pending
     }
   }
 
   String _categoryLabel(String id) {
     const map = {
-      'Plastic'   : 'Plastik',
-      'Paper'     : 'Kertas',
-      'Cardboard' : 'Kardus',
-      'Glass'     : 'Kaca',
-      'Metal'     : 'Logam',
+      'Plastic': 'Plastik',
+      'Paper': 'Kertas',
+      'Cardboard': 'Kardus',
+      'Glass': 'Kaca',
+      'Metal': 'Logam',
       'Electronic': 'Elektronik',
-      'Textile'   : 'Tekstil',
+      'Textile': 'Tekstil',
     };
     return map[id] ?? id;
   }
 
   IconData _categoryIcon(String id) {
     const map = {
-      'Plastic'   : Icons.local_drink,
-      'Paper'     : Icons.description,
-      'Cardboard' : Icons.inventory_2,
-      'Glass'     : Icons.wine_bar,
-      'Metal'     : Icons.hardware,
+      'Plastic': Icons.local_drink,
+      'Paper': Icons.description,
+      'Cardboard': Icons.inventory_2,
+      'Glass': Icons.wine_bar,
+      'Metal': Icons.hardware,
       'Electronic': Icons.electrical_services,
-      'Textile'   : Icons.checkroom,
+      'Textile': Icons.checkroom,
     };
     return map[id] ?? Icons.recycling;
   }
 
   String _formatDate(DateTime dt) {
     const months = [
-      'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun',
-      'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des',
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'Mei',
+      'Jun',
+      'Jul',
+      'Agu',
+      'Sep',
+      'Okt',
+      'Nov',
+      'Des',
     ];
     return '${dt.day} ${months[dt.month - 1]} ${dt.year}';
   }
@@ -680,7 +782,7 @@ class _HistoryTabState extends State<_HistoryTab> {
     }
 
     return StreamBuilder<QuerySnapshot>(
-      stream : FirebaseFirestore.instance
+      stream: FirebaseFirestore.instance
           .collection('recycling_reports')
           .where('user_id', isEqualTo: uid)
           .snapshots(),
@@ -696,8 +798,10 @@ class _HistoryTabState extends State<_HistoryTab> {
 
         // Urutkan submitted_at descending di memory — menghindari composite index
         docs.sort((a, b) {
-          final aTime = (a.data() as Map<String, dynamic>)['submitted_at'] as Timestamp?;
-          final bTime = (b.data() as Map<String, dynamic>)['submitted_at'] as Timestamp?;
+          final aTime =
+              (a.data() as Map<String, dynamic>)['submitted_at'] as Timestamp?;
+          final bTime =
+              (b.data() as Map<String, dynamic>)['submitted_at'] as Timestamp?;
           if (aTime == null && bTime == null) return 0;
           if (aTime == null) return 1;
           if (bTime == null) return -1;
@@ -709,15 +813,17 @@ class _HistoryTabState extends State<_HistoryTab> {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (!mounted) return;
           for (final doc in docs) {
-            final d          = doc.data() as Map<String, dynamic>;
-            final status     = d['verification_status'] as String? ?? 'pending';
-            final coinAward  = (d['coin_awarded']       as num?)?.toInt() ?? 0;
-            if (status == 'approved' && coinAward == 0 && !_triggeredIds.contains(doc.id)) {
+            final d = doc.data() as Map<String, dynamic>;
+            final status = d['verification_status'] as String? ?? 'pending';
+            final coinAward = (d['coin_awarded'] as num?)?.toInt() ?? 0;
+            if (status == 'approved' &&
+                coinAward == 0 &&
+                !_triggeredIds.contains(doc.id)) {
               _triggeredIds.add(doc.id);
               RecyclingRewardService.processApproval(
-                reportId : doc.id,
-                userId   : d['user_id']       as String? ?? '',
-                category : d['item_category'] as String? ?? '',
+                reportId: doc.id,
+                userId: d['user_id'] as String? ?? '',
+                category: d['item_category'] as String? ?? '',
               );
             }
           }
@@ -726,26 +832,26 @@ class _HistoryTabState extends State<_HistoryTab> {
         if (docs.isEmpty) return const _EmptyHistoryWidget();
 
         return ListView.separated(
-          padding         : const EdgeInsets.fromLTRB(20, 16, 20, 120),
-          itemCount       : docs.length,
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 120),
+          itemCount: docs.length,
           separatorBuilder: (_, __) => const SizedBox(height: 10),
-          itemBuilder     : (context, index) {
-            final data        = docs[index].data() as Map<String, dynamic>;
-            final category    = data['item_category']       as String? ?? '';
-            final status      = data['verification_status'] as String? ?? 'pending';
-            final photoUrl    = data['photo_url']           as String?;
-            final ts          = data['submitted_at']        as Timestamp?;
-            final dateStr     = ts != null ? _formatDate(ts.toDate()) : '—';
-            final coinAwarded = (data['coin_awarded']       as num?)?.toInt() ?? 0;
+          itemBuilder: (context, index) {
+            final data = docs[index].data() as Map<String, dynamic>;
+            final category = data['item_category'] as String? ?? '';
+            final status = data['verification_status'] as String? ?? 'pending';
+            final photoUrl = data['photo_url'] as String?;
+            final ts = data['submitted_at'] as Timestamp?;
+            final dateStr = ts != null ? _formatDate(ts.toDate()) : '—';
+            final coinAwarded = (data['coin_awarded'] as num?)?.toInt() ?? 0;
 
             return _HistoryCard(
               categoryLabel: _categoryLabel(category),
-              categoryIcon : _categoryIcon(category),
-              statusLabel  : _statusLabel(status),
-              statusColor  : _statusColor(status),
-              photoUrl     : photoUrl,
-              dateStr      : dateStr,
-              coinAwarded  : coinAwarded,
+              categoryIcon: _categoryIcon(category),
+              statusLabel: _statusLabel(status),
+              statusColor: _statusColor(status),
+              photoUrl: photoUrl,
+              dateStr: dateStr,
+              coinAwarded: coinAwarded,
             );
           },
         );
@@ -766,27 +872,28 @@ class _HistoryCard extends StatelessWidget {
     this.coinAwarded = 0,
   });
 
-  final String   categoryLabel;
+  final String categoryLabel;
   final IconData categoryIcon;
-  final String   statusLabel;
-  final Color    statusColor;
-  final String?  photoUrl;
-  final String   dateStr;
+  final String statusLabel;
+  final Color statusColor;
+  final String? photoUrl;
+  final String dateStr;
+
   /// Jumlah ResiCoin yang diberikan. 0 berarti belum diproses atau ditolak.
-  final int      coinAwarded;
+  final int coinAwarded;
 
   @override
   Widget build(BuildContext context) {
     return Container(
       decoration: BoxDecoration(
-        color       : Colors.white,
+        color: Colors.white,
         borderRadius: BorderRadius.circular(14),
-        border      : Border.all(color: const Color(0xFFF0F0F0)),
-        boxShadow   : [
+        border: Border.all(color: const Color(0xFFF0F0F0)),
+        boxShadow: [
           BoxShadow(
-            color     : Colors.black.withValues(alpha: 0.04),
+            color: Colors.black.withValues(alpha: 0.04),
             blurRadius: 8,
-            offset    : const Offset(0, 2),
+            offset: const Offset(0, 2),
           ),
         ],
       ),
@@ -794,15 +901,17 @@ class _HistoryCard extends StatelessWidget {
         children: [
           // Thumbnail foto atau placeholder
           ClipRRect(
-            borderRadius: const BorderRadius.horizontal(left: Radius.circular(14)),
+            borderRadius: const BorderRadius.horizontal(
+              left: Radius.circular(14),
+            ),
             child: photoUrl != null && photoUrl!.isNotEmpty
                 ? CachedNetworkImage(
-                    imageUrl    : photoUrl!,
-                    width       : 80,
-                    height      : 80,
-                    fit         : BoxFit.cover,
+                    imageUrl: photoUrl!,
+                    width: 80,
+                    height: 80,
+                    fit: BoxFit.cover,
                     // Batasi resolusi decode di memori GPU agar tidak OOM
-                    memCacheWidth : 160,
+                    memCacheWidth: 160,
                     memCacheHeight: 160,
                     fadeInDuration: const Duration(milliseconds: 200),
                     placeholder: (context, url) => _buildShimmer(),
@@ -820,29 +929,36 @@ class _HistoryCard extends StatelessWidget {
                   Text(
                     categoryLabel,
                     style: const TextStyle(
-                      fontSize  : 14,
+                      fontSize: 14,
                       fontWeight: FontWeight.w600,
-                      color     : Color(0xFF1A1A1A),
+                      color: Color(0xFF1A1A1A),
                     ),
                   ),
                   const SizedBox(height: 4),
                   Text(
                     dateStr,
-                    style: const TextStyle(fontSize: 11, color: Color(0xFF888888)),
+                    style: const TextStyle(
+                      fontSize: 11,
+                      color: Color(0xFF888888),
+                    ),
                   ),
                   // Keterangan ResiCoin: hanya tampil saat approved dan sudah diproses
                   if (coinAwarded > 0) ...[
                     const SizedBox(height: 4),
                     Row(
                       children: [
-                        const Icon(Icons.toll_rounded, size: 12, color: _kGreen),
+                        const Icon(
+                          Icons.toll_rounded,
+                          size: 12,
+                          color: _kGreen,
+                        ),
                         const SizedBox(width: 3),
                         Text(
                           '$coinAwarded ResiCoin',
                           style: const TextStyle(
-                            fontSize  : 11,
+                            fontSize: 11,
                             fontWeight: FontWeight.w600,
-                            color     : _kGreen,
+                            color: _kGreen,
                           ),
                         ),
                       ],
@@ -856,17 +972,17 @@ class _HistoryCard extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.only(right: 14),
             child: Container(
-              padding   : const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
               decoration: BoxDecoration(
-                color       : statusColor.withValues(alpha: 0.12),
+                color: statusColor.withValues(alpha: 0.12),
                 borderRadius: BorderRadius.circular(20),
               ),
               child: Text(
                 statusLabel,
                 style: TextStyle(
-                  fontSize  : 11,
+                  fontSize: 11,
                   fontWeight: FontWeight.w600,
-                  color     : statusColor,
+                  color: statusColor,
                 ),
               ),
             ),
@@ -878,9 +994,10 @@ class _HistoryCard extends StatelessWidget {
 
   Widget _buildPlaceholder() {
     return Container(
-      width : 80, height: 80,
-      color : const Color(0xFFEBF4FB),
-      child : Icon(categoryIcon, size: 32, color: _kBlue),
+      width: 80,
+      height: 80,
+      color: const Color(0xFFEBF4FB),
+      child: Icon(categoryIcon, size: 32, color: _kBlue),
     );
   }
 
@@ -901,18 +1018,18 @@ class _ShimmerBox extends StatefulWidget {
 class _ShimmerBoxState extends State<_ShimmerBox>
     with SingleTickerProviderStateMixin {
   late final AnimationController _ctrl;
-  late final Animation<Color?>    _color;
+  late final Animation<Color?> _color;
 
   @override
   void initState() {
     super.initState();
     _ctrl = AnimationController(
-      vsync  : this,
+      vsync: this,
       duration: const Duration(milliseconds: 900),
     )..repeat(reverse: true);
     _color = ColorTween(
       begin: const Color(0xFFCCE4F5),
-      end  : const Color(0xFFEBF4FB),
+      end: const Color(0xFFEBF4FB),
     ).animate(_ctrl);
   }
 
@@ -926,10 +1043,10 @@ class _ShimmerBoxState extends State<_ShimmerBox>
   Widget build(BuildContext context) {
     return AnimatedBuilder(
       animation: _color,
-      builder  : (_, __) => Container(
-        width : widget.width,
+      builder: (_, __) => Container(
+        width: widget.width,
         height: widget.height,
-        color : _color.value ?? const Color(0xFFDDEEF8),
+        color: _color.value ?? const Color(0xFFDDEEF8),
       ),
     );
   }
@@ -949,9 +1066,9 @@ class _EmptyHistoryWidget extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Container(
-              padding   : const EdgeInsets.all(16),
+              padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color       : const Color(0xFFEBF4FB),
+                color: const Color(0xFFEBF4FB),
                 borderRadius: BorderRadius.circular(50),
               ),
               child: const Icon(Icons.history, size: 32, color: _kBlue),
@@ -959,13 +1076,21 @@ class _EmptyHistoryWidget extends StatelessWidget {
             const SizedBox(height: 16),
             const Text(
               'Belum ada riwayat laporan',
-              style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Color(0xFF3A3A3A)),
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
+                color: Color(0xFF3A3A3A),
+              ),
             ),
             const SizedBox(height: 6),
             const Text(
               'Laporan daur ulang yang sudah kamu kirim\nakan muncul di sini.',
               textAlign: TextAlign.center,
-              style    : TextStyle(fontSize: 12, height: 1.5, color: Color(0xFF888888)),
+              style: TextStyle(
+                fontSize: 12,
+                height: 1.5,
+                color: Color(0xFF888888),
+              ),
             ),
           ],
         ),

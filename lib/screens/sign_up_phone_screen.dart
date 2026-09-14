@@ -98,7 +98,7 @@ class _SignUpPhoneScreenState extends State<SignUpPhoneScreen> {
   // Kode negara telepon
   Widget _buildCountryCode() {
     return Container(
-      height: 48,
+      height: 55,
       padding: const EdgeInsets.symmetric(horizontal: 12),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(12),
@@ -225,21 +225,7 @@ class _SignUpPhoneScreenState extends State<SignUpPhoneScreen> {
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text(
-                        '',
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      _buildCountryCode(),
-                    ],
-                  ),
+                  _buildCountryCode(),
                   const SizedBox(width: 10),
                   Expanded(
                     child: ResikaTextField(

@@ -4,7 +4,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
-import 'green_tips_screen.dart';
+import 'green_tips_list_screen.dart';
 import 'pickup_address_map_screen.dart';
 import 'pickup_waste_screen.dart';
 import 'recycling_screen.dart';
@@ -629,7 +629,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 imagePath: 'assets/icons/green_tips.png',
                 label: 'Tips Hijau',
                 onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute(builder: (_) => const GreenTipsScreen()),
+                  MaterialPageRoute(builder: (_) => const GreenTipsListScreen()),
                 ),
               ),
             ],
@@ -719,7 +719,7 @@ class _ServiceSearchDelegate extends SearchDelegate<String?> {
     {'name': 'Daur Ulang', 'icon': 'assets/icons/recycling.png', 'screen': () => const RecyclingScreen()},
     {'name': 'Bank Sampah', 'icon': 'assets/icons/waste_bank.png', 'screen': () => const WasteBankDirectoryScreen()},
     {'name': 'ResiCoins', 'icon': 'assets/icons/resi_coins.png', 'screen': () => const ResiCoinScreen()},
-    {'name': 'Tips Hijau', 'icon': 'assets/icons/green_tips.png', 'screen': () => const GreenTipsScreen()},
+    {'name': 'Tips Hijau', 'icon': 'assets/icons/green_tips.png', 'screen': () => const GreenTipsListScreen()},
   ];
 
   @override
