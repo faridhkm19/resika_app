@@ -834,7 +834,7 @@ class _HistoryTabState extends State<_HistoryTab> {
         return ListView.separated(
           padding: const EdgeInsets.fromLTRB(20, 16, 20, 120),
           itemCount: docs.length,
-          separatorBuilder: (_, __) => const SizedBox(height: 10),
+          separatorBuilder: (_, _) => const SizedBox(height: 10),
           itemBuilder: (context, index) {
             final data = docs[index].data() as Map<String, dynamic>;
             final category = data['item_category'] as String? ?? '';
@@ -1043,7 +1043,7 @@ class _ShimmerBoxState extends State<_ShimmerBox>
   Widget build(BuildContext context) {
     return AnimatedBuilder(
       animation: _color,
-      builder: (_, __) => Container(
+      builder: (_, _) => Container(
         width: widget.width,
         height: widget.height,
         color: _color.value ?? const Color(0xFFDDEEF8),

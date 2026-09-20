@@ -1,5 +1,5 @@
 # Architecture Document
-## Resika App — Wave 1 MVP
+## Resika App — Wave 2
 
 ---
 
@@ -81,8 +81,18 @@ resika_app/
 │   │   ├── voucher_screen.dart       <- Daftar voucher aktif dari `vouchers`, penukaran koin dengan Firestore Transaction
 │   │   ├── transfer_resicoin_screen.dart <- Transfer koin antar pengguna via nomor HP, Firestore Transaction atomik
 │   │   ├── green_tips_list_screen.dart <- Daftar Tips Hijau dengan filter kategori
-│   │   └── green_tip_detail_screen.dart <- Halaman baca detail Tips Hijau
+│   │   ├── green_tip_detail_screen.dart <- Halaman baca detail Tips Hijau
+│   │   ├── operator_navigation_screen.dart <- Shell operator 5-tab (Wave 2): Beranda, Penjemputan, Daur Ulang, Users, Profil; inisialisasi FCM
+│   │   ├── operator_home_screen.dart   <- Dashboard metrik real-time: 4 kartu statistik + jadwal penjemputan hari ini
+│   │   ├── operator_pickup_list_screen.dart <- Daftar semua pickup request dengan filter chip status (Semua/Menunggu/Berjalan/Selesai)
+│   │   ├── operator_pickup_detail_screen.dart <- Detail pickup: thumbnail foto sampah, info warga, jadwal, pilih kendaraan, update status
+│   │   ├── operator_recycling_list_screen.dart <- 2 tab (Menunggu/Riwayat), thumbnail CachedNetworkImage 64×64, chip status
+│   │   ├── operator_recycling_detail_screen.dart <- Foto 220px fullscreen, badge status real-time, Setujui + Tolak (bottom sheet alasan)
+│   │   ├── operator_users_screen.dart  <- 2 sub-tab (Pengguna/Kurir), search bar rounded pill, filter local memory
+│   │   ├── operator_profile_screen.dart <- Header gradien, avatar, badge Operator, menu tile, logout dengan dialog konfirmasi
+│   │   └── operator_edit_profile_screen.dart <- Edit nama & HP, email read-only, simpan ke Firestore dengan merge
 │   └── widgets/                      <- Komponen UI reusable — 7 file
+
 │       ├── gradient_continue_button.dart
 │       ├── resika_text_field.dart
 │       ├── resika_page_header.dart
@@ -174,7 +184,9 @@ void main() async {
 
 Setelah inisialisasi selesai, `MyApp` menggunakan `StreamBuilder<User?>` yang meng-listen `FirebaseAuth.instance.authStateChanges()` untuk menentukan halaman pertama secara dinamis:
 - Jika stream masih `waiting`: ditampilkan `CircularProgressIndicator` di layar putih.
-- Jika `snapshot.hasData` (user sudah login): diarahkan langsung ke `MainNavigationScreen`.
+- Jika `snapshot.hasData` (user sudah login): sistem membaca field `role` dari koleksi `users` di Firestore. Nilai role dinormalisasi dengan `.trim().toLowerCase()` sebelum dicocokkan:
+  - `'operator'` → diarahkan ke `OperatorNavigationScreen` (Wave 2)
+  - selain itu → diarahkan ke `MainNavigationScreen` (warga/resident)
 - Jika tidak ada user login: diarahkan ke `OnboardingScreen`.
 
 Pendekatan ini memastikan pengguna yang sesinya masih aktif tidak perlu login ulang setiap kali membuka aplikasi.
@@ -297,13 +309,25 @@ RecyclingScreen
 
 ## 7. Arsitektur Navigasi Utama
 
-Setelah login berhasil, pengguna masuk ke `MainNavigationScreen` yang menjadi shell utama aplikasi. Layar ini mengimplementasikan floating pill navigation bar secara custom (bukan `BottomNavigationBar` bawaan Flutter) dengan tiga tab:
+Setelah login berhasil, pengguna masuk ke layar navigasi utama yang sesuai dengan role-nya. Untuk **resident**, shell utama adalah `MainNavigationScreen` dengan 3 tab. Untuk **operator**, shell utama adalah `OperatorNavigationScreen` dengan 5 tab. Keduanya menggunakan floating pill navigation bar custom berbasis `IndexedStack`.
+
+**Navigasi Resident (MainNavigationScreen) — 3 Tab:**
 
 | Index | Tab | Screen | Icon | Status |
 |---|---|---|---|---|
 | 0 | Home | `HomeScreen` | `Icons.home` (Material) | Selesai |
 | 1 | Activity | `ActivityScreen` | `Icons.event_note` (Material) | Selesai |
 | 2 | Profile | `ProfileScreen` | `Icons.person` (Material) | Selesai |
+
+**Navigasi Operator (OperatorNavigationScreen) — 5 Tab:**
+
+| Index | Tab | Screen | Icon | Status |
+|---|---|---|---|---|
+| 0 | Beranda | `OperatorHomeScreen` | `Icons.home` | Selesai |
+| 1 | Penjemputan | `OperatorPickupListScreen` | `Icons.local_shipping` | Selesai |
+| 2 | Daur Ulang | `OperatorRecyclingListScreen` | `Icons.recycling` | Selesai |
+| 3 | Users | `OperatorUsersScreen` | `Icons.group` | Selesai |
+| 4 | Profil | `OperatorProfileScreen` | `Icons.person` | Selesai |
 
 **Catatan tentang aset:** file PNG di `assets/icons/` (pick_up.png, recycling.png, dll.) **bukan** ikon yang dipakai di NavBar. Ikon NavBar menggunakan `Icons.*` dari Material Icons, sementara ikon PNG di `assets/icons/` dipakai sebagai ilustrasi pada grid layanan di `HomeScreen`.
 
@@ -317,7 +341,8 @@ Layar-layar seperti `WasteBankDirectoryScreen`, `PickupWasteScreen`, dan seterus
 
 Security Rules Firestore dikonfigurasi mengikuti prinsip least privilege:
 - Collection `users`: setiap pengguna hanya bisa membaca dan menulis dokumen dengan `userId` miliknya sendiri.
-- Collection `pickup_requests`: pengguna hanya bisa membuat dokumen dengan `user_id` miliknya, dan hanya bisa membaca dokumen miliknya.
+- Collection `pickup_requests`: pengguna hanya bisa membuat dokumen dengan `user_id` miliknya, dan hanya bisa membaca dokumen miliknya. **Operator** (diidentifikasi via fungsi `isOperator()` yang meng-`get()` dokumen `users/{uid}` dan mengecek field `role == 'operator'`) mendapat akses baca dan tulis ke seluruh koleksi.
+- Collection `recycling_reports`: aturan identik dengan `pickup_requests` — pengguna hanya bisa baca miliknya, operator bisa baca semua dan update status verifikasi.
 - Collection master data (`waste_banks`, `vouchers`, `level_config`, `green_tips`): bisa dibaca semua pengguna terautentikasi, tapi tidak bisa ditulis dari client.
 - Collection `resicoin_transactions`: hanya bisa ditulis lewat Cloud Function dengan Admin SDK (atau via `RecyclingRewardService` di Wave 1).
 

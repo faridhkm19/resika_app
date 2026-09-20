@@ -40,7 +40,7 @@ class GreenTipDetailScreen extends StatelessWidget {
               background: Image.network(
                 tip.imageUrl,
                 fit: BoxFit.cover,
-                errorBuilder: (_, __, ___) => Container(
+                errorBuilder: (_, _, _) => Container(
                   color: const Color(0xFFE0E0E0),
                   child: const Icon(Icons.image_not_supported, color: Colors.grey, size: 50),
                 ),

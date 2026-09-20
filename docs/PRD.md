@@ -259,6 +259,30 @@ Layar `RoleSelectionScreen` menampilkan tiga kartu peran: **Resident**, **Commun
 
 ---
 
+### Yang Sudah Dibangun di Wave 2 (Tahap 9–11)
+
+**Fondasi Role Operator (Tahap 9–10)**
+- Routing berbasis role di `main.dart` dan `login_screen.dart` dengan normalisasi case-insensitive (`.trim().toLowerCase()`)
+- `OperatorNavigationScreen` — 5-tab shell (Beranda, Penjemputan, Daur Ulang, Users, Profil); inisialisasi FCM (`requestPermission`, simpan `fcm_token`, listener foreground)
+- `OperatorHomeScreen` — dashboard metrik real-time dengan 4 kartu statistik (`pending_acceptance`, `in_process`, `pending` verifikasi daur ulang, selesai hari ini), header gradien konsisten dengan `HomeScreen` warga, dan jadwal penjemputan hari ini
+- `OperatorPickupListScreen` — daftar semua penjemputan dari seluruh warga dengan filter chip status (Semua / Menunggu / Berjalan / Selesai)
+- `OperatorPickupDetailScreen` — detail penjemputan lengkap: carousel foto sampah yang bisa dibuka fullscreen, info warga dengan tombol hubungi, jadwal & lokasi, detail item sampah; aksi kontekstual berdasarkan status: pilih kendaraan + Terima/Tolak Request (saat `pending_acceptance`), Tandai Selesai (saat `in_process`)
+
+**Perbaikan Security Rules**
+- Firestore Security Rules diperbarui dengan fungsi `isOperator()` berbasis `get()` untuk memberi akses baca/tulis operator ke seluruh koleksi `pickup_requests` dan `recycling_reports`
+
+**Verifikasi Daur Ulang, Direktori Users & Profil Operator (Tahap 11)**
+- `OperatorRecyclingListScreen` — 2 tab (Menunggu/Riwayat), thumbnail `CachedNetworkImage` 64×64, chip status berwarna, filter local memory
+- `OperatorRecyclingDetailScreen` — foto 220px fullscreen via `Dialog`, badge status real-time, tombol **Setujui** (memanggil `RecyclingRewardService.processApproval()`) + tombol **Tolak** (bottom sheet alasan opsional)
+- `OperatorUsersScreen` — 2 sub-tab (Pengguna `role:resident` / Kurir `role:courier`), search bar rounded pill identik dengan `HomeScreen`, filter local memory berdasarkan nama atau nomor HP
+- `OperatorProfileScreen` — header gradien dengan badge pill "Operator", 3 menu tile (Informasi Akun, Notifikasi, Bantuan), tombol Keluar merah
+- `OperatorEditProfileScreen` — edit Nama & Nomor HP, email read-only, simpan ke Firestore dengan `SetOptions(merge: true)`
+
+**Penyesuaian Home Screen Resident (Tahap 11)**
+- Search bar `HomeScreen` direfaktorisasi dari `showSearch` + `_ServiceSearchDelegate` menjadi **inline `TextField` aktif**: filter grid layanan di local memory, banner disembunyikan saat ada query, judul berubah ke "Hasil Pencarian", tombol clear `×` muncul saat ada teks
+
+---
+
 ### Yang Tidak Dibangun di Wave 1
 
 | Fitur | Alasan |
@@ -266,7 +290,7 @@ Layar `RoleSelectionScreen` menampilkan tiga kartu peran: **Resident**, **Commun
 | **Pembayaran digital sungguhan** (QRIS, e-wallet, transfer bank real) | Membutuhkan integrasi payment gateway dan proses KYC bisnis yang di luar cakupan Wave 1 |
 | **Firebase Phone Auth sungguhan** (SMS OTP) | Membutuhkan Blaze Plan (kartu kredit) untuk pengiriman SMS; disimulasikan di Wave 1 |
 | **Tracking kendaraan dengan GPS sungguhan** | Belum ada armada fisik dengan perangkat GPS terpasang; disimulasikan dengan script geopoint bertahap |
-| **Panel login operator** | Ditunda ke Wave 3; di Wave 1 operator melakukan verifikasi manual lewat Firebase Console |
+| **Panel login operator** | Diselesaikan di Wave 2 (Tahap 9–11); operator kini dapat login via email dan mendapat antarmuka penuh: dashboard, kelola penjemputan, verifikasi daur ulang, direktori pengguna, dan profil |
 | **AI klasifikasi sampah otomatis** | MVP menggunakan skema verifikasi manual oleh operator (Skema B), bukan Skema A berbasis AI |
 | **Mitra voucher sungguhan** | Belum ada kerja sama bisnis dengan Pegadaian, CarbonEthics, dll.; konten voucher diisi dummy |
 | **Fitur komunitas dan multi-role aktif** | Role Community dan Operator ada di UI tapi tidak aktif fungsional di Wave 1 |
@@ -285,7 +309,7 @@ Prinsip yang dipegang: hanya komponen yang bergantung pada infrastruktur fisik a
 | Pembayaran COD | Riil | Uang fisik berpindah tangan saat penjemputan, tidak butuh integrasi |
 | Tracking posisi kendaraan | Simulasi | Geopoint digerakkan bertahap oleh script, bukan dari GPS armada nyata |
 | Notifikasi push (FCM) | Riil | Firebase Cloud Messaging gratis, tidak butuh simulasi |
-| Verifikasi daur ulang | Riil | Operator sungguhan menekan approve/reject di Firebase Console |
+| Verifikasi daur ulang | Riil | Operator menekan Setujui/Tolak di `OperatorRecyclingDetailScreen`; reward ResiCoin diproses otomatis via `RecyclingRewardService` |
 | Saldo ResiCoin dan level | Riil | Dihitung oleh Cloud Function, tidak ada ketergantungan eksternal |
 | Konten voucher mitra | Simulasi | Data mitra masih dummy, tapi logic penukaran dan validasi saldo berjalan riil |
 

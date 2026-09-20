@@ -242,6 +242,46 @@ class TrackingSimulator {
     });
   }
 
+  // Memulai simulasi untuk request tertentu berdasarkan ID
+  Future<void> startForRequest(String requestId) async {
+    try {
+      final doc = await FirebaseFirestore.instance
+          .collection('pickup_requests')
+          .doc(requestId)
+          .get();
+          
+      if (!doc.exists) return;
+      final data = doc.data()!;
+      
+      final rawGeo = data['pickup_location_geopoint'];
+      final LatLng dest;
+      if (rawGeo is GeoPoint) {
+        dest = LatLng(rawGeo.latitude, rawGeo.longitude);
+      } else {
+        dest = const LatLng(-6.2088, 106.8456);
+      }
+
+      final tpsData = await findNearestTpsData(dest);
+      final LatLng origin;
+      if (tpsData != null && tpsData['location'] is GeoPoint) {
+        final geo = tpsData['location'] as GeoPoint;
+        origin = LatLng(geo.latitude, geo.longitude);
+      } else {
+        origin = LatLng(dest.latitude + 0.018, dest.longitude);
+      }
+
+      start(
+        requestId: requestId,
+        destination: dest,
+        origin: origin,
+        totalSteps: 40,
+        intervalSeconds: 3,
+      );
+    } catch (e) {
+      debugPrint('[TrackingSimulator] Gagal startForRequest: $e');
+    }
+  }
+
   // Jalankan perjalanan kurir bolak balik
   Future<void> start({
     required String requestId,

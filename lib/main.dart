@@ -4,7 +4,9 @@ import 'package:supabase_flutter/supabase_flutter.dart' hide User;
 
 import 'firebase_options.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:resika_app/screens/main_navigation_screen.dart';
+import 'package:resika_app/screens/operator_navigation_screen.dart';
 import 'package:resika_app/screens/onboarding_screen.dart';
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -45,7 +47,30 @@ class MyApp extends StatelessWidget {
           }
           // Navigasi berdasarkan status login pengguna
           if (snapshot.hasData && snapshot.data != null) {
-            return const MainNavigationScreen();
+            return FutureBuilder<DocumentSnapshot>(
+              future: FirebaseFirestore.instance.collection('users').doc(snapshot.data!.uid).get(),
+              builder: (context, userSnapshot) {
+                if (userSnapshot.connectionState == ConnectionState.waiting) {
+                  return const Scaffold(
+                    backgroundColor: Colors.white,
+                    body: Center(child: CircularProgressIndicator()),
+                  );
+                }
+                
+                String role = 'resident';
+                if (userSnapshot.hasData && userSnapshot.data!.exists) {
+                  final data = userSnapshot.data!.data() as Map<String, dynamic>?;
+                  if (data != null && data.containsKey('role')) {
+                    role = (data['role'] as String).trim().toLowerCase();
+                  }
+                }
+                
+                if (role == 'operator') {
+                  return const OperatorNavigationScreen();
+                }
+                return const MainNavigationScreen();
+              },
+            );
           }
           return const OnboardingScreen();
         },

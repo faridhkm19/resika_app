@@ -91,7 +91,7 @@ class _GreenTipsListScreenState extends State<GreenTipsListScreen> {
                 padding: const EdgeInsets.symmetric(horizontal: 20),
                 scrollDirection: Axis.horizontal,
                 itemCount: _categories.length,
-                separatorBuilder: (_, __) => const SizedBox(width: 10),
+                separatorBuilder: (_, _) => const SizedBox(width: 10),
                 itemBuilder: (context, index) {
                   final cat = _categories[index];
                   final isSelected = cat == _selectedCategory;
@@ -132,7 +132,7 @@ class _GreenTipsListScreenState extends State<GreenTipsListScreen> {
               child: ListView.separated(
                 padding: const EdgeInsets.fromLTRB(20, 0, 20, 30),
                 itemCount: _filteredTips.length,
-                separatorBuilder: (_, __) => const SizedBox(height: 16),
+                separatorBuilder: (_, _) => const SizedBox(height: 16),
                 itemBuilder: (context, index) {
                   final tip = _filteredTips[index];
                   return GestureDetector(
@@ -166,7 +166,7 @@ class _GreenTipsListScreenState extends State<GreenTipsListScreen> {
                               width: double.infinity,
                               height: 160,
                               fit: BoxFit.cover,
-                              errorBuilder: (_, __, ___) => Container(
+                              errorBuilder: (_, _, _) => Container(
                                 width: double.infinity,
                                 height: 160,
                                 color: const Color(0xFFE0E0E0),

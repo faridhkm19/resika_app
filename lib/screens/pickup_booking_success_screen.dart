@@ -31,11 +31,12 @@ class PickupBookingSuccessScreen extends StatelessWidget {
         body: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
           stream: stream,
           builder: (context, snapshot) {
-            final String status = snapshot.hasData && snapshot.data!.exists
-                ? (snapshot.data!.data()?['status'] as String? ?? 'pending_acceptance')
-                : 'pending_acceptance';
+            final data = snapshot.hasData && snapshot.data!.exists ? snapshot.data!.data() : null;
+            final String status = data?['status'] as String? ?? 'pending_acceptance';
+            final String? cancelReason = data?['cancellation_reason'] as String?;
 
             final bool isPending = status == 'pending_acceptance';
+            final bool isCancelled = status == 'cancelled';
 
             return SafeArea(
               child: Column(
@@ -54,10 +55,14 @@ class PickupBookingSuccessScreen extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.center,
                         children: [
                           const SizedBox(height: 32),
-                          isPending ? _PulsingIcon() : _SuccessIcon(),
+                          isPending
+                              ? _PulsingIcon()
+                              : (isCancelled ? const _RejectedIcon() : _SuccessIcon()),
                           const SizedBox(height: 28),
                           Text(
-                            isPending ? 'Menunggu Operator...' : 'Request Diterima!',
+                            isPending
+                                ? 'Menunggu Operator...'
+                                : (isCancelled ? 'Request Ditolak' : 'Request Diterima!'),
                             style: const TextStyle(
                               fontSize: 22,
                               fontWeight: FontWeight.bold,
@@ -67,6 +72,10 @@ class PickupBookingSuccessScreen extends StatelessWidget {
                           ),
                           const SizedBox(height: 12),
                           if (isPending) _buildInfoBanner(),
+                          if (isCancelled && cancelReason != null && cancelReason.isNotEmpty) ...[
+                            const SizedBox(height: 12),
+                            _buildCancelReasonBanner(cancelReason),
+                          ],
                           const SizedBox(height: 20),
                           _buildBookingIdCard(),
                           const SizedBox(height: 16),
@@ -74,12 +83,41 @@ class PickupBookingSuccessScreen extends StatelessWidget {
                       ),
                     ),
                   ),
-                  _buildButtons(context, isPending),
+                  _buildButtons(context, isPending, isCancelled),
                 ],
               ),
             );
           },
         ),
+      ),
+    );
+  }
+
+  Widget _buildCancelReasonBanner(String reason) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFFEBEE),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFFE57373).withValues(alpha: 0.3)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Icon(Icons.info_outline, color: Color(0xFFE57373), size: 18),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              'Alasan penolakan: $reason',
+              style: const TextStyle(
+                fontSize: 13,
+                color: Color(0xFFC62828),
+                height: 1.5,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -157,13 +195,13 @@ class PickupBookingSuccessScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildButtons(BuildContext context, bool isPending) {
+  Widget _buildButtons(BuildContext context, bool isPending, bool isCancelled) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
       child: Column(
         children: [
           // Tombol lihat aktivitas
-          if (!isPending) ...[
+          if (!isPending && !isCancelled) ...[
             GradientContinueButton(
               label: 'Lihat di Activity',
               isEnabled: true,
@@ -265,6 +303,26 @@ class _PulsingIconState extends State<_PulsingIcon>
             color: _kBlue,
           ),
         ),
+      ),
+    );
+  }
+}
+
+// Icon status request ditolak
+class _RejectedIcon extends StatelessWidget {
+  const _RejectedIcon();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width : 88, height: 88,
+      decoration: BoxDecoration(
+        shape : BoxShape.circle,
+        color : const Color(0xFFFFEBEE),
+        border: Border.all(color: const Color(0xFFE57373).withValues(alpha: 0.5), width: 2),
+      ),
+      child: const Center(
+        child: Icon(Icons.cancel_outlined, size: 44, color: Color(0xFFE57373)),
       ),
     );
   }

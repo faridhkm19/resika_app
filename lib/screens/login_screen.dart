@@ -1,3 +1,4 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
@@ -63,15 +64,25 @@ class _LoginScreenState extends State<LoginScreen> {
     });
 
     try {
-      await FirebaseAuth.instance.signInWithEmailAndPassword(
+      final userCredential = await FirebaseAuth.instance.signInWithEmailAndPassword(
         email:    _emailController.text.trim(),
         password: _passwordController.text,
       );
 
+      final uid = userCredential.user?.uid;
+      String role = 'resident'; // Default
+      
+      if (uid != null) {
+        final userDoc = await FirebaseFirestore.instance.collection('users').doc(uid).get();
+        if (userDoc.exists && userDoc.data()!.containsKey('role')) {
+          role = (userDoc.data()!['role'] as String).trim().toLowerCase();
+        }
+      }
+
       if (!mounted) return;
 
       Navigator.of(context).pushReplacement(
-        MaterialPageRoute(builder: (_) => const LoginSuccessScreen()),
+        MaterialPageRoute(builder: (_) => LoginSuccessScreen(role: role)),
       );
     } on FirebaseAuthException catch (e) {
       if (!mounted) return;

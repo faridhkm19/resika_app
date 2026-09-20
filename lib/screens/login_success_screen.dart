@@ -4,12 +4,15 @@ import 'package:flutter/material.dart';
 
 import '../widgets/gradient_continue_button.dart';
 import 'main_navigation_screen.dart';
+import 'operator_navigation_screen.dart';
 
 const Color _kBlue = Color(0xFF5DA1D2);
 
 // Halaman konfirmasi masuk berhasil
 class LoginSuccessScreen extends StatefulWidget {
-  const LoginSuccessScreen({super.key});
+  const LoginSuccessScreen({super.key, this.role = 'resident'});
+  
+  final String role;
 
   @override
   State<LoginSuccessScreen> createState() => _LoginSuccessScreenState();
@@ -39,9 +42,14 @@ class _LoginSuccessScreenState extends State<LoginSuccessScreen> {
   }
 
   void _navigateToNext() {
+    Widget nextScreen = const MainNavigationScreen();
+    if (widget.role == 'operator') {
+      nextScreen = const OperatorNavigationScreen();
+    }
+    
     Navigator.of(context).pushAndRemoveUntil(
       MaterialPageRoute(
-        builder: (_) => const MainNavigationScreen(),
+        builder: (_) => nextScreen,
       ),
       (route) => false,
     );

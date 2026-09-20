@@ -74,7 +74,7 @@ class MyVouchersScreen extends StatelessWidget {
                     return ListView.separated(
                       padding: const EdgeInsets.fromLTRB(20, 16, 20, 40),
                       itemCount: docs.length,
-                      separatorBuilder: (_, __) => const SizedBox(height: 12),
+                      separatorBuilder: (_, _) => const SizedBox(height: 12),
                       itemBuilder: (context, index) {
                         final data = docs[index].data() as Map<String, dynamic>;
                         final name = data['voucher_name'] as String? ?? 'Voucher';

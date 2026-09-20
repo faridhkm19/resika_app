@@ -883,9 +883,9 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
     int totalRewardCoins = 0;
     for (var item in items) {
       final size = item['size'] as String?;
-      if (size == 'Kecil' || size == 'Ringan')
+      if (size == 'Kecil' || size == 'Ringan') {
         totalRewardCoins += 10;
-      else if (size == 'Sedang')
+      } else if (size == 'Sedang')
         totalRewardCoins += 20;
       else if (size == 'Besar' || size == 'Berat')
         totalRewardCoins += 30;

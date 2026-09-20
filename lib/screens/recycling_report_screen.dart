@@ -207,7 +207,7 @@ class _RecyclingReportScreenState extends State<RecyclingReportScreen> {
           Image.file(
             imageFile,
             fit         : BoxFit.cover,
-            errorBuilder: (_, __, ___) => Container(
+            errorBuilder: (_, _, _) => Container(
               color: Colors.grey.shade900,
               child: const Center(
                 child: Icon(Icons.broken_image_outlined, color: Colors.white38, size: 64),

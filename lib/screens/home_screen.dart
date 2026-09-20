@@ -35,6 +35,10 @@ class _HomeScreenState extends State<HomeScreen> {
   final PageController _bannerController = PageController();
   int _currentBannerPage = 0;
 
+  // Pencarian layanan inline
+  final TextEditingController _searchController = TextEditingController();
+  String _searchQuery = '';
+
   @override
   void initState() {
     super.initState();
@@ -45,12 +49,16 @@ class _HomeScreenState extends State<HomeScreen> {
         setState(() => _currentBannerPage = page);
       }
     });
+    _searchController.addListener(() {
+      setState(() => _searchQuery = _searchController.text.trim());
+    });
   }
 
   @override
   void dispose() {
     _userSub?.cancel();
     _bannerController.dispose();
+    _searchController.dispose();
     super.dispose();
   }
 
@@ -124,16 +132,10 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  // Tampilkan pencarian layanan
-  void _openServiceSearch() {
-    showSearch(
-      context: context,
-      delegate: _ServiceSearchDelegate(),
-    );
-  }
 
   @override
   Widget build(BuildContext context) {
+    final bool isSearching = _searchQuery.isNotEmpty;
     return Scaffold(
       backgroundColor: Colors.white,
       body: SingleChildScrollView(
@@ -173,16 +175,17 @@ class _HomeScreenState extends State<HomeScreen> {
               child: _buildSearchBar(),
             ),
 
-            // Banner informasi
-            const SizedBox(height: 16),
-            _buildBannerCarousel(),
+            // Sembunyikan banner saat sedang mencari
+            if (!isSearching) ...[  
+              const SizedBox(height: 16),
+              _buildBannerCarousel(),
+              const SizedBox(height: 10),
+              _buildDotIndicator(),
+            ],
 
-            const SizedBox(height: 10),
-            _buildDotIndicator(),
-
-            // Menu layanan utama
+            // Menu layanan utama — difilter saat ada query
             const SizedBox(height: 20),
-            _buildOurServicesSection(),
+            _buildOurServicesSection(query: _searchQuery),
 
             const SizedBox(height: 100),
           ],
@@ -372,7 +375,7 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  // Bilah pencarian
+  // Bilah pencarian inline (aktif langsung filter)
   Widget _buildSearchBar() {
     return Container(
       height: _searchBarHeight,
@@ -387,47 +390,44 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ],
       ),
-      child: Material(
-        color: Colors.transparent,
-        borderRadius: BorderRadius.circular(30),
-        child: InkWell(
-          onTap: _openServiceSearch,
-          borderRadius: BorderRadius.circular(30),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Row(
-              children: [
-                // Ikon pencarian
-                const Icon(Icons.search, color: Color(0xFFAAAAAA), size: 22),
-                const SizedBox(width: 10),
-
-                // Teks petunjuk pencarian
-                Expanded(
-                  child: TextField(
-                    readOnly: true,
-                    decoration: const InputDecoration(
-                      hintText: 'Cari layanan yang Anda butuhkan',
-                      hintStyle: TextStyle(
-                        color: Color(0xFFAAAAAA),
-                        fontSize: 14,
-                      ),
-                      border: InputBorder.none,
-                      isDense: true,
-                      contentPadding: EdgeInsets.zero,
-                    ),
-                    style: const TextStyle(
-                      fontSize: 14,
-                      color: Color(0xFF1A1A1A),
-                    ),
-                  ),
+      child: Row(
+        children: [
+          const SizedBox(width: 16),
+          const Icon(Icons.search, color: Color(0xFFAAAAAA), size: 22),
+          const SizedBox(width: 10),
+          Expanded(
+            child: TextField(
+              controller: _searchController,
+              decoration: const InputDecoration(
+                hintText: 'Cari layanan yang Anda butuhkan',
+                hintStyle: TextStyle(
+                  color: Color(0xFFAAAAAA),
+                  fontSize: 14,
                 ),
-
-                // Ikon mikrofon
-                const Icon(Icons.mic, color: Color(0xFFAAAAAA), size: 22),
-              ],
+                border: InputBorder.none,
+                isDense: true,
+                contentPadding: EdgeInsets.zero,
+              ),
+              style: const TextStyle(
+                fontSize: 14,
+                color: Color(0xFF1A1A1A),
+              ),
             ),
           ),
-        ),
+          if (_searchQuery.isNotEmpty)
+            GestureDetector(
+              onTap: () => _searchController.clear(),
+              child: const Padding(
+                padding: EdgeInsets.only(right: 14),
+                child: Icon(Icons.close, color: Color(0xFFAAAAAA), size: 20),
+              ),
+            )
+          else
+            const Padding(
+              padding: EdgeInsets.only(right: 14),
+              child: Icon(Icons.mic, color: Color(0xFFAAAAAA), size: 22),
+            ),
+        ],
       ),
     );
   }
@@ -572,15 +572,60 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _buildOurServicesSection() {
+  Widget _buildOurServicesSection({String query = ''}) {
+    // Data semua layanan
+    final allServices = [
+      (
+        imagePath: 'assets/icons/pick_up.png',
+        label: 'Penjemputan',
+        onTap: () => Navigator.of(context).push(
+          MaterialPageRoute(builder: (_) => const PickupWasteScreen()),
+        ),
+      ),
+      (
+        imagePath: 'assets/icons/recycling.png',
+        label: 'Daur Ulang',
+        onTap: () => Navigator.of(context).push(
+          MaterialPageRoute(builder: (_) => const RecyclingScreen()),
+        ),
+      ),
+      (
+        imagePath: 'assets/icons/waste_bank.png',
+        label: 'Bank Sampah',
+        onTap: _goToWasteBankDirectory,
+      ),
+      (
+        imagePath: 'assets/icons/resi_coins.png',
+        label: 'ResiCoins',
+        onTap: () => Navigator.of(context).push(
+          MaterialPageRoute(builder: (_) => const ResiCoinScreen()),
+        ),
+      ),
+      (
+        imagePath: 'assets/icons/green_tips.png',
+        label: 'Tips Hijau',
+        onTap: () => Navigator.of(context).push(
+          MaterialPageRoute(builder: (_) => const GreenTipsListScreen()),
+        ),
+      ),
+    ];
+
+    // Filter berdasarkan query
+    final filtered = query.isEmpty
+        ? allServices
+        : allServices
+            .where((s) =>
+                s.label.toLowerCase().contains(query.toLowerCase()))
+            .toList();
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Padding(
-          padding: EdgeInsets.symmetric(horizontal: 24),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 24),
           child: Text(
-            'Layanan Kami',
-            style: TextStyle(
+            query.isEmpty ? 'Layanan Kami' : 'Hasil Pencarian',
+            style: const TextStyle(
               fontSize: 15,
               fontWeight: FontWeight.bold,
               color: Color(0xFF1A1A1A),
@@ -589,52 +634,44 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
         const SizedBox(height: 12),
 
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 24),
-          child: GridView.count(
-            padding: EdgeInsets.zero,
-            crossAxisCount: 3,
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            crossAxisSpacing: 12,
-            childAspectRatio: 0.72,
-            children: [
-              _buildServiceCard(
-                imagePath: 'assets/icons/pick_up.png',
-                label: 'Penjemputan',
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute(builder: (_) => const PickupWasteScreen()),
-                ),
+        if (filtered.isEmpty)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+            child: Center(
+              child: Column(
+                children: [
+                  const Icon(Icons.search_off_rounded,
+                      size: 48, color: Colors.black12),
+                  const SizedBox(height: 12),
+                  Text(
+                    'Layanan "$query" tidak ditemukan',
+                    style: const TextStyle(
+                        fontSize: 13, color: Colors.black45),
+                    textAlign: TextAlign.center,
+                  ),
+                ],
               ),
-              _buildServiceCard(
-                imagePath: 'assets/icons/recycling.png',
-                label: 'Daur Ulang',
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute(builder: (_) => const RecyclingScreen()),
-                ),
-              ),
-              _buildServiceCard(
-                imagePath: 'assets/icons/waste_bank.png',
-                label: 'Bank Sampah',
-                onTap: _goToWasteBankDirectory,
-              ),
-              _buildServiceCard(
-                imagePath: 'assets/icons/resi_coins.png',
-                label: 'ResiCoins',
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute(builder: (_) => const ResiCoinScreen()),
-                ),
-              ),
-              _buildServiceCard(
-                imagePath: 'assets/icons/green_tips.png',
-                label: 'Tips Hijau',
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute(builder: (_) => const GreenTipsListScreen()),
-                ),
-              ),
-            ],
+            ),
+          )
+        else
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 24),
+            child: GridView.count(
+              padding: EdgeInsets.zero,
+              crossAxisCount: 3,
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              crossAxisSpacing: 12,
+              childAspectRatio: 0.72,
+              children: filtered
+                  .map((s) => _buildServiceCard(
+                        imagePath: s.imagePath,
+                        label: s.label,
+                        onTap: s.onTap,
+                      ))
+                  .toList(),
+            ),
           ),
-        ),
       ],
     );
   }
@@ -710,91 +747,4 @@ class _BannerItem {
   const _BannerItem({required this.imageAsset, required this.tag});
   final String imageAsset;
   final String tag;
-}
-
-// Pencarian layanan beranda
-class _ServiceSearchDelegate extends SearchDelegate<String?> {
-  final List<Map<String, dynamic>> services = [
-    {'name': 'Penjemputan', 'icon': 'assets/icons/pick_up.png', 'screen': () => const PickupWasteScreen()},
-    {'name': 'Daur Ulang', 'icon': 'assets/icons/recycling.png', 'screen': () => const RecyclingScreen()},
-    {'name': 'Bank Sampah', 'icon': 'assets/icons/waste_bank.png', 'screen': () => const WasteBankDirectoryScreen()},
-    {'name': 'ResiCoins', 'icon': 'assets/icons/resi_coins.png', 'screen': () => const ResiCoinScreen()},
-    {'name': 'Tips Hijau', 'icon': 'assets/icons/green_tips.png', 'screen': () => const GreenTipsListScreen()},
-  ];
-
-  @override
-  String get searchFieldLabel => 'Cari layanan yang Anda butuhkan';
-
-  @override
-  List<Widget> buildActions(BuildContext context) {
-    return [
-      if (query.isNotEmpty)
-        IconButton(
-          icon: const Icon(Icons.clear),
-          onPressed: () {
-            query = '';
-          },
-        ),
-    ];
-  }
-
-  @override
-  Widget buildLeading(BuildContext context) {
-    return IconButton(
-      icon: const Icon(Icons.arrow_back),
-      onPressed: () {
-        close(context, null);
-      },
-    );
-  }
-
-  @override
-  Widget buildResults(BuildContext context) {
-    return _buildSuggestions(context);
-  }
-
-  @override
-  Widget buildSuggestions(BuildContext context) {
-    return _buildSuggestions(context);
-  }
-
-  Widget _buildSuggestions(BuildContext context) {
-    final suggestions = services.where((s) {
-      return (s['name'] as String).toLowerCase().contains(query.toLowerCase());
-    }).toList();
-
-    if (suggestions.isEmpty) {
-      return const Center(
-        child: Text('Layanan tidak ditemukan', style: TextStyle(color: Colors.grey)),
-      );
-    }
-
-    return ListView.builder(
-      itemCount: suggestions.length,
-      itemBuilder: (context, index) {
-        final service = suggestions[index];
-        return ListTile(
-          leading: Image.asset(
-            service['icon'] as String,
-            width: 36,
-            height: 36,
-            fit: BoxFit.contain,
-          ),
-          title: Text(
-            service['name'] as String,
-            style: const TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.w600,
-              color: Color(0xFF1A1A1A),
-            ),
-          ),
-          onTap: () {
-            Navigator.of(context).push(
-              MaterialPageRoute(builder: (_) => (service['screen'] as Function)()),
-            );
-          },
-        );
-      },
-    );
-  }
 }
