@@ -137,7 +137,6 @@ class _UsersTab extends StatelessWidget {
       stream: FirebaseFirestore.instance
           .collection('users')
           .where('role', isEqualTo: role)
-          .orderBy('full_name')
           .snapshots(),
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
@@ -146,10 +145,18 @@ class _UsersTab extends StatelessWidget {
 
         final allDocs = snapshot.data?.docs ?? [];
 
+        // Urutkan lokal berdasarkan nama (hindari kebutuhan Composite Index Firestore)
+        final sortedDocs = List.of(allDocs)
+          ..sort((a, b) {
+            final aName = ((a.data() as Map<String, dynamic>)['full_name'] as String? ?? '').toLowerCase();
+            final bName = ((b.data() as Map<String, dynamic>)['full_name'] as String? ?? '').toLowerCase();
+            return aName.compareTo(bName);
+          });
+
         // Filter lokal berdasarkan query pencarian
         final filtered = searchQuery.isEmpty
-            ? allDocs
-            : allDocs.where((doc) {
+            ? sortedDocs
+            : sortedDocs.where((doc) {
                 final data = doc.data() as Map<String, dynamic>;
                 final name =
                     ((data['full_name'] as String?) ?? '').toLowerCase();

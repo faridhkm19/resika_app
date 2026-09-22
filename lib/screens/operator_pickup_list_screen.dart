@@ -70,7 +70,7 @@ class _OperatorPickupListScreenState extends State<OperatorPickupListScreen> {
   Widget _buildFilterChips() {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
         child: Row(
@@ -147,7 +147,7 @@ class _OperatorPickupListScreenState extends State<OperatorPickupListScreen> {
         }
 
         return ListView.separated(
-          padding: const EdgeInsets.fromLTRB(24, 16, 24, 100),
+          padding: const EdgeInsets.fromLTRB(24, 0, 24, 100),
           itemCount: docs.length,
           separatorBuilder: (context, index) => const SizedBox(height: 12),
           itemBuilder: (context, index) {
@@ -290,7 +290,7 @@ class _OperatorPickupListScreenState extends State<OperatorPickupListScreen> {
                               style: const TextStyle(fontSize: 13, color: Colors.black54, fontWeight: FontWeight.w500),
                             ),
                           ),
-                          const Icon(Icons.directions_car_outlined, size: 16, color: Colors.black54),
+                          Icon(_getVehicleIcon(vehicleType), size: 16, color: Colors.black54),
                           const SizedBox(width: 6),
                           Text(
                             _normalizeVehicleDisplay(vehicleType),
@@ -316,5 +316,14 @@ class _OperatorPickupListScreenState extends State<OperatorPickupListScreen> {
     if (lower == 'mobil_pick_up' || lower == 'mobil_pickup') return 'Mobil Pick Up';
     if (lower == 'truk_kontainer') return 'Truk Kontainer';
     return raw;
+  }
+
+  IconData _getVehicleIcon(String? raw) {
+    if (raw == null || raw.isEmpty) return Icons.directions_car_outlined;
+    final lower = raw.toLowerCase().replaceAll(' ', '_');
+    if (lower == 'motor_roda_tiga' || lower == 'motor_tiga_roda') return Icons.moped_outlined;
+    if (lower == 'mobil_pick_up' || lower == 'mobil_pickup') return Icons.local_shipping_outlined;
+    if (lower == 'truk_kontainer' || lower.contains('truk')) return Icons.fire_truck_outlined;
+    return Icons.directions_car_outlined;
   }
 }

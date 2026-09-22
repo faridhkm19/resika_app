@@ -40,7 +40,7 @@ Beberapa field di database ini mendukung fitur yang disimulasikan, bukan berjala
 | Tracking posisi kendaraan | Simulasi | `tracking_logs` (diisi script bertahap, bukan GPS armada nyata) |
 | Konten voucher mitra | Simulasi | `partner_name`, `description` di collection `vouchers` (data dummy) |
 | Verifikasi daur ulang | Riil | `verification_status`, `verified_by`, `coin_awarded` di `recycling_reports` |
-| Saldo ResiCoin dan level | Riil | `resicoin_balance`, `eco_score`, `recycling_level` di `users` |
+| Saldo ResiCoin dan level | Riil | `resicoin_balance`, `recycling_level` di `users` |
 
 ---
 
@@ -66,7 +66,7 @@ Ini adalah collection paling sentral. Hampir semua fitur berawal dari sini untuk
 | `profile_photo_url` | string | URL foto profil di Supabase Storage |
 | `goals_selected` | array`<string>` | Pilihan goal dari layar Setting Goals |
 | `waste_collection_target_kg` | number | Target mingguan/bulanan dari onboarding |
-| `eco_score` | number | Skor akumulasi, diperbarui tiap ada aktivitas pickup atau recycling |
+
 | `recycling_level` | number | Level saat ini, mengacu ke collection `level_config` |
 | `resicoin_balance` | number | Saldo koin saat ini (di-denormalisasi di sini untuk akses cepat) |
 | `recycling_breakdown` | map | Breakdown jumlah item per kategori: `{plastic: 4, paper: 2, cardboard: 1, glass: 1}` |
@@ -75,7 +75,7 @@ Ini adalah collection paling sentral. Hampir semua fitur berawal dari sini untuk
 | `created_at` | timestamp | Waktu akun dibuat |
 | `updated_at` | timestamp | Waktu terakhir profil diubah |
 
-**Catatan keamanan:** field `resicoin_balance`, `eco_score`, dan `recycling_level` tidak boleh ditulis langsung dari Flutter client. Pembaruan ketiga field ini harus melalui Cloud Function yang menggunakan Admin SDK, supaya nilainya tidak bisa dimanipulasi dari APK.
+**Catatan keamanan:** Di environment production, field `resicoin_balance` dan `recycling_level` tidak boleh ditulis langsung dari Flutter client dan pembaruan field ini harus melalui Cloud Function. Namun karena limitasi Spark Plan pada project ini, update dilakukan dari client menggunakan Firestore Transaction atomik.
 
 **Catatan OTP:** `phone_verified` diset `true` setelah pengguna melewati layar `SignUpOtpScreen`, meskipun OTP yang diverifikasi adalah kode simulasi yang digenerate lokal dan ditampilkan di layar, bukan kode yang dikirim via SMS sungguhan.
 
@@ -201,7 +201,7 @@ Dokumen dibuat oleh `recycling_report_screen.dart` setelah pengguna memotret bar
 | Nilai | Layar `RecyclingPendingScreen` | Keterangan |
 |---|---|---|
 | `pending` | Icon ♻️ pulsing (biru), teks "Menunggu Verifikasi Operator..." | Status awal saat laporan baru dikirim |
-| `approved` | Icon ✅ pop animation (gradien), teks "Laporan Disetujui! 🎉" + banner ResiCoin | Operator menerima laporan, koin diberikan via Cloud Function |
+| `approved` | Icon ✅ pop animation (gradien), teks "Laporan Disetujui! 🎉" + banner ResiCoin | Operator menerima laporan, koin diberikan via Firestore Transaction client-side |
 | `rejected` | Icon ❌ statis (merah), teks "Laporan Ditolak" | Foto tidak sesuai atau barang tidak memenuhi syarat |
 
 **Cara operator mengubah status (Wave 1 — via Firebase Console):**
@@ -210,7 +210,7 @@ Dokumen dibuat oleh `recycling_report_screen.dart` setelah pengguna memotret bar
 3. Isi juga `verified_by` (nama operator), `verified_at` (timestamp), dan `coin_awarded` (jumlah koin)
 4. Klik **Update** — aplikasi pengguna berubah real-time otomatis via `StreamBuilder`
 
-Ketika operator menyetujui laporan, Cloud Function `onRecyclingReportApproved` dipanggil untuk menambahkan koin ke `resicoin_balance` pengguna dan memperbarui `recycling_breakdown` secara atomik.
+Ketika operator menyetujui laporan, `RecyclingRewardService` di sisi client dipanggil untuk menambahkan koin ke `resicoin_balance` pengguna dan memperbarui `recycling_breakdown` secara atomik menggunakan Firestore Transaction.
 
 ---
 
@@ -232,7 +232,7 @@ Top-level collection, bukan subcollection user, karena transfer P2P melibatkan d
 | `status` | string | `"success"` / `"failed"` |
 | `created_at` | timestamp | |
 
-**Catatan penting tentang transfer P2P:** operasi transfer koin wajib menggunakan **Firestore Transaction** (`runTransaction`), bukan dua operasi update terpisah. Jika dilakukan terpisah, ada risiko race condition: dua transfer terjadi bersamaan dan saldo bisa menjadi tidak konsisten atau negatif. Operasi ini sebaiknya dijalankan lewat Cloud Function `transferResiCoin`, bukan langsung dari Flutter client.
+**Catatan penting tentang transfer P2P:** operasi transfer koin wajib menggunakan **Firestore Transaction** (`runTransaction`), bukan dua operasi update terpisah. Jika dilakukan terpisah, ada risiko race condition: dua transfer terjadi bersamaan dan saldo bisa menjadi tidak konsisten atau negatif. Operasi ini saat ini dijalankan secara client-side karena batasan Spark Plan.
 
 ---
 
@@ -263,7 +263,7 @@ Master data konfigurasi sistem level. Dipisah menjadi collection tersendiri supa
 | Field | Tipe | Keterangan |
 |---|---|---|
 | `level_number` | number | 1, 2, 3, dst. |
-| `points_required` | number | Total eco_score yang dibutuhkan untuk mencapai level ini |
+
 | `badge_name` | string | Nama badge atau gelar untuk level ini (opsional) |
 
 ---
@@ -409,13 +409,13 @@ Konfigurasi security rules ini penting disebutkan karena Firestore secara defaul
 ```
 users/{userId}:
   - Baca/tulis: hanya pemilik dokumen (request.auth.uid == userId)
-  - Field resicoin_balance, eco_score, recycling_level: hanya bisa ditulis
-    lewat Cloud Function (Admin SDK), tidak dari client Flutter
+  - Field resicoin_balance, recycling_level: hanya bisa ditulis
+    Di project ini tetap ditulis via client (Firestore Transaction) karena Spark Plan.
 
 pickup_requests:
   - Buat: pengguna hanya bisa membuat dokumen dengan user_id miliknya sendiri
   - Baca: hanya bisa membaca dokumen miliknya sendiri
-  - Update status: hanya lewat Cloud Function atau Firebase Console (Wave 1)
+  - Update status: ditulis via client oleh operator
 
 waste_banks, vouchers, level_config, green_tips:
   - Baca: semua pengguna yang terautentikasi
@@ -438,7 +438,7 @@ Beberapa operasi tidak boleh dijalankan langsung dari Flutter dan membutuhkan Cl
 | `onRecyclingReportApproved` | Firestore trigger saat `verification_status` berubah ke `approved` | Menambah `resicoin_balance`, memperbarui `recycling_breakdown`, mencatat ke `resicoin_transactions` |
 | `transferResiCoin` | HTTP call dari Flutter | Menjalankan Firestore Transaction untuk kurangi saldo pengirim dan tambah saldo penerima secara atomik |
 | `redeemVoucher` | HTTP call dari Flutter | Memvalidasi saldo cukup, mengurangi `resicoin_balance`, mencatat penukaran di `resicoin_transactions` |
-| `updateEcoScoreAndLevel` | Dipanggil oleh fungsi lain | Menghitung ulang `eco_score` dan mengecek apakah `recycling_level` perlu dinaikkan |
+| `updateLevel` | Dipanggil oleh fungsi lain | Mengecek apakah `recycling_level` perlu dinaikkan |
 
 ---
 

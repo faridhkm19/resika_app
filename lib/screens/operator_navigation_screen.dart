@@ -1,6 +1,6 @@
+import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
 
 import '../services/tracking_simulator.dart';
@@ -42,52 +42,66 @@ class OperatorNavigationScreen extends StatefulWidget {
 class _OperatorNavigationScreenState extends State<OperatorNavigationScreen> {
   int _currentIndex = 0;
 
+  StreamSubscription<QuerySnapshot>? _pickupSub;
+  StreamSubscription<QuerySnapshot>? _recyclingSub;
+
   @override
   void initState() {
     super.initState();
     _currentIndex = widget.initialIndex;
     // Inisialisasi pelacakan di latar belakang (sama seperti resident)
     TrackingSimulator.instance.initGlobalListener();
-    // Inisialisasi FCM untuk notifikasi push
-    _initFCM();
+    // Gantikan FCM dengan local in-app notification via Stream
+    _initInAppNotifications();
   }
 
-  Future<void> _initFCM() async {
-    try {
-      // Minta izin notifikasi (wajib iOS, Android 13+)
-      await FirebaseMessaging.instance.requestPermission(
-        alert: true,
-        badge: true,
-        sound: true,
-      );
+  void _initInAppNotifications() {
+    // Hanya pantau laporan/request yang masuk sejak aplikasi dibuka
+    final Timestamp now = Timestamp.now();
 
-      // Ambil dan simpan FCM token ke Firestore
-      final token = await FirebaseMessaging.instance.getToken();
-      final uid   = FirebaseAuth.instance.currentUser?.uid;
-      if (token != null && uid != null) {
-        await FirebaseFirestore.instance
-            .collection('users')
-            .doc(uid)
-            .set({'fcm_token': token}, SetOptions(merge: true));
-      }
-
-      // Dengarkan notifikasi saat aplikasi di foreground
-      FirebaseMessaging.onMessage.listen((RemoteMessage message) {
-        if (mounted) {
-          final title = message.notification?.title ?? 'Notifikasi baru';
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(title),
-              behavior: SnackBarBehavior.floating,
-              shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10)),
-            ),
-          );
+    _pickupSub = FirebaseFirestore.instance
+        .collection('pickup_requests')
+        .where('created_at', isGreaterThanOrEqualTo: now)
+        .snapshots()
+        .listen((snapshot) {
+      for (var change in snapshot.docChanges) {
+        if (change.type == DocumentChangeType.added) {
+          _showNotification('Permintaan penjemputan baru masuk!');
         }
-      });
-    } catch (e) {
-      debugPrint('OperatorNavigationScreen: FCM init error — $e');
-    }
+      }
+    });
+
+    _recyclingSub = FirebaseFirestore.instance
+        .collection('recycling_reports')
+        .where('created_at', isGreaterThanOrEqualTo: now)
+        .snapshots()
+        .listen((snapshot) {
+      for (var change in snapshot.docChanges) {
+        if (change.type == DocumentChangeType.added) {
+          _showNotification('Laporan daur ulang baru masuk!');
+        }
+      }
+    });
+  }
+
+  void _showNotification(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        backgroundColor: const Color(0xFF5DA1D2), // Biru Resika
+        duration: const Duration(seconds: 4),
+      ),
+    );
+  }
+
+  @override
+  void dispose() {
+    _pickupSub?.cancel();
+    _recyclingSub?.cancel();
+    super.dispose();
   }
 
   static const List<Widget> _screens = [

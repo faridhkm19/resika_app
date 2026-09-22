@@ -8,7 +8,7 @@ import '../widgets/resika_page_header.dart';
 import '../widgets/resika_text_field.dart';
 import 'login_success_screen.dart';
 import 'onboarding_screen.dart';
-import 'role_selection_screen.dart';
+import 'sign_up_phone_screen.dart';
 
 // Halaman masuk akun
 class LoginScreen extends StatefulWidget {
@@ -223,7 +223,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 onTap: () {
                   Navigator.of(context).push(
                     MaterialPageRoute(
-                      builder: (_) => const RoleSelectionScreen(),
+                      builder: (_) => const SignUpPhoneScreen(),
                     ),
                   );
                 },

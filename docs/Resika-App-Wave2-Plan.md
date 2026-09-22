@@ -38,7 +38,7 @@ Kelompok ini paling prioritas karena akan menggantikan seluruh mekanisme verifik
 ### E4. Halaman Verifikasi Recycling Reports (Operator)
 - List seluruh `recycling_reports` berstatus `pending`
 - Tampilkan foto barang daur ulang, kategori, deskripsi user
-- Tombol **Approve/Reject** — approve akan memicu Cloud Function `onRecyclingReportApproved` yang sudah dirancang di blueprint (update saldo ResiCoin, eco_score, level)
+- Tombol **Approve/Reject** — approve akan memicu kalkulasi reward `RecyclingRewardService` secara client-side (update saldo ResiCoin, level)
 - Field `verified_by` diisi otomatis dengan UID operator
 
 ### E5. Notifikasi ke Operator
@@ -57,7 +57,7 @@ Dikerjakan setelah Kelompok E selesai dan diuji.
 
 ### G2. Dynamic Pricing Penuh
 - Ganti flat rate `vehiclePricing` dengan formula: jenis sampah + volume + **jarak** (hitung dari lokasi user ke titik operator/bank sampah) + tipe kendaraan
-- Pindahkan kalkulasi ke Cloud Function, supaya harga tidak bisa dimanipulasi dari client
+- Pindahkan kalkulasi ke logika client-side terpusat (dinamis berdasarkan input)
 
 ### G3. Tracking Real-Time Sungguhan (Evaluasi Kondisional)
 - Karena sekarang operator punya akun & aplikasi sendiri, opsi ini jadi lebih realistis: operator share lokasi real-time via HP mereka saat status `in_process`

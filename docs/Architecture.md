@@ -288,7 +288,7 @@ Alur ini didesain agar proses upload foto tidak memblokir tampilan. Foto tampil 
    - `approved` → animasi checkmark, banner ResiCoin; `RecyclingRewardService.processApproval()` dipanggil untuk memproses reward secara atomik
    - `rejected` → icon merah, saran mencoba ulang
 
-6. **RecyclingRewardService — Atomik reward**: Satu Firestore Transaction melakukan: baca laporan (guard idempotency), baca data user, hitung level tanaman saat approval, increment `recycling_breakdown[category]`, tambah `resicoin_balance`, update `eco_score`, dan catat ke `resicoin_transactions`. Jika `coin_awarded > 0`, transaksi dibatalkan untuk mencegah reward duplikat.
+6. **RecyclingRewardService — Atomik reward**: Satu Firestore Transaction melakukan: baca laporan (guard idempotency), baca data user, hitung level tanaman saat approval, increment `recycling_breakdown[category]`, tambah `resicoin_balance`, dan catat ke `resicoin_transactions`. Jika `coin_awarded > 0`, transaksi dibatalkan untuk mencegah reward duplikat.
 
 **Catatan desain penting:** `StackFit.expand` pada `RecyclingReportScreen` memaksa semua child non-positioned meluas ke seluruh layar. Semua widget overlay (header, card bawah) harus dibungkus `Positioned` agar tidak salah posisi akibat `StackFit.expand`.
 
@@ -302,7 +302,7 @@ RecyclingScreen
           └─ [Send] → Firestore add() → RecyclingPendingScreen(reportId)
               ├─ StreamBuilder → real-time status verifikasi
               └─ [approved] → RecyclingRewardService.processApproval()
-                  └─ Firestore Transaction atomik (reward + breakdown + eco_score)
+                  └─ Firestore Transaction atomik (reward + breakdown)
 ```
 
 ---

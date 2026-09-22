@@ -48,7 +48,7 @@ green_tips/{tipId}                 ← master data / CMS, read-only dari client
 | `profile_photo_url` | string | ⏳ Field ada, fitur upload foto profil belum ada di UI |
 | `goals_selected` | array<string> | ✅ Aktif dipakai |
 | `waste_collection_target_kg` | number | ✅ Aktif dipakai |
-| `eco_score` | number | ⏳ Tersimpan, tapi belum pernah diupdate (hanya via Cloud Function) |
+
 | `recycling_level` | number | ⏳ Tersimpan, tapi belum pernah diupdate |
 | `resicoin_balance` | number | ⏳ Tersimpan, tapi belum ada earning/spending |
 | `recycling_breakdown` | map | ⏳ Tersimpan, tapi belum diisi (butuh Cloud Function) |
@@ -57,7 +57,7 @@ green_tips/{tipId}                 ← master data / CMS, read-only dari client
 | `created_at` | timestamp | ✅ Aktif dipakai |
 | `updated_at` | timestamp | ✅ Aktif dipakai |
 
-> **Catatan keamanan:** `resicoin_balance`, `eco_score`, `recycling_level` — wajib tulis via Cloud Function, tidak boleh dari Flutter client.
+> **Catatan keamanan:** `resicoin_balance`, `recycling_level` — wajib tulis via Cloud Function, tidak boleh dari Flutter client.
 
 ---
 

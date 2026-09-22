@@ -174,7 +174,7 @@ Layar `RoleSelectionScreen` menampilkan tiga kartu peran: **Resident**, **Commun
 |---|---|
 | FR-21 | Pengguna bisa melaporkan kegiatan daur ulang dengan memilih kategori barang dan mengunggah foto. |
 | FR-22 | Laporan daur ulang disimpan ke Firestore collection `recycling_reports` dengan status awal `pending`. |
-| FR-23 | Operator memverifikasi laporan secara manual; jika disetujui, Cloud Function menambahkan ResiCoin ke saldo pengguna. |
+| FR-23 | Operator memverifikasi laporan secara manual; jika disetujui, service client-side menambahkan ResiCoin ke saldo pengguna. |
 | FR-24 | Pengguna bisa melihat saldo ResiCoin dan breakdown penggunaan per kategori (earn, redeem, transfer). |
 | FR-25 | Pengguna bisa menukar ResiCoin dengan voucher dari master data `vouchers` (konten dummy di Wave 1). |
 | FR-26 | Pengguna bisa mentransfer ResiCoin ke pengguna lain; transaksi dijalankan sebagai Firestore Transaction untuk menjaga konsistensi saldo. |
@@ -197,9 +197,9 @@ Layar `RoleSelectionScreen` menampilkan tiga kartu peran: **Resident**, **Commun
 | Kode | Kebutuhan |
 |---|---|
 | NFR-1 | PIN 6 digit pengguna disimpan dalam bentuk hash (SHA-256 atau bcrypt) di Firestore, tidak pernah dalam bentuk teks biasa. |
-| NFR-2 | Validasi PIN dilakukan lewat Cloud Function di sisi server, bukan dari kode Flutter, untuk mencegah ekstraksi hash dari APK. |
+| NFR-2 | Validasi PIN saat ini disimulasikan di sisi client, karena project pelatihan ini menggunakan Spark Plan. |
 | NFR-3 | Firestore Security Rules dikonfigurasi agar setiap pengguna hanya bisa membaca dan menulis dokumen miliknya sendiri. |
-| NFR-4 | Field sensitif seperti `resicoin_balance` dan `eco_score` hanya bisa diupdate lewat Cloud Function dengan Admin SDK, tidak langsung dari client. |
+| NFR-4 | Field sensitif seperti `resicoin_balance` saat ini dikelola dari client menggunakan Firestore Transaction (karena Spark Plan). Di production sungguhan, harus lewat Cloud Function dengan Admin SDK. |
 | NFR-5 | Transfer ResiCoin menggunakan Firestore Transaction (`runTransaction`) untuk mencegah race condition dan inkonsistensi saldo. |
 
 ### Performa
@@ -310,7 +310,7 @@ Prinsip yang dipegang: hanya komponen yang bergantung pada infrastruktur fisik a
 | Tracking posisi kendaraan | Simulasi | Geopoint digerakkan bertahap oleh script, bukan dari GPS armada nyata |
 | Notifikasi push (FCM) | Riil | Firebase Cloud Messaging gratis, tidak butuh simulasi |
 | Verifikasi daur ulang | Riil | Operator menekan Setujui/Tolak di `OperatorRecyclingDetailScreen`; reward ResiCoin diproses otomatis via `RecyclingRewardService` |
-| Saldo ResiCoin dan level | Riil | Dihitung oleh Cloud Function, tidak ada ketergantungan eksternal |
+| Saldo ResiCoin dan level | Riil | Dihitung secara client-side via Firestore Transaction (karena Spark Plan), tidak ada ketergantungan eksternal |
 | Konten voucher mitra | Simulasi | Data mitra masih dummy, tapi logic penukaran dan validasi saldo berjalan riil |
 
 ---

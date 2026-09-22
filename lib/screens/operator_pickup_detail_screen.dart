@@ -452,7 +452,7 @@ class _OperatorPickupDetailScreenState extends State<OperatorPickupDetailScreen>
         const SizedBox(height: 8),
         _buildInfoRow(Icons.location_on_outlined, address),
         const SizedBox(height: 8),
-        _buildInfoRow(Icons.directions_car_outlined, _normalizeVehicleDisplay(vehicleType)),
+        _buildInfoRow(_getVehicleIcon(vehicleType), _normalizeVehicleDisplay(vehicleType)),
       ],
     );
   }
@@ -977,5 +977,14 @@ class _OperatorPickupDetailScreenState extends State<OperatorPickupDetailScreen>
     if (lower == 'mobil_pick_up' || lower == 'mobil_pickup') return 'Mobil Pick Up';
     if (lower == 'truk_kontainer') return 'Truk Kontainer';
     return raw;
+  }
+
+  IconData _getVehicleIcon(String? raw) {
+    if (raw == null || raw.isEmpty) return Icons.directions_car_outlined;
+    final lower = raw.toLowerCase().replaceAll(' ', '_');
+    if (lower == 'motor_roda_tiga' || lower == 'motor_tiga_roda') return Icons.moped_outlined;
+    if (lower == 'mobil_pick_up' || lower == 'mobil_pickup') return Icons.local_shipping_outlined;
+    if (lower == 'truk_kontainer' || lower.contains('truk')) return Icons.fire_truck_outlined;
+    return Icons.directions_car_outlined;
   }
 }

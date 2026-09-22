@@ -109,13 +109,16 @@ class _LoginSuccessScreenState extends State<LoginSuccessScreen> {
 
               const SizedBox(height: 14),
 
-              const Padding(
-                padding: EdgeInsets.symmetric(horizontal: 8.0),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8.0),
                 child: Text(
-                  'Selamat, Anda berhasil masuk ke akun Anda. '
-                  'Selamat menikmati layanan Resika!',
+                  widget.role == 'operator'
+                      ? 'Selamat, Anda berhasil masuk ke akun Operator. '
+                        'Mari bantu kelola penjemputan dan daur ulang!'
+                      : 'Selamat, Anda berhasil masuk ke akun Anda. '
+                        'Selamat menikmati layanan Resika!',
                   textAlign: TextAlign.center,
-                  style: TextStyle(
+                  style: const TextStyle(
                     fontSize: 13,
                     height: 1.6,
                     color: Color(0xFF888888),

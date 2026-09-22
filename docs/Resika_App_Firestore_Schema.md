@@ -29,7 +29,7 @@ Sebelum masuk ke detail collection, penting dipahami bahwa tidak semua fitur di 
 | Logic penukaran voucher (pengurangan saldo, pencatatan) | **Riil** | Murni logic internal Firestore, tidak bergantung pihak ketiga |
 | Notifikasi (request pickup, acc operator) | **Riil** | Firebase Cloud Messaging gratis tanpa batas kuota signifikan, tidak butuh simulasi |
 | Verifikasi manual daur ulang oleh operator | **Riil** | Cukup panel admin internal, operator sungguhan menekan approve/reject |
-| Saldo ResiCoin, eco score, level system | **Riil** | Murni hasil kalkulasi Cloud Function, tidak ada ketergantungan eksternal |
+| Saldo ResiCoin, level system | **Riil** | Dihitung secara client-side (Flutter) via Firestore Transaction, karena batasan Spark Plan yang meniadakan Cloud Functions. |
 | State machine status pickup (Draft/Schedule/Process/History) | **Riil** | Berjalan sesuai aksi user dan operator sesungguhnya |
 | Scan AI klasifikasi barang | **Tidak relevan di Wave 1** | MVP menggunakan Skema B (verifikasi manual), bukan Skema A (AI) |
 
@@ -59,7 +59,7 @@ Path: `/users/{userId}` — `userId` mengikuti UID dari Firebase Authentication.
 | `profile_photo_url` | string | URL foto profil di Firebase Storage |
 | `goals_selected` | array\<string\> | Pilihan dari layar "Let's start by setting your goals" |
 | `waste_collection_target_kg` | number | Target mingguan/bulanan, hasil dari onboarding |
-| `eco_score` | number | Skor akumulasi, di-update tiap ada aktivitas pickup/recycling |
+
 | `recycling_level` | number | Level saat ini (lihat Kelompok C) |
 | `resicoin_balance` | number | Saldo koin saat ini (juga didenormalisasi di sini untuk akses cepat) |
 | `role` | string | `"resident"` — disiapkan untuk `"community"` / `"operator"` di pengembangan lanjutan (role selection UI sudah tampil semua, tapi hanya "Resident" yang aktif di Wave 1) |
@@ -69,7 +69,7 @@ Path: `/users/{userId}` — `userId` mengikuti UID dari Firebase Authentication.
 
 **Catatan simulasi OTP:** verifikasi nomor telepon di Wave 1 disimulasikan — kode OTP ditampilkan langsung di UI/debug log, tidak benar-benar dikirim lewat SMS, karena Firebase Phone Authentication mewajibkan Blaze Plan (kartu kredit) untuk pengiriman SMS sungguhan. Identitas akun Firebase Authentication yang sesungguhnya tetap menggunakan **Email + Password**, sementara nomor telepon hanya disimpan sebagai field `phone_number` biasa di Firestore, bukan sebagai mekanisme login utama.
 
-**Catatan keamanan penting:** validasi PIN sebaiknya tidak dilakukan di client (Flutter), melainkan lewat **Cloud Function** yang membandingkan hash di server. Kalau validasi dilakukan murni di client, PIN hash bisa diekstrak dan dianalisis dari APK.
+**Catatan keamanan penting:** Di project production, validasi PIN wajib lewat Cloud Function. Namun karena batasan Spark Plan pada project ini, validasi bisa dilakukan di sisi client (Flutter) untuk mensimulasikan flow tersebut.
 
 ---
 
@@ -178,7 +178,7 @@ recycling_breakdown: {
 }
 ```
 
-Field ini di-update lewat Cloud Function tiap kali ada `recycling_reports` baru berstatus `approved`, supaya konsisten dan tidak bisa dimanipulasi langsung dari client.
+Field ini di-update secara atomik melalui Firestore Transaction dari sisi client tiap kali ada `recycling_reports` baru berstatus `approved`.
 
 ### Aturan Level System
 
@@ -191,7 +191,7 @@ Path: `/level_config/{levelNumber}`
 | Field | Tipe | Keterangan |
 |---|---|---|
 | `level_number` | number | 1, 2, 3, dst |
-| `points_required` | number | Total eco_score/poin dibutuhkan untuk naik ke level ini |
+
 | `badge_name` | string | Opsional, nama badge/gelar |
 
 Ini dipisah jadi master data supaya threshold level bisa diubah tim tanpa perlu update kode aplikasi — cukup edit lewat Firebase Console.
@@ -212,7 +212,7 @@ Path: `/resicoin_transactions/{transactionId}` — top-level, bukan subcollectio
 | `status` | string | `"success"` / `"failed"` |
 | `created_at` | timestamp | |
 
-**Poin krusial soal transfer P2P:** operasi transfer koin **wajib** menggunakan **Firestore Transaction** (`runTransaction`), bukan dua operasi update terpisah (kurangi saldo pengirim, tambah saldo penerima). Kalau dilakukan terpisah, ada risiko race condition — misalnya dua transfer terjadi bersamaan dan saldo jadi tidak konsisten (bisa minus atau data hilang). Ini salah satu bagian yang lebih baik dikerjakan lewat Cloud Function, bukan langsung dari client Flutter, supaya validasi saldo cukup dan logic transaksi terjamin atomicity-nya.
+**Poin krusial soal transfer P2P:** operasi transfer koin **wajib** menggunakan **Firestore Transaction** (`runTransaction`), bukan dua operasi update terpisah (kurangi saldo pengirim, tambah saldo penerima). Kalau dilakukan terpisah, ada risiko race condition — misalnya dua transfer terjadi bersamaan dan saldo jadi tidak konsisten (bisa minus atau data hilang). Meskipun dieksekusi di client (Flutter) karena batasan Spark Plan, atomicity-nya tetap terjamin berkat Firestore Transaction.
 
 ### Collection: `vouchers`
 
@@ -228,7 +228,7 @@ Path: `/vouchers/{voucherId}` — master data, diisi manual oleh tim.
 | `image_url` | string | |
 | `is_active` | boolean | |
 
-**Catatan simulasi konten voucher:** field `partner_name` dan `description` di tahap Wave 1 diisi dengan data dummy/fiktif (belum kerja sama bisnis riil dengan Pegadaian, CarbonEthics, dst yang tampak di desain). Namun **logic penukarannya tetap riil** — pengurangan `resicoin_balance`, pencatatan di `resicoin_transactions`, dan validasi saldo cukup, semuanya berjalan sungguhan lewat Cloud Function `redeemVoucher`. Yang perlu diganti nanti hanyalah isi kontennya (mitra sungguhan) dan mekanisme pengiriman hadiah riil ke user, bukan struktur datanya.
+**Catatan simulasi konten voucher:** field `partner_name` dan `description` di tahap Wave 1 diisi dengan data dummy/fiktif (belum kerja sama bisnis riil dengan Pegadaian, CarbonEthics, dst yang tampak di desain). Namun **logic penukarannya tetap riil** — pengurangan `resicoin_balance`, pencatatan di `resicoin_transactions`, dan validasi saldo cukup, semuanya berjalan sungguhan secara client-side dengan Firestore Transaction. Yang perlu diganti nanti hanyalah isi kontennya (mitra sungguhan) dan mekanisme pengiriman hadiah riil ke user, bukan struktur datanya.
 
 ---
 
@@ -289,10 +289,10 @@ green_tips (top-level, master data/CMS)
 
 Poin ini penting disebutkan karena keamanan data seringkali terlewat oleh tim pemula — Firestore secara default **terbuka penuh** kalau security rules tidak dikonfigurasi dengan benar, artinya siapa pun bisa baca/tulis data orang lain kalau tidak dibatasi:
 
-- `users/{userId}`: hanya pemilik dokumen (`request.auth.uid == userId`) yang boleh baca/tulis dokumennya sendiri, kecuali field yang di-update lewat Cloud Function (seperti `resicoin_balance`, `eco_score`) sebaiknya **tidak bisa ditulis langsung dari client**, hanya lewat Cloud Function dengan Admin SDK.
+- `users/{userId}`: hanya pemilik dokumen (`request.auth.uid == userId`) yang boleh baca/tulis dokumennya sendiri. Di skenario production, update `resicoin_balance` harus diproteksi dengan Admin SDK di backend. Karena kita di Spark Plan, client akan langsung melakukan write via Firestore Transaction.
 - `pickup_requests`: user hanya bisa membuat dokumen dengan `user_id` miliknya sendiri, dan hanya bisa baca dokumen miliknya sendiri (operator butuh akses lebih luas, ini akan disesuaikan saat fitur login operator dibangun).
 - `waste_banks`, `vouchers`, `level_config`, `green_tips`: bisa dibaca semua user terautentikasi, tapi hanya bisa ditulis lewat Firebase Console (akun admin tim), bukan dari aplikasi.
-- `resicoin_transactions`: hanya bisa ditulis lewat Cloud Function, tidak pernah langsung dari client, untuk mencegah user memanipulasi saldo sendiri.
+- `resicoin_transactions`: pada skenario production, field ini hanya bisa ditulis lewat Cloud Function. Untuk project pelatihan (Spark Plan), diizinkan ditulis langsung dari client Flutter via Transaction.
 
 ---
 
@@ -302,5 +302,5 @@ Setelah blueprint ini disepakati tim, urutan kerja teknis berikutnya:
 
 1. Setup project Firebase, aktifkan Firestore, buat seluruh collection di atas (bisa dimulai dengan struktur kosong/dummy data)
 2. Tulis Firestore Security Rules sesuai garis besar di atas
-3. Identifikasi Cloud Functions yang dibutuhkan (validasi PIN, transfer coin, update eco_score/level, verifikasi recycling report)
+3. Tinjau kembali batasan Spark Plan, dan terapkan logika backend tersebut ke dalam client-side dengan memanfaatkan Firestore Transaction.
 4. Mulai development Kelompok A (Fondasi) sesuai urutan yang telah disepakati sebelumnya

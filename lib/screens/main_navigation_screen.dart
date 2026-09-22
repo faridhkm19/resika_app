@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
 import '../services/tracking_simulator.dart';
@@ -36,12 +39,78 @@ class MainNavigationScreen extends StatefulWidget {
 class _MainNavigationScreenState extends State<MainNavigationScreen> {
   int _currentIndex = 0;
 
+  StreamSubscription<QuerySnapshot>? _pickupSub;
+  StreamSubscription<QuerySnapshot>? _recyclingSub;
+
   @override
   void initState() {
     super.initState();
     _currentIndex = widget.initialIndex;
     // Inisialisasi pelacakan di latar belakang
     TrackingSimulator.instance.initGlobalListener();
+    _initInAppNotifications();
+  }
+
+  void _initInAppNotifications() {
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid == null) return;
+
+    _pickupSub = FirebaseFirestore.instance
+        .collection('pickup_requests')
+        .where('user_id', isEqualTo: uid)
+        .snapshots()
+        .listen((snapshot) {
+      for (var change in snapshot.docChanges) {
+        if (change.type == DocumentChangeType.modified) {
+          final data = change.doc.data() as Map<String, dynamic>?;
+          final status = data?['status'] ?? '';
+          if (status == 'in_process') {
+            _showNotification('Penjemputanmu sedang diproses oleh kurir!');
+          } else if (status == 'history') {
+            _showNotification('Penjemputan telah selesai dilakukan.');
+          }
+        }
+      }
+    });
+
+    _recyclingSub = FirebaseFirestore.instance
+        .collection('recycling_reports')
+        .where('user_id', isEqualTo: uid)
+        .snapshots()
+        .listen((snapshot) {
+      for (var change in snapshot.docChanges) {
+        if (change.type == DocumentChangeType.modified) {
+          final data = change.doc.data() as Map<String, dynamic>?;
+          final status = data?['verification_status'] ?? '';
+          final coins = data?['coin_awarded'] ?? 0;
+          if (status == 'approved') {
+            _showNotification('Laporan disetujui! Kamu mendapat +$coins ResiCoin 🎉');
+          } else if (status == 'rejected') {
+            _showNotification('Laporan daur ulang ditolak oleh operator.');
+          }
+        }
+      }
+    });
+  }
+
+  void _showNotification(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        backgroundColor: const Color(0xFF66B054), // Hijau Resika
+        duration: const Duration(seconds: 4),
+      ),
+    );
+  }
+
+  @override
+  void dispose() {
+    _pickupSub?.cancel();
+    _recyclingSub?.cancel();
+    super.dispose();
   }
 
   static const List<Widget> _screens = [

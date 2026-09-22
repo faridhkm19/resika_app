@@ -32,7 +32,7 @@ Dokumen ini disusun berdasarkan analisis langsung terhadap *source code* yang te
   - `lib/` : Direktori utama source code Dart.
   - `lib/services/` : Berisi layanan bisnis dan background processing. *(2 file)*
     - `tracking_simulator.dart` — menangani multi-timer background simulation dan sinkronisasi geospasial real-time.
-    - `recycling_reward_service.dart` — memproses reward daur ulang secara atomik via Firestore Transaction (guard idempotency, increment breakdown, update saldo & eco_score, catat transaksi).
+    - `recycling_reward_service.dart` — memproses reward daur ulang secara atomik via Firestore Transaction (guard idempotency, increment breakdown, update saldo, catat transaksi).
   - `lib/screens/` : Berisi komponen *View/Controller* utama untuk setiap halaman. *(32 file)* Daftar lengkap:
     - Auth & Onboarding: `onboarding_screen.dart`, `sign_up_login_sheet.dart`, `role_selection_screen.dart`, `sign_up_phone_screen.dart`, `sign_up_otp_screen.dart`, `sign_up_email_screen.dart`, `sign_up_password_screen.dart`, `sign_up_pin_screen.dart`, `verify_success_screen.dart`, `login_screen.dart`, `login_success_screen.dart`, `complete_biodata_screen.dart`, `personal_info_screen.dart`, `setting_goals_screen.dart`
     - Main Navigation: `main_navigation_screen.dart`
@@ -118,7 +118,7 @@ await _db.runTransaction((tx) async {
   tx.update(userRef, {
     'recycling_breakdown': breakdown,
     'resicoin_balance': balance + coins,
-    'eco_score': FieldValue.increment(coins),
+
   });
   tx.set(_db.collection('resicoin_transactions').doc(), {...});
 });

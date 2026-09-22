@@ -80,7 +80,6 @@ class RecyclingRewardService {
         tx.update(userRef, {
           'recycling_breakdown': breakdown,
           'resicoin_balance'   : balance + coins,
-          'eco_score'          : FieldValue.increment(coins),
         });
 
         // Catat riwayat transaksi koin
