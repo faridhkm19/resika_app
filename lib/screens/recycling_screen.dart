@@ -367,7 +367,7 @@ class _MyStatsTab extends StatelessWidget {
         // Jumlahkan semua nilai dalam breakdown map
         final total = breakdown.values.fold<int>(
           0,
-          (sum, v) => sum + ((v as num?)?.toInt() ?? 0),
+          (previousValue, v) => previousValue + ((v as num?)?.toInt() ?? 0),
         );
         final level = _getLevel(total);
 
@@ -897,28 +897,31 @@ class _HistoryCard extends StatelessWidget {
           ),
         ],
       ),
-      child: Row(
-        children: [
-          // Thumbnail foto atau placeholder
-          ClipRRect(
-            borderRadius: const BorderRadius.horizontal(
-              left: Radius.circular(14),
+      child: IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            // Thumbnail foto atau placeholder
+            ClipRRect(
+              borderRadius: const BorderRadius.horizontal(
+                left: Radius.circular(14),
+              ),
+              child: SizedBox(
+                width: 80,
+                child: photoUrl != null && photoUrl!.isNotEmpty
+                    ? CachedNetworkImage(
+                        imageUrl: photoUrl!,
+                        fit: BoxFit.cover,
+                        // Batasi resolusi decode di memori GPU agar tidak OOM
+                        memCacheWidth: 160,
+                        memCacheHeight: 160,
+                        fadeInDuration: const Duration(milliseconds: 200),
+                        placeholder: (context, url) => _buildShimmer(),
+                        errorWidget: (context, url, error) => _buildPlaceholder(),
+                      )
+                    : _buildPlaceholder(),
+              ),
             ),
-            child: photoUrl != null && photoUrl!.isNotEmpty
-                ? CachedNetworkImage(
-                    imageUrl: photoUrl!,
-                    width: 80,
-                    height: 80,
-                    fit: BoxFit.cover,
-                    // Batasi resolusi decode di memori GPU agar tidak OOM
-                    memCacheWidth: 160,
-                    memCacheHeight: 160,
-                    fadeInDuration: const Duration(milliseconds: 200),
-                    placeholder: (context, url) => _buildShimmer(),
-                    errorWidget: (context, url, error) => _buildPlaceholder(),
-                  )
-                : _buildPlaceholder(),
-          ),
           // Info kategori, tanggal, dan coin
           Expanded(
             child: Padding(
@@ -968,26 +971,29 @@ class _HistoryCard extends StatelessWidget {
               ),
             ),
           ),
-          // Badge status verifikasi
-          Padding(
-            padding: const EdgeInsets.only(right: 14),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-              decoration: BoxDecoration(
-                color: statusColor.withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(20),
-              ),
-              child: Text(
-                statusLabel,
-                style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w600,
-                  color: statusColor,
+            // Badge status verifikasi
+            Padding(
+              padding: const EdgeInsets.only(right: 14),
+              child: Center(
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                  decoration: BoxDecoration(
+                    color: statusColor.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Text(
+                    statusLabel,
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      color: statusColor,
+                    ),
+                  ),
                 ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

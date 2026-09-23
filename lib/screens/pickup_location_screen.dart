@@ -43,6 +43,7 @@ class _PickupLocationScreenState extends State<PickupLocationScreen> {
   LatLng? _pickedLatLng;
 
   bool _isFetchingUser = true;
+  bool _submitted = false;
 
   // Status kelengkapan formulir
   bool get _isContinueEnabled =>
@@ -189,6 +190,7 @@ class _PickupLocationScreenState extends State<PickupLocationScreen> {
 
   // Tampilkan lembar ringkasan pesanan
   void _onContinue() {
+    setState(() => _submitted = true);
     if (!_isContinueEnabled) return;
     showModalBottomSheet<void>(
       context: context,
@@ -257,6 +259,10 @@ class _PickupLocationScreenState extends State<PickupLocationScreen> {
                                     ),
                                   ),
                                 ),
+                          if (_submitted && _addressController.text.trim().isEmpty) ...[
+                            const SizedBox(height: 4),
+                            const Text('Alamat wajib diisi.', style: TextStyle(fontSize: 12, color: Colors.red)),
+                          ],
                           const SizedBox(height: 16),
 
                           _isFetchingUser
@@ -267,6 +273,10 @@ class _PickupLocationScreenState extends State<PickupLocationScreen> {
                                   controller: _phoneController,
                                   keyboardType: TextInputType.phone,
                                 ),
+                          if (_submitted && _phoneController.text.trim().isEmpty) ...[
+                            const SizedBox(height: 4),
+                            const Text('Nomor telepon wajib diisi.', style: TextStyle(fontSize: 12, color: Colors.red)),
+                          ],
                         ],
                       ),
                     ),
@@ -281,23 +291,41 @@ class _PickupLocationScreenState extends State<PickupLocationScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Expanded(
-                            child: _buildPickerField(
-                              label: 'Tanggal',
-                              hintText: 'Pilih Tanggal',
-                              controller: _dateController,
-                              icon: Icons.calendar_month_outlined,
-                              onTap: _pickDate,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                _buildPickerField(
+                                  label: 'Tanggal',
+                                  hintText: 'Pilih Tanggal',
+                                  controller: _dateController,
+                                  icon: Icons.calendar_month_outlined,
+                                  onTap: _pickDate,
+                                ),
+                                if (_submitted && _dateController.text.trim().isEmpty) ...[
+                                  const SizedBox(height: 4),
+                                  const Text('Wajib diisi.', style: TextStyle(fontSize: 12, color: Colors.red)),
+                                ],
+                              ],
                             ),
                           ),
                           const SizedBox(width: 12),
 
                           Expanded(
-                            child: _buildPickerField(
-                              label: 'Waktu',
-                              hintText: 'Pilih Waktu',
-                              controller: _timeController,
-                              icon: Icons.schedule_outlined,
-                              onTap: _pickTime,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                _buildPickerField(
+                                  label: 'Waktu',
+                                  hintText: 'Pilih Waktu',
+                                  controller: _timeController,
+                                  icon: Icons.schedule_outlined,
+                                  onTap: _pickTime,
+                                ),
+                                if (_submitted && _timeController.text.trim().isEmpty) ...[
+                                  const SizedBox(height: 4),
+                                  const Text('Wajib diisi.', style: TextStyle(fontSize: 12, color: Colors.red)),
+                                ],
+                              ],
                             ),
                           ),
                         ],
@@ -323,7 +351,7 @@ class _PickupLocationScreenState extends State<PickupLocationScreen> {
                     // Tombol konfirmasi
                     GradientContinueButton(
                       label: 'Lanjutkan',
-                      isEnabled: _isContinueEnabled,
+                      isEnabled: true,
                       onPressed: _onContinue,
                     ),
                   ],
@@ -404,7 +432,7 @@ class _PickupLocationScreenState extends State<PickupLocationScreen> {
                           padding: const EdgeInsets.symmetric(
                               horizontal: 16, vertical: 10),
                           child: Text(
-                            '${entry.key} — ${entry.value}',
+                            '${entry.key} (${entry.value})',
                             style: const TextStyle(
                               fontSize: 14,
                               fontWeight: FontWeight.w600,

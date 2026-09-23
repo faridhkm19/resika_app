@@ -37,6 +37,7 @@ class _PickupWasteScreenState extends State<PickupWasteScreen> {
   final Map<String, String> selectedWasteItems = {};
   final List<String> wastePhotoUrls = [];
   bool isUploadingPhoto = false;
+  bool _submitted = false;
 
   // Daftar kategori sampah
   static const List<_WasteType> _wasteTypes = [
@@ -135,6 +136,9 @@ class _PickupWasteScreenState extends State<PickupWasteScreen> {
 
   // Navigasi ke lokasi penjemputan
   void _onContinue() {
+    setState(() => _submitted = true);
+    if (!_isContinueEnabled) return;
+
     Navigator.of(context).push(
       MaterialPageRoute(
         builder: (_) => PickupLocationScreen(
@@ -205,17 +209,33 @@ class _PickupWasteScreenState extends State<PickupWasteScreen> {
                       },
                     ),
 
+                    if (_submitted && selectedWasteItems.isEmpty) ...[
+                      const SizedBox(height: 12),
+                      const Text(
+                        'Pilih minimal satu jenis sampah.',
+                        style: TextStyle(fontSize: 12, color: Colors.red),
+                      ),
+                    ],
+
                     const SizedBox(height: 28),
 
                     // Unggah foto dokumentasi
                     _buildPhotoSection(),
+
+                    if (_submitted && wastePhotoUrls.isEmpty) ...[
+                      const SizedBox(height: 12),
+                      const Text(
+                        'Unggah minimal satu foto sampah.',
+                        style: TextStyle(fontSize: 12, color: Colors.red),
+                      ),
+                    ],
 
                     const SizedBox(height: 32),
 
                     // Tombol konfirmasi
                     GradientContinueButton(
                       label: 'Lanjutkan',
-                      isEnabled: _isContinueEnabled,
+                      isEnabled: true,
                       onPressed: _onContinue,
                     ),
                   ],

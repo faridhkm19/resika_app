@@ -1,7 +1,7 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'login_screen.dart';
-import 'sign_up_phone_screen.dart';
+import 'sign_up_screen.dart';
 
 // Warna utama halaman
 const Color _kSheetGradLeft = Color(0xFF5DA1D2);
@@ -140,7 +140,7 @@ class _SignUpLoginSheet extends StatelessWidget {
 
         Navigator.of(context).push(
           MaterialPageRoute(
-            builder: (_) => const SignUpPhoneScreen(),
+            builder: (_) => const SignUpScreen(),
           ),
         );
       },

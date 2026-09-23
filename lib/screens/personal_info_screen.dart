@@ -31,7 +31,7 @@ class _PersonalInfoScreenState extends State<PersonalInfoScreen> {
   DateTime? _selectedDate;
   bool _isLoading  = false;
   bool _isFetching = true;
-  bool _hasChanges = false;
+  bool _submitted  = false;
   String? _errorMessage;
   String? _successMessage;
 
@@ -45,14 +45,8 @@ class _PersonalInfoScreenState extends State<PersonalInfoScreen> {
   @override
   void initState() {
     super.initState();
-    // Pantau perubahan masukan formulir
-    for (final c in [_fullNameController, _genderController, _addressController]) {
-      c.addListener(_onFieldChanged);
-    }
     _fetchUserData();
   }
-
-  void _onFieldChanged() => setState(() => _hasChanges = true);
 
   @override
   void dispose() {
@@ -104,7 +98,6 @@ class _PersonalInfoScreenState extends State<PersonalInfoScreen> {
       if (mounted) {
         setState(() {
           _isFetching  = false;
-          _hasChanges  = false; // Reset setelah data dimuat
         });
       }
     }
@@ -138,7 +131,6 @@ class _PersonalInfoScreenState extends State<PersonalInfoScreen> {
     if (picked != null && mounted) {
       setState(() {
         _selectedDate = picked;
-        _hasChanges   = true;
 
         _dobController.text =
             '${picked.day.toString().padLeft(2, '0')}/'
@@ -169,13 +161,13 @@ class _PersonalInfoScreenState extends State<PersonalInfoScreen> {
     if (result != null && mounted) {
       setState(() {
         _addressController.text = result['address'] as String? ?? '';
-        _hasChanges = true;
       });
     }
   }
 
   // Simpan perubahan profil ke database
   Future<void> _onSave() async {
+    setState(() => _submitted = true);
     if (!_isFormValid || _isLoading) return;
 
     setState(() {
@@ -204,7 +196,6 @@ class _PersonalInfoScreenState extends State<PersonalInfoScreen> {
       if (!mounted) return;
       setState(() {
         _isLoading      = false;
-        _hasChanges     = false;
         _successMessage = 'Data berhasil diperbarui!';
       });
 
@@ -264,10 +255,23 @@ class _PersonalInfoScreenState extends State<PersonalInfoScreen> {
                             hintText: 'Nama Lengkap',
                             controller: _fullNameController,
                           ),
+                          if (_submitted && _fullNameController.text.trim().isEmpty) ...[
+                            const SizedBox(height: 4),
+                            const Text(
+                              'Nama lengkap wajib diisi.',
+                              style: TextStyle(fontSize: 12, color: Colors.red),
+                            ),
+                          ],
                           const SizedBox(height: 16),
 
-                          // Pilihan jenis kelamin
                           _buildGenderField(),
+                          if (_submitted && _genderController.text.trim().isEmpty) ...[
+                            const SizedBox(height: 4),
+                            const Text(
+                              'Jenis kelamin wajib dipilih.',
+                              style: TextStyle(fontSize: 12, color: Colors.red),
+                            ),
+                          ],
                           const SizedBox(height: 16),
 
                           // Tanggal lahir pengguna
@@ -278,6 +282,13 @@ class _PersonalInfoScreenState extends State<PersonalInfoScreen> {
                             readOnly: true,
                             onTap: _pickDate,
                           ),
+                          if (_submitted && _dobController.text.isEmpty) ...[
+                            const SizedBox(height: 4),
+                            const Text(
+                              'Tanggal lahir wajib diisi.',
+                              style: TextStyle(fontSize: 12, color: Colors.red),
+                            ),
+                          ],
                           const SizedBox(height: 16),
 
                           // Usia pengguna
@@ -311,6 +322,13 @@ class _PersonalInfoScreenState extends State<PersonalInfoScreen> {
                               ),
                             ),
                           ),
+                          if (_submitted && _addressController.text.trim().isEmpty) ...[
+                            const SizedBox(height: 4),
+                            const Text(
+                              'Alamat rumah wajib diisi.',
+                              style: TextStyle(fontSize: 12, color: Colors.red),
+                            ),
+                          ],
                           const SizedBox(height: 4),
                           // Keterangan penentuan lokasi peta
                           Row(
@@ -371,7 +389,7 @@ class _PersonalInfoScreenState extends State<PersonalInfoScreen> {
                                 )
                               : GradientContinueButton(
                                   label: 'Simpan Perubahan',
-                                  isEnabled: _isFormValid && _hasChanges,
+                                  isEnabled: true,
                                   onPressed: _onSave,
                                 ),
 
@@ -516,7 +534,6 @@ class _PersonalInfoScreenState extends State<PersonalInfoScreen> {
                 if (val != null) {
                   setState(() {
                     _genderController.text = val;
-                    _hasChanges = true;
                   });
                 }
               },

@@ -339,12 +339,13 @@ class TrackingSimulator {
             for (final item in items) {
               if (item is Map) {
                 final size = item['size'] as String?;
-                if (size == 'Kecil' || size == 'Ringan')
+                if (size == 'Kecil' || size == 'Ringan') {
                   totalCoins += 10;
-                else if (size == 'Sedang')
+                } else if (size == 'Sedang') {
                   totalCoins += 20;
-                else if (size == 'Besar' || size == 'Berat')
+                } else if (size == 'Besar' || size == 'Berat') {
                   totalCoins += 30;
+                }
               }
             }
           }

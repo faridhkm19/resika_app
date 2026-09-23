@@ -62,7 +62,7 @@ class RecyclingRewardService {
 
         // Hitung perolehan koin
         final currentTotal = breakdown.values.fold<int>(
-          0, (sum, v) => sum + ((v as num?)?.toInt() ?? 0),
+          0, (previousValue, v) => previousValue + ((v as num?)?.toInt() ?? 0),
         );
         final plantLevel = _getPlantLevel(currentTotal);
         final coins      = _coinsForPlantLevel(plantLevel);

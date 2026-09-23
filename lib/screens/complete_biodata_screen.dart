@@ -31,6 +31,7 @@ class _CompleteBiodataScreenState extends State<CompleteBiodataScreen> {
   DateTime? _selectedDate;
   bool _isLoading    = false;
   bool _isFetching   = true;
+  bool _submitted    = false;
   String? _errorMessage;
 
   // Validasi kelengkapan formulir
@@ -153,6 +154,7 @@ class _CompleteBiodataScreenState extends State<CompleteBiodataScreen> {
 
   // Simpan data biodata ke Firestore
   Future<void> _onContinue() async {
+    setState(() => _submitted = true);
     if (!_isFormValid || _isLoading) return;
 
     setState(() {
@@ -251,9 +253,23 @@ class _CompleteBiodataScreenState extends State<CompleteBiodataScreen> {
                       hintText: 'Nama Lengkap',
                       controller: _fullNameController,
                     ),
+                    if (_submitted && _fullNameController.text.trim().isEmpty) ...[
+                      const SizedBox(height: 4),
+                      const Text(
+                        'Nama lengkap wajib diisi.',
+                        style: TextStyle(fontSize: 12, color: Colors.red),
+                      ),
+                    ],
                     const SizedBox(height: 16),
 
                     _buildGenderField(),
+                    if (_submitted && _genderController.text.trim().isEmpty) ...[
+                      const SizedBox(height: 4),
+                      const Text(
+                        'Jenis kelamin wajib dipilih.',
+                        style: TextStyle(fontSize: 12, color: Colors.red),
+                      ),
+                    ],
                     const SizedBox(height: 16),
 
                     ResikaTextField(
@@ -263,6 +279,13 @@ class _CompleteBiodataScreenState extends State<CompleteBiodataScreen> {
                       readOnly: true,
                       onTap: _pickDate,
                     ),
+                    if (_submitted && _dobController.text.isEmpty) ...[
+                      const SizedBox(height: 4),
+                      const Text(
+                        'Tanggal lahir wajib diisi.',
+                        style: TextStyle(fontSize: 12, color: Colors.red),
+                      ),
+                    ],
                     const SizedBox(height: 16),
 
                     ResikaTextField(
@@ -296,6 +319,13 @@ class _CompleteBiodataScreenState extends State<CompleteBiodataScreen> {
                         ),
                       ),
                     ),
+                    if (_submitted && _addressController.text.trim().isEmpty) ...[
+                      const SizedBox(height: 4),
+                      const Text(
+                        'Alamat rumah wajib diisi.',
+                        style: TextStyle(fontSize: 12, color: Colors.red),
+                      ),
+                    ],
                     const SizedBox(height: 16),
 
                     _isFetching
@@ -332,7 +362,7 @@ class _CompleteBiodataScreenState extends State<CompleteBiodataScreen> {
                           )
                         : GradientContinueButton(
                             label: 'Lanjutkan',
-                            isEnabled: _isFormValid,
+                            isEnabled: true,
                             onPressed: _onContinue,
                           ),
                   ],

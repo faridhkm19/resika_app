@@ -1,12 +1,14 @@
 import 'dart:async';
 import 'dart:math';
 
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../widgets/resika_help_button.dart';
 import '../widgets/resika_page_header.dart';
-import 'sign_up_email_screen.dart';
+import 'sign_up_pin_screen.dart';
 
 // Warna utama halaman
 const Color _kAccentBlue = Color(0xFF5DA1D2);
@@ -17,10 +19,14 @@ class SignUpOtpScreen extends StatefulWidget {
     super.key,
     required this.phoneNumber,
     required this.generatedOtp,
+    required this.email,
+    required this.password,
   });
 
   final String phoneNumber;
   final String generatedOtp;
+  final String email;
+  final String password;
 
   @override
   State<SignUpOtpScreen> createState() => _SignUpOtpScreenState();
@@ -37,6 +43,7 @@ class _SignUpOtpScreenState extends State<SignUpOtpScreen> {
 
   late String _currentOtp;
   String? _errorMessage;
+  bool   _isCreatingAccount = false;
 
   @override
   void initState() {
@@ -105,16 +112,10 @@ class _SignUpOtpScreenState extends State<SignUpOtpScreen> {
     }
   }
 
-  // Verifikasi kesesuaian OTP
+  // Verifikasi kesesuaian OTP dan buat akun Firebase
   void _verifyOtp(String entered) {
     if (entered == _currentOtp) {
-      Navigator.of(context).push(
-        MaterialPageRoute(
-          builder: (_) => SignUpEmailScreen(
-            phoneNumber: widget.phoneNumber,
-          ),
-        ),
-      );
+      _createAccount();
     } else {
       setState(() {
         _errorMessage = 'Kode OTP salah, silakan coba lagi.';
@@ -123,6 +124,83 @@ class _SignUpOtpScreenState extends State<SignUpOtpScreen> {
         c.clear();
       }
       _focusNodes[0].requestFocus();
+    }
+  }
+
+  // Buat akun Firebase setelah OTP berhasil diverifikasi
+  Future<void> _createAccount() async {
+    if (_isCreatingAccount) return;
+    setState(() {
+      _isCreatingAccount = true;
+      _errorMessage      = null;
+    });
+
+    try {
+      final UserCredential credential =
+          await FirebaseAuth.instance.createUserWithEmailAndPassword(
+        email   : widget.email,
+        password: widget.password,
+      );
+
+      final String uid = credential.user!.uid;
+
+      // Inisialisasi data awal pengguna di Firestore
+      await FirebaseFirestore.instance.collection('users').doc(uid).set({
+        'full_name'           : '',
+        'email'               : widget.email,
+        'phone_number'        : widget.phoneNumber,
+        'phone_verified'      : true,
+        'role'                : 'resident',
+        'created_at'          : FieldValue.serverTimestamp(),
+        'updated_at'          : FieldValue.serverTimestamp(),
+        'resicoin_balance'    : 0,
+        'recycling_level'     : 1,
+        'recycling_breakdown' : <String, dynamic>{},
+      });
+
+      if (!mounted) return;
+      setState(() => _isCreatingAccount = false);
+
+      // Lanjut ke pembuatan PIN
+      Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => const SignUpPinScreen(),
+        ),
+      );
+    } on FirebaseAuthException catch (e) {
+      if (!mounted) return;
+      String message;
+      switch (e.code) {
+        case 'email-already-in-use':
+          message = 'Email sudah terdaftar, silakan gunakan email lain atau login.';
+          break;
+        case 'weak-password':
+          message = 'Password terlalu lemah, gunakan minimal 8 karakter.';
+          break;
+        case 'invalid-email':
+          message = 'Format email tidak valid.';
+          break;
+        case 'network-request-failed':
+          message = 'Tidak ada koneksi internet, silakan periksa jaringan Anda.';
+          break;
+        default:
+          message = 'Terjadi kesalahan: ${e.message}';
+      }
+      setState(() {
+        _isCreatingAccount = false;
+        _errorMessage      = message;
+      });
+      for (final c in _controllers) {
+        c.clear();
+      }
+      _focusNodes[0].requestFocus();
+    } catch (e) {
+      if (!mounted) return;
+      debugPrint('Account creation failed: $e');
+      setState(() {
+        _isCreatingAccount = false;
+        _errorMessage      = 'Terjadi kesalahan, silakan coba lagi.';
+      });
     }
   }
 

@@ -38,6 +38,7 @@ class _TransferDetailScreenState extends State<TransferDetailScreen> {
   String _senderName   = 'Pengguna';
   bool _isFavorite     = false;
   bool _isTransferring = false;
+  bool _submitted      = false;
 
   @override
   void initState() {
@@ -89,6 +90,7 @@ class _TransferDetailScreenState extends State<TransferDetailScreen> {
   }
 
   Future<void> _executeTransfer() async {
+    setState(() => _submitted = true);
     if (!_isFormValid || _isTransferring) return;
 
     final amount = int.parse(_amountController.text.trim());
@@ -503,13 +505,32 @@ class _TransferDetailScreenState extends State<TransferDetailScreen> {
                     ),
 
                     Builder(builder: (_) {
-                      final amount = int.tryParse(_amountController.text.trim()) ?? 0;
-                      if (amount > _currentSenderBalance && amount > 0) {
+                      final amountText = _amountController.text.trim();
+                      if (_submitted && amountText.isEmpty) {
+                        return const Padding(
+                          padding: EdgeInsets.only(top: 8),
+                          child: Text(
+                            'Jumlah koin wajib diisi.',
+                            style: TextStyle(fontSize: 12, color: Colors.red),
+                          ),
+                        );
+                      }
+
+                      final amount = int.tryParse(amountText) ?? 0;
+                      if (_submitted && amount <= 0) {
+                        return const Padding(
+                          padding: EdgeInsets.only(top: 8),
+                          child: Text(
+                            'Jumlah transfer harus lebih dari 0.',
+                            style: TextStyle(fontSize: 12, color: Colors.red),
+                          ),
+                        );
+                      } else if ((_submitted || amountText.isNotEmpty) && amount > _currentSenderBalance && amount > 0) {
                         return Padding(
                           padding: const EdgeInsets.only(top: 8),
                           child: Text(
                             'Jumlah melebihi saldo ($_currentSenderBalance koin).',
-                            style: const TextStyle(fontSize: 13, color: Color(0xFFE57373)),
+                            style: const TextStyle(fontSize: 12, color: Colors.red),
                           ),
                         );
                       }
@@ -570,7 +591,7 @@ class _TransferDetailScreenState extends State<TransferDetailScreen> {
                           )
                         : GradientContinueButton(
                             label    : 'Transfer Sekarang',
-                            isEnabled: _isFormValid,
+                            isEnabled: true,
                             onPressed: _executeTransfer,
                           ),
                   ],

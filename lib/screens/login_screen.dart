@@ -8,7 +8,7 @@ import '../widgets/resika_page_header.dart';
 import '../widgets/resika_text_field.dart';
 import 'login_success_screen.dart';
 import 'onboarding_screen.dart';
-import 'sign_up_phone_screen.dart';
+import 'sign_up_screen.dart';
 
 // Halaman masuk akun
 class LoginScreen extends StatefulWidget {
@@ -24,6 +24,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
   bool _obscurePassword = true;
   bool _isLoading       = false;
+  bool _submitted       = false;
   String? _errorMessage;
 
   static final RegExp _emailRegex = RegExp(
@@ -56,6 +57,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
   // Proses autentikasi pengguna
   Future<void> _onLogin() async {
+    setState(() => _submitted = true);
     if (!_isFormValid || _isLoading) return;
 
     setState(() {
@@ -159,6 +161,20 @@ class _LoginScreenState extends State<LoginScreen> {
                 keyboardType: TextInputType.emailAddress,
               ),
 
+              if (_submitted && !_isEmailValid) ...[
+                const SizedBox(height: 8),
+                Text(
+                  _emailController.text.isEmpty
+                      ? 'Email wajib diisi.'
+                      : 'Format email tidak valid.',
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: Colors.red,
+                    height: 1.4,
+                  ),
+                ),
+              ],
+
               const SizedBox(height: 16),
 
               Stack(
@@ -188,6 +204,18 @@ class _LoginScreenState extends State<LoginScreen> {
                 ],
               ),
 
+              if (_submitted && !_isPasswordValid) ...[
+                const SizedBox(height: 8),
+                const Text(
+                  'Kata sandi wajib diisi.',
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: Colors.red,
+                    height: 1.4,
+                  ),
+                ),
+              ],
+
               if (_errorMessage != null) ...[
                 const SizedBox(height: 12),
                 Text(
@@ -212,7 +240,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     )
                   : GradientContinueButton(
                       label: 'Masuk',
-                      isEnabled: _isFormValid,
+                      isEnabled: true,
                       onPressed: _onLogin,
                     ),
 
@@ -223,7 +251,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 onTap: () {
                   Navigator.of(context).push(
                     MaterialPageRoute(
-                      builder: (_) => const SignUpPhoneScreen(),
+                      builder: (_) => const SignUpScreen(),
                     ),
                   );
                 },

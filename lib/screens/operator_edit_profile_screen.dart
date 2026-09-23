@@ -25,6 +25,7 @@ class _OperatorEditProfileScreenState
 
   bool _isLoading  = false;
   bool _isFetching = true;
+  bool _submitted  = false;
   String? _errorMessage;
 
   bool get _isFormValid =>
@@ -64,6 +65,7 @@ class _OperatorEditProfileScreenState
   }
 
   Future<void> _saveProfile() async {
+    setState(() => _submitted = true);
     if (!_isFormValid || _isLoading) return;
     setState(() { _isLoading = true; _errorMessage = null; });
     try {
@@ -135,6 +137,13 @@ class _OperatorEditProfileScreenState
                             hintText: 'Masukkan nama lengkap',
                             controller: _fullNameController,
                           ),
+                          if (_submitted && _fullNameController.text.trim().isEmpty) ...[
+                            const SizedBox(height: 4),
+                            const Text(
+                              'Nama lengkap wajib diisi.',
+                              style: TextStyle(fontSize: 12, color: Colors.red),
+                            ),
+                          ],
                           const SizedBox(height: 16),
 
                           const Text(
@@ -151,6 +160,13 @@ class _OperatorEditProfileScreenState
                             controller: _phoneController,
                             keyboardType: TextInputType.phone,
                           ),
+                          if (_submitted && _phoneController.text.trim().isEmpty) ...[
+                            const SizedBox(height: 4),
+                            const Text(
+                              'Nomor HP wajib diisi.',
+                              style: TextStyle(fontSize: 12, color: Colors.red),
+                            ),
+                          ],
                           const SizedBox(height: 16),
 
                           // Email (read-only)
@@ -203,7 +219,7 @@ class _OperatorEditProfileScreenState
                           // Tombol simpan
                           GradientContinueButton(
                             label: 'Simpan Perubahan',
-                            isEnabled: _isFormValid && !_isLoading,
+                            isEnabled: !_isLoading,
                             onPressed: _saveProfile,
                           ),
                         ],

@@ -24,6 +24,7 @@ class _SignUpEmailScreenState extends State<SignUpEmailScreen> {
   final TextEditingController _emailController = TextEditingController();
 
   bool _isLoading = false;
+  bool _submitted = false;
   String? _errorMessage;
 
   static final RegExp _emailRegex = RegExp(
@@ -36,6 +37,7 @@ class _SignUpEmailScreenState extends State<SignUpEmailScreen> {
 
   // Validasi email dan lanjut ke password
   Future<void> _onSave() async {
+    setState(() => _submitted = true);
     if (!_isEmailValid || _isLoading) return;
 
     setState(() {
@@ -143,6 +145,20 @@ class _SignUpEmailScreenState extends State<SignUpEmailScreen> {
                 keyboardType: TextInputType.emailAddress,
               ),
 
+              if (_submitted && !_isEmailValid) ...[
+                const SizedBox(height: 8),
+                Text(
+                  _emailController.text.isEmpty
+                      ? 'Email wajib diisi.'
+                      : 'Format email tidak valid.',
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: Colors.red,
+                    height: 1.4,
+                  ),
+                ),
+              ],
+
               if (_errorMessage != null) ...[
                 const SizedBox(height: 8),
                 Text(
@@ -167,7 +183,7 @@ class _SignUpEmailScreenState extends State<SignUpEmailScreen> {
                     )
                   : GradientContinueButton(
                       label: 'Simpan',
-                      isEnabled: _isEmailValid,
+                      isEnabled: true,
                       onPressed: _onSave,
                     ),
 

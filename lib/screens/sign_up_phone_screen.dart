@@ -25,6 +25,7 @@ class _SignUpPhoneScreenState extends State<SignUpPhoneScreen> {
   final TextEditingController _phoneController = TextEditingController();
 
   bool _isLoading = false;
+  bool _submitted = false;
   String? _errorMessage;
 
   // Validasi nomor telepon
@@ -33,6 +34,7 @@ class _SignUpPhoneScreenState extends State<SignUpPhoneScreen> {
 
   // Validasi nomor dan kirim kode OTP
   Future<void> _onContinue() async {
+    setState(() => _submitted = true);
     if (!_isPhoneValid || _isLoading) return;
 
     setState(() {
@@ -78,6 +80,8 @@ class _SignUpPhoneScreenState extends State<SignUpPhoneScreen> {
         builder: (_) => SignUpOtpScreen(
           phoneNumber: fullPhone,
           generatedOtp: otp,
+          email: '',
+          password: '',
         ),
       ),
     );
@@ -238,6 +242,18 @@ class _SignUpPhoneScreenState extends State<SignUpPhoneScreen> {
                 ],
               ),
 
+              if (_submitted && !_isPhoneValid) ...[
+                const SizedBox(height: 8),
+                const Text(
+                  'Nomor telepon wajib diisi (min. 10 digit).',
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: Colors.red,
+                    height: 1.4,
+                  ),
+                ),
+              ],
+
               if (_errorMessage != null) ...[
                 const SizedBox(height: 8),
                 Text(
@@ -281,7 +297,7 @@ class _SignUpPhoneScreenState extends State<SignUpPhoneScreen> {
                     )
                   : GradientContinueButton(
                       label: 'Lanjutkan',
-                      isEnabled: _isPhoneValid,
+                      isEnabled: true,
                       onPressed: _onContinue,
                     ),
 

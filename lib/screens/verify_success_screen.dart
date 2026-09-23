@@ -41,7 +41,7 @@ class VerifySuccessScreen extends StatelessWidget {
               const SizedBox(height: 32),
 
               const Text(
-                'Kenali Resika lebih jauh.',
+                'Selamat Datang di Resika',
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: 22,

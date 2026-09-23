@@ -215,38 +215,30 @@ class _OperatorProfileScreenState extends State<OperatorProfileScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: const Color(0xFFF5F5F5),
-      body: _isFetching
-          ? const Center(child: CircularProgressIndicator())
-          : Column(
-              children: [
-                _buildHeader(),
-                Expanded(
-                  child: SingleChildScrollView(
-                    padding: const EdgeInsets.only(bottom: 100),
-                    child: Column(
-                      children: [
-                        const SizedBox(height: 24),
-                        _buildMenuSection(),
-                        const SizedBox(height: 8),
-                        _buildLogoutTile(),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
+      body: Column(
+        children: [
+          _buildHeader(),
+          Expanded(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.only(bottom: 100),
+              child: Column(
+                children: [
+                  const SizedBox(height: 24),
+                  _buildProfilePhotoSection(),
+                  const SizedBox(height: 28),
+                  _buildMenuSection(),
+                ],
+              ),
             ),
+          ),
+        ],
+      ),
     );
   }
 
   // ── Header gradien + avatar ───────────────────────────────────────────────────
 
   Widget _buildHeader() {
-    final photoUrl = (_userData?['profile_photo_url'] as String?) ?? '';
-    final fullName = ((_userData?['full_name'] as String?)?.trim().isEmpty ?? true)
-        ? 'Operator'
-        : (_userData!['full_name'] as String).trim();
-    final email = FirebaseAuth.instance.currentUser?.email ?? '-';
-
     return Container(
       width: double.infinity,
       decoration: const BoxDecoration(
@@ -259,89 +251,17 @@ class _OperatorProfileScreenState extends State<OperatorProfileScreen> {
       child: SafeArea(
         bottom: false,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 24, 20, 28),
+          padding: const EdgeInsets.fromLTRB(20, 24, 20, 24),
           child: Column(
-            children: [
-              // Avatar lingkaran
-              Container(
-                width: 82,
-                height: 82,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  border: Border.all(color: Colors.white, width: 3),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.15),
-                      blurRadius: 10,
-                      offset: const Offset(0, 3),
-                    ),
-                  ],
-                ),
-                child: ClipOval(
-                  child: photoUrl.isNotEmpty
-                      ? CachedNetworkImage(
-                          imageUrl: photoUrl,
-                          fit: BoxFit.cover,
-                          placeholder: (_, _) => Container(
-                            color: Colors.white24,
-                            child: const Icon(Icons.person,
-                                color: Colors.white70, size: 36),
-                          ),
-                          errorWidget: (_, _, _) => Container(
-                            color: Colors.white24,
-                            child: const Icon(Icons.person,
-                                color: Colors.white70, size: 36),
-                          ),
-                        )
-                      : Container(
-                          color: Colors.white24,
-                          child: const Icon(Icons.person,
-                              color: Colors.white70, size: 36),
-                        ),
-                ),
-              ),
-              const SizedBox(height: 14),
-
-              // Nama
-              Text(
-                fullName,
-                style: const TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.bold,
-                  color: Colors.white,
-                ),
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 4),
-
-              // Email
-              Text(
-                email,
-                style: TextStyle(
-                  fontSize: 13,
-                  color: Colors.white.withValues(alpha: 0.85),
-                ),
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 10),
-
-              // Badge "Operator"
-              Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.2),
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(
-                      color: Colors.white.withValues(alpha: 0.4)),
-                ),
-                child: const Text(
-                  'Operator',
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: const [
+              Center(
+                child: Text(
+                  'Profil Operator',
                   style: TextStyle(
-                    fontSize: 12,
+                    fontSize: 24,
                     fontWeight: FontWeight.bold,
                     color: Colors.white,
-                    letterSpacing: 0.5,
                   ),
                 ),
               ),
@@ -352,50 +272,186 @@ class _OperatorProfileScreenState extends State<OperatorProfileScreen> {
     );
   }
 
+  // ── Bagian foto profil dan nama ────────────────────────────────────────────────
+  Widget _buildProfilePhotoSection() {
+    final photoUrl = (_userData?['profile_photo_url'] as String?) ?? '';
+    final fullName = ((_userData?['full_name'] as String?)?.trim().isEmpty ?? true)
+        ? 'Operator'
+        : (_userData!['full_name'] as String).trim();
+    final email = FirebaseAuth.instance.currentUser?.email ?? '-';
+
+    return Column(
+      children: [
+        // Avatar lingkaran
+        Container(
+          width: 100,
+          height: 100,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            border: Border.all(color: Colors.white, width: 3),
+          ),
+          child: ClipOval(
+            child: _isFetching
+                ? Container(
+                    color: const Color(0xFFD0E8F5),
+                    child: const Center(
+                      child: SizedBox(
+                        width: 28,
+                        height: 28,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2.5,
+                          valueColor: AlwaysStoppedAnimation<Color>(_kBlue),
+                        ),
+                      ),
+                    ),
+                  )
+                : (photoUrl.isNotEmpty)
+                    ? CachedNetworkImage(
+                        imageUrl: photoUrl,
+                        fit: BoxFit.cover,
+                        placeholder: (_, _) => Container(
+                          color: const Color(0xFFD0E8F5),
+                          child: const Icon(Icons.person,
+                              color: _kBlue, size: 52),
+                        ),
+                        errorWidget: (_, _, _) => Container(
+                          color: const Color(0xFFD0E8F5),
+                          child: const Icon(Icons.person,
+                              color: _kBlue, size: 52),
+                        ),
+                      )
+                    : Container(
+                        color: const Color(0xFFD0E8F5),
+                        child: const Icon(Icons.person,
+                            color: _kBlue, size: 52),
+                      ),
+          ),
+        ),
+        const SizedBox(height: 14),
+
+        // Nama
+        _isFetching
+            ? Container(
+                width: 140,
+                height: 20,
+                decoration: BoxDecoration(
+                  color: const Color(0xFFDDDDDD),
+                  borderRadius: BorderRadius.circular(6),
+                ),
+              )
+            : Text(
+                fullName,
+                style: const TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
+                  color: Color(0xFF1A1A1A),
+                  letterSpacing: 0.1,
+                ),
+                textAlign: TextAlign.center,
+              ),
+        const SizedBox(height: 4),
+
+        // Email
+        _isFetching
+            ? Container(
+                width: 100,
+                height: 14,
+                margin: const EdgeInsets.only(top: 4),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFEEEEEE),
+                  borderRadius: BorderRadius.circular(6),
+                ),
+              )
+            : Text(
+                email,
+                style: const TextStyle(
+                  fontSize: 13,
+                  color: Color(0xFF888888),
+                ),
+                textAlign: TextAlign.center,
+              ),
+        const SizedBox(height: 14),
+
+        // Badge "Operator"
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
+          decoration: BoxDecoration(
+            color: const Color(0xFFE8F3FA),
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: _kBlue.withValues(alpha: 0.3)),
+          ),
+          child: const Text(
+            'Operator',
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.bold,
+              color: _kBlue,
+              letterSpacing: 0.5,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
   // ── Daftar menu ──────────────────────────────────────────────────────────────
 
   Widget _buildMenuSection() {
-    return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 20),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.04),
-            blurRadius: 10,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
-      child: Column(
-        children: [
-          _buildMenuTile(
-            icon: Icons.person_outline,
-            title: 'Informasi Akun',
-            subtitle: 'Ubah nama dan nomor HP',
-            onTap: () => Navigator.of(context).push(
-              MaterialPageRoute(
-                  builder: (_) => const OperatorEditProfileScreen()),
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 20),
+      child: Container(
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(16),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.07),
+              blurRadius: 10,
+              offset: const Offset(0, 3),
             ),
-          ),
-          _buildDivider(),
-          _buildMenuTile(
-            icon: Icons.notifications_outlined,
-            title: 'Notifikasi',
-            subtitle: 'Pengaturan notifikasi push',
-            onTap: _showNotificationInfo,
-          ),
-          _buildDivider(),
-          _buildMenuTile(
-            icon: Icons.help_outline,
-            title: 'Bantuan',
-            subtitle: 'Pusat bantuan dan FAQ',
-            onTap: () => Navigator.of(context).push(
-              MaterialPageRoute(builder: (_) => const HelpCenterScreen()),
+          ],
+        ),
+        child: Column(
+          children: [
+            _buildMenuTile(
+              icon: Icons.person_outline_rounded,
+              title: 'Informasi Akun',
+              subtitle: 'Ubah nama dan nomor HP',
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute(
+                    builder: (_) => const OperatorEditProfileScreen()),
+              ),
+              isLast: false,
             ),
-          ),
-        ],
+            _buildDivider(),
+            _buildMenuTile(
+              icon: Icons.notifications_outlined,
+              title: 'Notifikasi',
+              subtitle: 'Pengaturan notifikasi push',
+              onTap: _showNotificationInfo,
+              isLast: false,
+            ),
+            _buildDivider(),
+            _buildMenuTile(
+              icon: Icons.help_outline_rounded,
+              title: 'Bantuan',
+              subtitle: 'Pusat bantuan dan FAQ',
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const HelpCenterScreen()),
+              ),
+              isLast: false,
+            ),
+            _buildDivider(),
+            _buildMenuTile(
+              icon: Icons.logout_rounded,
+              title: 'Keluar',
+              subtitle: null,
+              onTap: _confirmLogout,
+              isDestructive: true,
+              isLast: true,
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -403,114 +459,86 @@ class _OperatorProfileScreenState extends State<OperatorProfileScreen> {
   Widget _buildMenuTile({
     required IconData icon,
     required String title,
-    required String subtitle,
+    required String? subtitle,
     required VoidCallback onTap,
+    bool isDestructive = false,
+    bool isLast = false,
   }) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(16),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-        child: Row(
-          children: [
-            // Ikon dalam badge
-            Container(
-              width: 42,
-              height: 42,
-              decoration: BoxDecoration(
-                color: _kBlue.withValues(alpha: 0.08),
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Icon(icon, color: _kBlue, size: 22),
-            ),
-            const SizedBox(width: 14),
+    final iconColor = isDestructive ? const Color(0xFFE53935) : _kBlue;
+    final iconBgColor =
+        isDestructive ? const Color(0xFFFFEDED) : const Color(0xFFEEF6FF);
+    final textColor =
+        isDestructive ? const Color(0xFFE53935) : const Color(0xFF1A1A1A);
 
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: const TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.bold,
-                      color: Color(0xFF1A1A1A),
-                    ),
+    return Column(
+      children: [
+        InkWell(
+          onTap: onTap,
+          borderRadius: isLast
+              ? const BorderRadius.only(
+                  bottomLeft: Radius.circular(16),
+                  bottomRight: Radius.circular(16),
+                )
+              : null,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
+            child: Row(
+              children: [
+                // Ikon item dengan latar lingkaran tipis
+                Container(
+                  width: 38,
+                  height: 38,
+                  decoration: BoxDecoration(
+                    color: iconBgColor,
+                    borderRadius: BorderRadius.circular(10),
                   ),
-                  const SizedBox(height: 2),
-                  Text(
-                    subtitle,
-                    style: const TextStyle(
-                        fontSize: 12, color: Colors.black45),
+                  child: Icon(icon, color: iconColor, size: 20),
+                ),
+                const SizedBox(width: 14),
+
+                // Label & Subtitle
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                          color: textColor,
+                        ),
+                      ),
+                      if (subtitle != null) ...[
+                        const SizedBox(height: 2),
+                        Text(
+                          subtitle,
+                          style: const TextStyle(
+                              fontSize: 12, color: Color(0xFF888888)),
+                        ),
+                      ]
+                    ],
                   ),
-                ],
-              ),
+                ),
+
+                // Panah kanan (disembunyikan untuk opsi destruktif)
+                if (!isDestructive)
+                  const Icon(Icons.chevron_right_rounded,
+                      color: Color(0xFFBBBBBB), size: 22),
+              ],
             ),
-            const Icon(Icons.chevron_right, color: Colors.black26, size: 20),
-          ],
+          ),
         ),
-      ),
+      ],
     );
   }
 
   Widget _buildDivider() {
     return const Divider(
       height: 1,
-      indent: 72,
-      endIndent: 16,
+      indent: 70,
+      endIndent: 18,
       color: Color(0xFFF0F0F0),
-    );
-  }
-
-  // ── Tombol keluar ─────────────────────────────────────────────────────────────
-
-  Widget _buildLogoutTile() {
-    return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 20),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.04),
-            blurRadius: 10,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
-      child: InkWell(
-        onTap: _confirmLogout,
-        borderRadius: BorderRadius.circular(16),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-          child: Row(
-            children: [
-              Container(
-                width: 42,
-                height: 42,
-                decoration: BoxDecoration(
-                  color: _kError.withValues(alpha: 0.08),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: const Icon(Icons.logout_rounded,
-                    color: _kError, size: 22),
-              ),
-              const SizedBox(width: 14),
-              const Expanded(
-                child: Text(
-                  'Keluar',
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.bold,
-                    color: _kError,
-                  ),
-                ),
-              ),
-              const Icon(Icons.chevron_right, color: Colors.black26, size: 20),
-            ],
-          ),
-        ),
-      ),
     );
   }
 }

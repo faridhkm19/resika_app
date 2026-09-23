@@ -593,8 +593,8 @@ class _PickupCard extends StatelessWidget {
         statusText = 'Menunggu Konfirmasi';
         break;
       case 'cancelled':
-        statusIcon = Icons.cancel_outlined;
-        statusColor = const Color(0xFFE57373);
+        statusIcon = Icons.do_not_disturb_on_rounded;
+        statusColor = const Color(0xFFEF5350);
         statusText = 'Dibatalkan';
         break;
       case 'scheduled':
@@ -610,21 +610,31 @@ class _PickupCard extends StatelessWidget {
     final bool isCancelled = status == 'cancelled';
     final bool isDelayed   = status == 'delayed';
     final bool hasVehicle  = vehicleType != null && vehicleType.isNotEmpty && (status == 'in_process' || status == 'finished' || status == 'success');
+    // Untuk cancelled, kita tetap bisa baca vehicleType-nya (bila ada driver yang sudah ditetapkan)
+    final bool cancelledHasVehicle = isCancelled && vehicleType != null && vehicleType.isNotEmpty;
 
     final IconData circleIcon;
     final Color circleColor;
+    final bool circleIsSolid;
     if (isCancelled) {
-      circleIcon = Icons.cancel_outlined;
-      circleColor = const Color(0xFFE57373);
+      // Tampilkan icon kendaraan (atau hourglass jika belum ada) dengan warna abu-abu disabled
+      circleIcon = cancelledHasVehicle
+          ? _vehicleIcon(vehicleType)
+          : Icons.hourglass_top_rounded;
+      circleColor = const Color(0xFFBDBDBD);
+      circleIsSolid = false;
     } else if (isDelayed) {
-      circleIcon = Icons.error_outline;
-      circleColor = const Color(0xFFE57373);
+      circleIcon = Icons.warning_rounded;
+      circleColor = const Color(0xFFFFA726);
+      circleIsSolid = true;
     } else if (hasVehicle) {
       circleIcon = _vehicleIcon(vehicleType);
       circleColor = _kBlue;
+      circleIsSolid = false;
     } else {
       circleIcon = Icons.hourglass_top_rounded;
       circleColor = _kBlue;
+      circleIsSolid = false;
     }
 
     return Container(
@@ -672,18 +682,25 @@ class _PickupCard extends StatelessWidget {
                   height: 50,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    border: Border.all(
-                      color: isCancelled || isDelayed
-                          ? const Color(0xFFFFCDD2)
-                          : const Color(0xFFE8EEF2),
-                      width: 1.5,
-                    ),
+                    color: circleIsSolid
+                        ? circleColor
+                        : isCancelled
+                            ? const Color(0xFFF5F5F5)
+                            : Colors.transparent,
+                    border: circleIsSolid
+                        ? null
+                        : Border.all(
+                            color: isCancelled
+                                ? const Color(0xFFE0E0E0)
+                                : const Color(0xFFE8EEF2),
+                            width: 1.5,
+                          ),
                   ),
                   child: Center(
                     child: Icon(
                       circleIcon,
-                      color: circleColor,
-                      size: 26,
+                      color: circleIsSolid ? Colors.white : circleColor,
+                      size: 24,
                     ),
                   ),
                 ),
@@ -705,23 +722,31 @@ class _PickupCard extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                       ),
                       const SizedBox(height: 6),
-                      Row(
-                        children: [
-                          Icon(
-                            statusIcon,
-                            color: statusColor,
-                            size: 16,
-                          ),
-                          const SizedBox(width: 6),
-                          Text(
-                            statusText,
-                            style: const TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                              color: Color(0xFF1A1A1A),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                        decoration: BoxDecoration(
+                          color: statusColor.withValues(alpha: 0.10),
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              statusIcon,
+                              color: statusColor,
+                              size: 13,
                             ),
-                          ),
-                        ],
+                            const SizedBox(width: 4),
+                            Text(
+                              statusText,
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                                color: statusColor,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ],
                   ),

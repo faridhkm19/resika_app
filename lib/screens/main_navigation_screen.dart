@@ -62,7 +62,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
         .listen((snapshot) {
       for (var change in snapshot.docChanges) {
         if (change.type == DocumentChangeType.modified) {
-          final data = change.doc.data() as Map<String, dynamic>?;
+          final data = change.doc.data();
           final status = data?['status'] ?? '';
           if (status == 'in_process') {
             _showNotification('Penjemputanmu sedang diproses oleh kurir!');
@@ -80,7 +80,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
         .listen((snapshot) {
       for (var change in snapshot.docChanges) {
         if (change.type == DocumentChangeType.modified) {
-          final data = change.doc.data() as Map<String, dynamic>?;
+          final data = change.doc.data();
           final status = data?['verification_status'] ?? '';
           final coins = data?['coin_awarded'] ?? 0;
           if (status == 'approved') {

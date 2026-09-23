@@ -51,6 +51,7 @@ class _SettingGoalsScreenState extends State<SettingGoalsScreen> {
   final Set<String> _selectedIndividual = {};
 
   bool _isLoading = false;
+  bool _submitted = false;
   String? _errorMessage;
 
   bool get _hasSelection =>
@@ -94,6 +95,7 @@ class _SettingGoalsScreenState extends State<SettingGoalsScreen> {
 
   // Simpan tujuan pengguna ke Firestore
   Future<void> _onContinue() async {
+    setState(() => _submitted = true);
     if (!_hasSelection || _isLoading) return;
 
     setState(() {
@@ -153,7 +155,7 @@ class _SettingGoalsScreenState extends State<SettingGoalsScreen> {
                 )
               : GradientContinueButton(
                   label: 'Lanjutkan',
-                  isEnabled: _hasSelection,
+                  isEnabled: true,
                   onPressed: _onContinue,
                 ),
         ),
@@ -204,6 +206,30 @@ class _SettingGoalsScreenState extends State<SettingGoalsScreen> {
                         onTap: () => _onTap(opt.label),
                       );
                     }),
+
+                    if (_submitted && !_hasSelection) ...[
+                      const SizedBox(height: 12),
+                      Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFFFF3F3),
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(color: Colors.red.shade200),
+                        ),
+                        child: const Row(
+                          children: [
+                            Icon(Icons.error_outline, color: Colors.red, size: 20),
+                            SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                'Pilih minimal satu tujuan untuk melanjutkan.',
+                                style: TextStyle(fontSize: 12, color: Colors.red, height: 1.4),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
 
                     if (_errorMessage != null) ...[
                       const SizedBox(height: 12),

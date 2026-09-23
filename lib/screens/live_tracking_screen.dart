@@ -569,32 +569,107 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
     );
   }
 
-  // Ilustrasi status dibatalkan
+  // Ilustrasi status dibatalkan — peta non-interaktif dengan overlay abu-abu
   Widget _buildCancelledIllustration() {
-    return Container(
+    final center = _destination ?? const LatLng(-6.2088, 106.8456);
+
+    return SizedBox(
       height: 260,
       width: double.infinity,
-      color: Colors.white,
-      child: Center(
-        child: Container(
-          width: 130,
-          height: 130,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: const Color(0xFFFBE9E9), // Merah sangat pudar
-            border: Border.all(
-              color: const Color(0xFFE57373).withValues(alpha: 0.3),
-              width: 3,
+      child: Stack(
+        children: [
+          // Peta abu-abu non-interaktif (semua interaksi diblokir)
+          ColorFiltered(
+            colorFilter: const ColorFilter.matrix(<double>[
+              0.2126, 0.7152, 0.0722, 0, 0,
+              0.2126, 0.7152, 0.0722, 0, 0,
+              0.2126, 0.7152, 0.0722, 0, 0,
+              0,      0,      0,      1, 0,
+            ]),
+            child: ClipRect(
+              child: AbsorbPointer(
+                // Kunci semua interaksi — peta tidak bisa digerakkan
+                absorbing: true,
+                child: FlutterMap(
+                  options: MapOptions(
+                    initialCenter: center,
+                    initialZoom: 14.5,
+                    interactionOptions: const InteractionOptions(
+                      flags: InteractiveFlag.none,
+                    ),
+                  ),
+                  children: [
+                    TileLayer(
+                      urlTemplate:
+                          'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                      userAgentPackageName: 'com.resika.app',
+                    ),
+                    // Penanda lokasi penjemputan (abu-abu)
+                    MarkerLayer(
+                      markers: [
+                        Marker(
+                          point: center,
+                          width: 44,
+                          height: 44,
+                          child: const Icon(
+                            Icons.location_on,
+                            color: Color(0xFF9E9E9E),
+                            size: 44,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
             ),
           ),
-          child: const Center(
-            child: Icon(
-              Icons.close_rounded,
-              color: Color(0xFFE57373),
-              size: 58,
+
+          // Overlay gelap semi-transparan
+          Container(
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: 0.45),
             ),
           ),
-        ),
+
+          // Banner "Penjemputan Dibatalkan" di tengah
+          Center(
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(30),
+                border: Border.all(color: const Color(0xFFE0E0E0)),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.08),
+                    blurRadius: 12,
+                    offset: const Offset(0, 4),
+                  ),
+                ],
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: const [
+                  Icon(
+                    Icons.do_not_disturb_on_rounded,
+                    color: Color(0xFFBDBDBD),
+                    size: 18,
+                  ),
+                  SizedBox(width: 8),
+                  Text(
+                    'Penjemputan Dibatalkan',
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: Color(0xFF9E9E9E),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -836,7 +911,7 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
                         const SizedBox(width: 8),
                       ],
                       Text(
-                        '$cat — $size',
+                        '$cat ($size)',
                         style: const TextStyle(
                           fontSize: 13,
                           color: Color(0xFF3A3A3A),
@@ -885,10 +960,11 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
       final size = item['size'] as String?;
       if (size == 'Kecil' || size == 'Ringan') {
         totalRewardCoins += 10;
-      } else if (size == 'Sedang')
+      } else if (size == 'Sedang') {
         totalRewardCoins += 20;
-      else if (size == 'Besar' || size == 'Berat')
+      } else if (size == 'Besar' || size == 'Berat') {
         totalRewardCoins += 30;
+      }
     }
 
     return _buildCard(

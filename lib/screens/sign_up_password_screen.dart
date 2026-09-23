@@ -27,6 +27,7 @@ class _SignUpPasswordScreenState extends State<SignUpPasswordScreen> {
   final TextEditingController _passwordController = TextEditingController();
 
   bool _isLoading = false;
+  bool _submitted = false;
   bool _obscurePassword = true;
   String? _errorMessage;
 
@@ -35,6 +36,7 @@ class _SignUpPasswordScreenState extends State<SignUpPasswordScreen> {
 
   // Buat akun Firebase Auth dan data pengguna
   Future<void> _onContinue() async {
+    setState(() => _submitted = true);
     if (!_isPasswordValid || _isLoading) return;
 
     setState(() {
@@ -194,14 +196,13 @@ class _SignUpPasswordScreenState extends State<SignUpPasswordScreen> {
                 ],
               ),
 
-              if (_passwordController.text.isNotEmpty &&
-                  !_isPasswordValid) ...[
+              if (_submitted && !_isPasswordValid) ...[
                 const SizedBox(height: 8),
                 const Text(
                   'Password harus minimal 8 karakter.',
                   style: TextStyle(
                     fontSize: 12,
-                    color: Colors.orange,
+                    color: Colors.red,
                     height: 1.4,
                   ),
                 ),
@@ -231,7 +232,7 @@ class _SignUpPasswordScreenState extends State<SignUpPasswordScreen> {
                     )
                   : GradientContinueButton(
                       label: 'Lanjutkan',
-                      isEnabled: _isPasswordValid,
+                      isEnabled: true,
                       onPressed: _onContinue,
                     ),
 

@@ -481,11 +481,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
                   // Daftar menu fitur
                   _buildMenuSection(),
-
-                  const SizedBox(height: 24),
-
-                  // Tombol keluar
-                  _buildLogoutButton(),
                 ],
               ),
             ),
@@ -540,7 +535,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     // Kalkulasi Level
     final breakdown = (_userData?['recycling_breakdown'] as Map<String, dynamic>?) ?? {};
     final total = breakdown.values.fold<int>(
-      0, (sum, v) => sum + ((v as num?)?.toInt() ?? 0),
+      0, (previousValue, v) => previousValue + ((v as num?)?.toInt() ?? 0),
     );
     final level = _getLevel(total);
 
@@ -752,6 +747,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
         label: 'Pengaturan',
         onTap: () => _showComingSoon('Pengaturan'),
       ),
+      _ProfileMenuItem(
+        icon: Icons.logout_rounded,
+        label: 'Keluar',
+        onTap: _confirmLogout,
+        isDestructive: true,
+      ),
     ];
 
     return Padding(
@@ -781,6 +782,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   // Satu baris item menu
   Widget _buildMenuItem(_ProfileMenuItem item, {required bool isLast}) {
+    final iconColor = item.isDestructive ? const Color(0xFFE53935) : _kBlue;
+    final iconBgColor = item.isDestructive ? const Color(0xFFFFEDED) : const Color(0xFFEEF6FF);
+    final textColor = item.isDestructive ? const Color(0xFFE53935) : const Color(0xFF1A1A1A);
+
     return Column(
       children: [
         InkWell(
@@ -801,10 +806,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   width: 38,
                   height: 38,
                   decoration: BoxDecoration(
-                    color: const Color(0xFFEEF6FF),
+                    color: iconBgColor,
                     borderRadius: BorderRadius.circular(10),
                   ),
-                  child: Icon(item.icon, color: _kBlue, size: 20),
+                  child: Icon(item.icon, color: iconColor, size: 20),
                 ),
                 const SizedBox(width: 14),
 
@@ -812,17 +817,18 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 Expanded(
                   child: Text(
                     item.label,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.w600,
-                      color: Color(0xFF1A1A1A),
+                      color: textColor,
                     ),
                   ),
                 ),
 
-                // Panah kanan
-                const Icon(Icons.chevron_right_rounded,
-                    color: Color(0xFFBBBBBB), size: 22),
+                // Panah kanan (disembunyikan untuk opsi destruktif)
+                if (!item.isDestructive)
+                  const Icon(Icons.chevron_right_rounded,
+                      color: Color(0xFFBBBBBB), size: 22),
               ],
             ),
           ),
@@ -838,36 +844,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
-  // Tombol keluar berwarna merah
-  Widget _buildLogoutButton() {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 20),
-      child: SizedBox(
-        width: double.infinity,
-        child: OutlinedButton.icon(
-          onPressed: _confirmLogout,
-          icon: const Icon(Icons.logout_rounded,
-              color: Color(0xFFE53935), size: 20),
-          label: const Text(
-            'Keluar',
-            style: TextStyle(
-              color: Color(0xFFE53935),
-              fontWeight: FontWeight.w600,
-              fontSize: 15,
-            ),
-          ),
-          style: OutlinedButton.styleFrom(
-            side: const BorderSide(color: Color(0xFFE53935), width: 1.5),
-            backgroundColor: const Color(0xFFFFEDED),
-            padding: const EdgeInsets.symmetric(vertical: 14),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(30),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
+
 }
 
 // Model data item menu profil
@@ -876,8 +853,10 @@ class _ProfileMenuItem {
     required this.icon,
     required this.label,
     required this.onTap,
+    this.isDestructive = false,
   });
   final IconData icon;
   final String label;
   final VoidCallback onTap;
+  final bool isDestructive;
 }
