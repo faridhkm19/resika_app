@@ -6,11 +6,9 @@ import '../widgets/gradient_continue_button.dart';
 import '../widgets/resika_page_header.dart';
 import 'main_navigation_screen.dart';
 
-// Warna utama halaman
 const Color _kBlue  = Color(0xFF5DA1D2);
 const Color _kGreen = Color(0xFF66B054);
 
-/// Halaman status verifikasi daur ulang
 class RecyclingPendingScreen extends StatefulWidget {
   const RecyclingPendingScreen({super.key, required this.reportId});
 
@@ -21,7 +19,6 @@ class RecyclingPendingScreen extends StatefulWidget {
 }
 
 class _RecyclingPendingScreenState extends State<RecyclingPendingScreen> {
-  /// Tandai status pemberian koin
   bool _rewardProcessed = false;
 
   @override
@@ -155,7 +152,6 @@ class _RecyclingPendingScreenState extends State<RecyclingPendingScreen> {
     );
   }
 
-  /// Informasi status persetujuan daur ulang
   Widget _buildApprovedBanner(int coinAwarded) {
     final hasCoins = coinAwarded > 0;
     return Container(
@@ -324,7 +320,6 @@ class _PulsingRecycleIconState extends State<_PulsingRecycleIcon>
   }
 }
 
-/// Animasi status laporan disetujui
 class _SuccessRecycleIcon extends StatefulWidget {
   const _SuccessRecycleIcon();
 
@@ -380,7 +375,6 @@ class _SuccessRecycleIconState extends State<_SuccessRecycleIcon>
   }
 }
 
-/// Icon status laporan ditolak
 class _RejectedIcon extends StatelessWidget {
   const _RejectedIcon();
 

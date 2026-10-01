@@ -10,10 +10,8 @@ import '../widgets/resika_help_button.dart';
 import '../widgets/resika_page_header.dart';
 import 'sign_up_pin_screen.dart';
 
-// Warna utama halaman
 const Color _kAccentBlue = Color(0xFF5DA1D2);
 
-// Halaman verifikasi OTP
 class SignUpOtpScreen extends StatefulWidget {
   const SignUpOtpScreen({
     super.key,
@@ -86,7 +84,6 @@ class _SignUpOtpScreenState extends State<SignUpOtpScreen> {
     return '${m.toString().padLeft(2, '0')}:${s.toString().padLeft(2, '0')}';
   }
 
-  // Pindah fokus otomatis saat input digit
   void _onDigitChanged(int index, String value) {
     setState(() => _errorMessage = null);
 
@@ -101,7 +98,6 @@ class _SignUpOtpScreenState extends State<SignUpOtpScreen> {
     }
   }
 
-  // Tangani hapus digit
   void _onKeyEvent(int index, KeyEvent event) {
     if (event is KeyDownEvent &&
         event.logicalKey == LogicalKeyboardKey.backspace &&
@@ -112,7 +108,6 @@ class _SignUpOtpScreenState extends State<SignUpOtpScreen> {
     }
   }
 
-  // Verifikasi kesesuaian OTP dan buat akun Firebase
   void _verifyOtp(String entered) {
     if (entered == _currentOtp) {
       _createAccount();
@@ -127,7 +122,6 @@ class _SignUpOtpScreenState extends State<SignUpOtpScreen> {
     }
   }
 
-  // Buat akun Firebase setelah OTP berhasil diverifikasi
   Future<void> _createAccount() async {
     if (_isCreatingAccount) return;
     setState(() {
@@ -161,7 +155,6 @@ class _SignUpOtpScreenState extends State<SignUpOtpScreen> {
       if (!mounted) return;
       setState(() => _isCreatingAccount = false);
 
-      // Lanjut ke pembuatan PIN
       Navigator.of(context).push(
         MaterialPageRoute(
           builder: (_) => const SignUpPinScreen(),
@@ -204,7 +197,6 @@ class _SignUpOtpScreenState extends State<SignUpOtpScreen> {
     }
   }
 
-  // Kirim ulang kode OTP
   void _resendOtp() {
     final String newOtp =
         (Random().nextInt(900000) + 100000).toString();
@@ -219,7 +211,6 @@ class _SignUpOtpScreenState extends State<SignUpOtpScreen> {
     _startCountdown();
   }
 
-  // Tampilan kotak digit OTP
   Widget _buildDigitBox(int index) {
     final bool hasValue = _controllers[index].text.isNotEmpty;
     final Color borderColor =
@@ -282,7 +273,6 @@ class _SignUpOtpScreenState extends State<SignUpOtpScreen> {
                 onBackPressed: () => Navigator.of(context).pop(),
                 trailing: ResikaHelpButton(
                   onPressed: () {
-                    // Buka bantuan
                   },
                 ),
               ),

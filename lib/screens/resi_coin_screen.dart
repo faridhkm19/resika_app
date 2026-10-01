@@ -8,11 +8,9 @@ import '../widgets/resika_page_header.dart';
 import 'transfer_resicoin_screen.dart';
 import 'voucher_screen.dart';
 
-// Warna utama halaman
 const Color _kBlue  = Color(0xFF5DA1D2);
 const Color _kGreen = Color(0xFF66B054);
 
-// Halaman saldo dan riwayat transaksi ResiCoin
 class ResiCoinScreen extends StatefulWidget {
   const ResiCoinScreen({super.key});
 
@@ -43,7 +41,6 @@ class _ResiCoinScreenState extends State<ResiCoinScreen> {
     super.dispose();
   }
 
-  // Pantau saldo pengguna secara langsung
   void _startUserStream() {
     final uid = FirebaseAuth.instance.currentUser?.uid;
     if (uid == null) {
@@ -70,7 +67,6 @@ class _ResiCoinScreenState extends State<ResiCoinScreen> {
         );
   }
 
-  // Pantau riwayat transaksi ResiCoin secara langsung
   void _startTxStream() {
     final uid = FirebaseAuth.instance.currentUser?.uid;
     if (uid == null) {
@@ -86,7 +82,6 @@ class _ResiCoinScreenState extends State<ResiCoinScreen> {
         .listen(
           (snap) {
             if (mounted) {
-              // Urutkan transaksi terbaru di awal
               final docs = snap.docs.map((d) => d.data()).toList()
                 ..sort((a, b) {
                   final aTs = a['created_at'] as Timestamp?;
@@ -112,7 +107,6 @@ class _ResiCoinScreenState extends State<ResiCoinScreen> {
   int get _balance =>
       (_userData?['resicoin_balance'] as num?)?.toInt() ?? 0;
 
-  // Detail tampilan untuk setiap jenis transaksi
   ({String label, IconData icon, bool isCredit}) _txMeta(String type) {
     switch (type) {
       case 'earn_recycling':
@@ -162,7 +156,6 @@ class _ResiCoinScreenState extends State<ResiCoinScreen> {
                   ? const Center(child: CircularProgressIndicator(strokeWidth: 2.5))
                   : RefreshIndicator(
                       onRefresh: () async {
-                        // Perbarui data transaksi secara berkala
                       },
                       child: SingleChildScrollView(
                         physics: const AlwaysScrollableScrollPhysics(),

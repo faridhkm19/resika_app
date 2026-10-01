@@ -11,11 +11,9 @@ import 'recycling_screen.dart';
 import 'resi_coin_screen.dart';
 import 'waste_bank_directory_screen.dart';
 
-// Warna dasar antarmuka
 const Color _kBlue  = Color(0xFF5DA1D2);
 const Color _kGreen = Color(0xFF66B054);
 
-// Halaman utama beranda
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
 
@@ -27,7 +25,6 @@ class _HomeScreenState extends State<HomeScreen> {
   Map<String, dynamic>? _userData;
   bool _isFetching = true;
 
-  // Langganan data profil pengguna
   StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>? _userSub;
 
   static const double _searchBarHeight = 56.0;
@@ -35,7 +32,6 @@ class _HomeScreenState extends State<HomeScreen> {
   final PageController _bannerController = PageController();
   int _currentBannerPage = 0;
 
-  // Pencarian layanan inline
   final TextEditingController _searchController = TextEditingController();
   String _searchQuery = '';
 
@@ -89,7 +85,6 @@ class _HomeScreenState extends State<HomeScreen> {
         );
   }
 
-  // Navigasi ke direktori bank sampah
   void _goToWasteBankDirectory() {
     Navigator.of(context).push(
       MaterialPageRoute(
@@ -98,7 +93,6 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  // Tampilkan peta pemilihan alamat
   Future<void> _openAddressMapPicker() async {
     final result = await Navigator.of(context).push<Map<String, dynamic>>(
       MaterialPageRoute(
@@ -110,7 +104,6 @@ class _HomeScreenState extends State<HomeScreen> {
     if (result != null && mounted) {
       final newAddress = result['address'] as String?;
       if (newAddress != null && newAddress.isNotEmpty) {
-        // Perbarui tampilan alamat lokal
         setState(() {
           _userData ??= {};
           _userData!['home_address'] = newAddress;
@@ -143,7 +136,6 @@ class _HomeScreenState extends State<HomeScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Header beranda
             Container(
               width: double.infinity,
               decoration: const BoxDecoration(
@@ -175,7 +167,6 @@ class _HomeScreenState extends State<HomeScreen> {
               child: _buildSearchBar(),
             ),
 
-            // Sembunyikan banner saat sedang mencari
             if (!isSearching) ...[  
               const SizedBox(height: 16),
               _buildBannerCarousel(),
@@ -183,7 +174,6 @@ class _HomeScreenState extends State<HomeScreen> {
               _buildDotIndicator(),
             ],
 
-            // Menu layanan utama — difilter saat ada query
             const SizedBox(height: 20),
             _buildOurServicesSection(query: _searchQuery),
 
@@ -194,19 +184,15 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  // Header profil dan notifikasi
   Widget _buildHeader() {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
-        // Foto profil pengguna
         _buildAvatar(),
         const SizedBox(width: 12),
 
-        // Teks sapaan pengguna
         Expanded(child: _buildGreeting()),
 
-        // Ikon notifikasi
         Container(
           width: 40,
           height: 40,
@@ -216,7 +202,6 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
           child: IconButton(
             onPressed: () {
-              // TODO: navigasi ke halaman notifikasi
             },
             icon: Stack(
               clipBehavior: Clip.none,
@@ -281,7 +266,6 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  // Tampilan sapaan pengguna
   Widget _buildGreeting() {
     if (_isFetching) {
       return Column(
@@ -327,7 +311,6 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  // Tampilan alamat pengguna
   Widget _buildAddressRow() {
     Widget content;
 
@@ -375,7 +358,6 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  // Bilah pencarian inline (aktif langsung filter)
   Widget _buildSearchBar() {
     return Container(
       height: _searchBarHeight,
@@ -432,7 +414,6 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  // Tampilan memuat data
   Widget _skeletonLine({required double width, required double height}) {
     return Container(
       width: width,
@@ -444,7 +425,6 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  // Data banner informasi
   static const List<_BannerItem> _bannerItems = [
     _BannerItem(
       imageAsset: 'assets/banner/gambarlingkungan.webp',
@@ -573,7 +553,6 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _buildOurServicesSection({String query = ''}) {
-    // Data semua layanan
     final allServices = [
       (
         imagePath: 'assets/icons/pick_up.png',
@@ -610,7 +589,6 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
     ];
 
-    // Filter berdasarkan query
     final filtered = query.isEmpty
         ? allServices
         : allServices
@@ -742,7 +720,6 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 }
 
-// Model data banner
 class _BannerItem {
   const _BannerItem({required this.imageAsset, required this.tag});
   final String imageAsset;

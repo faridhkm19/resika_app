@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 
 import 'resika_back_button.dart';
 
-// Header halaman standar
 class ResikaPageHeader extends StatelessWidget {
   const ResikaPageHeader({
     super.key,

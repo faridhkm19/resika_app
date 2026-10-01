@@ -107,12 +107,10 @@ class _OperatorRecyclingListScreenState
   }
 }
 
-// ─── Tab konten ───────────────────────────────────────────────────────────────
 
 class _RecyclingTab extends StatelessWidget {
   const _RecyclingTab({required this.statusFilter});
 
-  /// 'pending' untuk tab Menunggu; 'history' untuk tab Riwayat
   final String statusFilter;
 
   @override
@@ -130,7 +128,6 @@ class _RecyclingTab extends StatelessWidget {
           return _buildEmptyState();
         }
 
-        // Filter lokal berdasarkan verification_status
         final allDocs = snapshot.data!.docs;
         final filtered = allDocs.where((doc) {
           final data = doc.data() as Map<String, dynamic>;
@@ -183,7 +180,6 @@ class _RecyclingTab extends StatelessWidget {
   }
 }
 
-// ─── Kartu item laporan ────────────────────────────────────────────────────────
 
 class _RecyclingCard extends StatelessWidget {
   const _RecyclingCard({required this.reportId, required this.data});
@@ -250,7 +246,6 @@ class _RecyclingCard extends StatelessWidget {
           ),
           child: Row(
             children: [
-              // Thumbnail foto
               ClipRRect(
                 borderRadius: BorderRadius.circular(10),
                 child: SizedBox(
@@ -286,12 +281,10 @@ class _RecyclingCard extends StatelessWidget {
               ),
               const SizedBox(width: 14),
 
-              // Info
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // Nama + chip status
                     Row(
                       children: [
                         Expanded(
@@ -327,7 +320,6 @@ class _RecyclingCard extends StatelessWidget {
                     ),
                     const SizedBox(height: 6),
 
-                    // Kategori
                     Row(
                       children: [
                         const Icon(Icons.recycling,
@@ -342,7 +334,6 @@ class _RecyclingCard extends StatelessWidget {
                     ),
                     const SizedBox(height: 4),
 
-                    // Waktu submit
                     Row(
                       children: [
                         const Icon(Icons.access_time_outlined,

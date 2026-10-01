@@ -19,7 +19,6 @@ class GreenTipDetailScreen extends StatelessWidget {
       backgroundColor: Colors.white,
       body: CustomScrollView(
         slivers: [
-          // Cover Image AppBar
           SliverAppBar(
             expandedHeight: 250,
             pinned: true,
@@ -48,7 +47,6 @@ class GreenTipDetailScreen extends StatelessWidget {
             ),
           ),
 
-          // Content
           SliverToBoxAdapter(
             child: Padding(
               padding: const EdgeInsets.fromLTRB(20, 24, 20, 40),
@@ -87,7 +85,6 @@ class GreenTipDetailScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 16),
                   
-                  // Title
                   Text(
                     tip.title,
                     style: const TextStyle(
@@ -99,7 +96,6 @@ class GreenTipDetailScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 24),
                   
-                  // Description
                   Text(
                     tip.description,
                     style: const TextStyle(
@@ -120,7 +116,6 @@ class GreenTipDetailScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 16),
 
-                  // Steps List
                   ...List.generate(tip.steps.length, (index) {
                     return Padding(
                       padding: const EdgeInsets.only(bottom: 16),
@@ -170,7 +165,6 @@ class GreenTipDetailScreen extends StatelessWidget {
 
                   const SizedBox(height: 40),
                   
-                  // Action Button
                   SizedBox(
                     width: double.infinity,
                     height: 52,

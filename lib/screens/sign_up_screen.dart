@@ -10,10 +10,8 @@ import '../widgets/resika_page_header.dart';
 import '../widgets/resika_text_field.dart';
 import 'sign_up_otp_screen.dart';
 
-// Warna utama halaman
 const Color _kAccentBlue = Color(0xFF5DA1D2);
 
-// Halaman pendaftaran (nomor telepon, email, dan kata sandi)
 class SignUpScreen extends StatefulWidget {
   const SignUpScreen({super.key});
 
@@ -77,7 +75,6 @@ class _SignUpScreenState extends State<SignUpScreen> {
     final String email     = _emailController.text.trim();
 
     try {
-      // Cek nomor telepon sudah terdaftar
       final QuerySnapshot phoneSnap = await FirebaseFirestore.instance
           .collection('users')
           .where('phone_number', isEqualTo: fullPhone)
@@ -94,7 +91,6 @@ class _SignUpScreenState extends State<SignUpScreen> {
         return;
       }
 
-      // Cek email sudah terdaftar
       final QuerySnapshot emailSnap = await FirebaseFirestore.instance
           .collection('users')
           .where('email', isEqualTo: email)
@@ -116,7 +112,6 @@ class _SignUpScreenState extends State<SignUpScreen> {
 
     if (!mounted) return;
 
-    // Buat kode OTP acak
     final String otp = (Random().nextInt(900000) + 100000).toString();
 
     setState(() => _isLoading = false);
@@ -151,7 +146,6 @@ class _SignUpScreenState extends State<SignUpScreen> {
     super.dispose();
   }
 
-  // Kode negara telepon
   Widget _buildCountryCode() {
     return Container(
       height: 55,
@@ -180,7 +174,6 @@ class _SignUpScreenState extends State<SignUpScreen> {
     );
   }
 
-  // Field kata sandi dengan tombol show/hide
   Widget _buildPasswordField({
     required String label,
     required String hintText,
@@ -213,7 +206,6 @@ class _SignUpScreenState extends State<SignUpScreen> {
     );
   }
 
-  // Teks persetujuan syarat & ketentuan
   Widget _buildDisclaimerText() {
     return RichText(
       textAlign: TextAlign.center,
@@ -236,7 +228,6 @@ class _SignUpScreenState extends State<SignUpScreen> {
             ),
             recognizer: TapGestureRecognizer()
               ..onTap = () {
-                // Buka syarat dan ketentuan
               },
           ),
           const TextSpan(text: ' dan '),
@@ -250,7 +241,6 @@ class _SignUpScreenState extends State<SignUpScreen> {
             ),
             recognizer: TapGestureRecognizer()
               ..onTap = () {
-                // Buka kebijakan privasi
               },
           ),
         ],
@@ -272,7 +262,6 @@ class _SignUpScreenState extends State<SignUpScreen> {
                 onBackPressed: () => Navigator.of(context).pop(),
                 trailing     : ResikaHelpButton(
                   onPressed: () {
-                    // Buka bantuan
                   },
                 ),
               ),
@@ -285,7 +274,6 @@ class _SignUpScreenState extends State<SignUpScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
 
-                    // ── Judul ─────────────────────────────────────────────
                     const Text(
                       'Buat Akun Baru',
                       style: TextStyle(
@@ -306,7 +294,6 @@ class _SignUpScreenState extends State<SignUpScreen> {
 
                     const SizedBox(height: 28),
 
-                    // ── Nomor Telepon ──────────────────────────────────────
                     const Text(
                       'Nomor Telepon',
                       style: TextStyle(
@@ -359,7 +346,6 @@ class _SignUpScreenState extends State<SignUpScreen> {
 
                     GestureDetector(
                       onTap: () {
-                        // Buka bantuan
                       },
                       child: const Text(
                         'Ada kendala dengan nomor telepon?',
@@ -373,7 +359,6 @@ class _SignUpScreenState extends State<SignUpScreen> {
 
                     const SizedBox(height: 24),
 
-                    // ── Email ──────────────────────────────────────────────
                     ResikaTextField(
                       label        : 'Email',
                       hintText     : 'example@mail.com',
@@ -407,7 +392,6 @@ class _SignUpScreenState extends State<SignUpScreen> {
 
                     const SizedBox(height: 16),
 
-                    // ── Kata Sandi ─────────────────────────────────────────
                     _buildPasswordField(
                       label   : 'Kata Sandi',
                       hintText: 'Min. 8 karakter',
@@ -431,7 +415,6 @@ class _SignUpScreenState extends State<SignUpScreen> {
 
                     const SizedBox(height: 16),
 
-                    // ── Konfirmasi Kata Sandi ──────────────────────────────
                     _buildPasswordField(
                       label   : 'Konfirmasi Kata Sandi',
                       hintText: 'Ulangi kata sandi',
@@ -470,11 +453,9 @@ class _SignUpScreenState extends State<SignUpScreen> {
 
                     const SizedBox(height: 32),
 
-                    // ── Disclaimer ─────────────────────────────────────────
                     _buildDisclaimerText(),
                     const SizedBox(height: 16),
 
-                    // ── Tombol Lanjutkan ───────────────────────────────────
                     _isLoading
                         ? const Center(
                             child: SizedBox(

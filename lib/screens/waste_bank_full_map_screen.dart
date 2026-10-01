@@ -9,11 +9,9 @@ import 'package:latlong2/latlong.dart';
 
 
 
-// Warna dasar antarmuka
 const Color _kBlue  = Color(0xFF5DA1D2);
 const Color _kGreen = Color(0xFF66B054);
 
-// Model data bank sampah
 class _WasteBank {
   const _WasteBank({
     required this.id,
@@ -52,7 +50,6 @@ class _WasteBank {
   }
 }
 
-// Halaman peta lokasi bank sampah
 class WasteBankFullMapScreen extends StatefulWidget {
   const WasteBankFullMapScreen({super.key, this.focusedWasteBankId});
 
@@ -90,7 +87,6 @@ class _WasteBankFullMapScreenState extends State<WasteBankFullMapScreen> {
     super.dispose();
   }
 
-  // Ambil posisi lokasi dan daftar bank sampah
   Future<void> _init() async {
     final position = await _getLocation();
     final banks = await _fetchWasteBanks();
@@ -190,7 +186,6 @@ class _WasteBankFullMapScreenState extends State<WasteBankFullMapScreen> {
     }
   }
 
-  // Arahkan posisi peta ke posisi pengguna
   void _centerOnUser() {
     if (_userPosition != null) {
       _mapController.move(
@@ -242,7 +237,6 @@ class _WasteBankFullMapScreenState extends State<WasteBankFullMapScreen> {
         children: [
           _buildFullMap(),
 
-          // Navigasi bagian atas
           Positioned(
             top: topPadding + 8,
             left: 16,
@@ -250,14 +244,12 @@ class _WasteBankFullMapScreenState extends State<WasteBankFullMapScreen> {
             child: _buildTopBar(),
           ),
 
-          // Tombol lokasi saya
           Positioned(
             right: 16,
             bottom: 270,
             child: _buildLocationFab(),
           ),
 
-          // Daftar kartu bank sampah
           Positioned(
             left: 0,
             right: 0,
@@ -269,14 +261,12 @@ class _WasteBankFullMapScreenState extends State<WasteBankFullMapScreen> {
     );
   }
 
-  // Tampilan peta layar penuh
   Widget _buildFullMap() {
     final userCenter = _userPosition != null
         ? LatLng(_userPosition!.latitude, _userPosition!.longitude)
         : null;
 
     final markers = <Marker>[
-      // Penanda lokasi pengguna
       if (userCenter != null)
         Marker(
           point: userCenter,
@@ -285,7 +275,6 @@ class _WasteBankFullMapScreenState extends State<WasteBankFullMapScreen> {
           child: _UserLocationDot(),
         ),
 
-      // Penanda lokasi bank sampah
       ..._banks.asMap().entries.map((entry) {
         final idx = entry.key;
         final bank = entry.value;
@@ -317,11 +306,9 @@ class _WasteBankFullMapScreenState extends State<WasteBankFullMapScreen> {
     );
   }
 
-  // Tampilan navigasi bagian atas
   Widget _buildTopBar() {
     return Row(
       children: [
-        // Tombol kembali dengan latar belakang putih
         GestureDetector(
           onTap: () => Navigator.of(context).pop(),
           child: Container(
@@ -347,7 +334,6 @@ class _WasteBankFullMapScreenState extends State<WasteBankFullMapScreen> {
         ),
         const SizedBox(width: 10),
 
-        // Bilah pencarian
         Expanded(child: _buildSearchBar()),
       ],
     );
@@ -397,7 +383,6 @@ class _WasteBankFullMapScreenState extends State<WasteBankFullMapScreen> {
     );
   }
 
-  // Tombol lokasi saya
   Widget _buildLocationFab() {
     return GestureDetector(
       onTap: _centerOnUser,
@@ -420,7 +405,6 @@ class _WasteBankFullMapScreenState extends State<WasteBankFullMapScreen> {
     );
   }
 
-  // Carousel kartu bagian bawah
   Widget _buildCardCarousel() {
     if (_banks.isEmpty) return const SizedBox.shrink();
 
@@ -441,7 +425,6 @@ class _WasteBankFullMapScreenState extends State<WasteBankFullMapScreen> {
   }
 
   Widget _buildBankCard(_WasteBank bank) {
-    // Placeholder image using picsum keyed by a stable hash of bank name
     final imageIndex = bank.name.hashCode.abs() % 100 + 10;
     final imageUrl = 'https://picsum.photos/seed/$imageIndex/400/200';
 
@@ -461,10 +444,8 @@ class _WasteBankFullMapScreenState extends State<WasteBankFullMapScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Foto dan jarak lokasi
           Stack(
             children: [
-              // Foto pratinjau
               SizedBox(
                 height: 110,
                 width: double.infinity,
@@ -501,7 +482,6 @@ class _WasteBankFullMapScreenState extends State<WasteBankFullMapScreen> {
                 ),
               ),
 
-              // Penanda jarak lokasi
               Positioned(
                 top: 8,
                 right: 8,
@@ -526,14 +506,12 @@ class _WasteBankFullMapScreenState extends State<WasteBankFullMapScreen> {
             ],
           ),
 
-          // Kartu informasi detail
           Expanded(
             child: Padding(
               padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // Nama bank sampah
                   Text(
                     bank.name,
                     style: const TextStyle(
@@ -546,7 +524,6 @@ class _WasteBankFullMapScreenState extends State<WasteBankFullMapScreen> {
                   ),
                   const SizedBox(height: 3),
 
-                  // Ulasan dan penilaian
                   Row(
                     children: [
                       ...List.generate(
@@ -569,7 +546,6 @@ class _WasteBankFullMapScreenState extends State<WasteBankFullMapScreen> {
                   ),
                   const SizedBox(height: 4),
 
-                  // Alamat bank sampah
                   Expanded(
                     child: Text(
                       bank.address,
@@ -583,7 +559,6 @@ class _WasteBankFullMapScreenState extends State<WasteBankFullMapScreen> {
                     ),
                   ),
 
-                  // Tombol penunjuk rute
                   _buildDirectionsButton(),
                 ],
               ),
@@ -597,7 +572,6 @@ class _WasteBankFullMapScreenState extends State<WasteBankFullMapScreen> {
   Widget _buildDirectionsButton() {
     return GestureDetector(
       onTap: () {
-        // TODO: Open navigation to this waste bank (e.g. via url_launcher + Google Maps)
         debugPrint('Directions tapped');
       },
       child: Container(
@@ -627,7 +601,6 @@ class _WasteBankFullMapScreenState extends State<WasteBankFullMapScreen> {
   }
 }
 
-// Penanda lokasi pengguna
 class _UserLocationDot extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
@@ -652,7 +625,6 @@ class _UserLocationDot extends StatelessWidget {
   }
 }
 
-// Penanda pin bank sampah
 class _WasteBankPin extends StatelessWidget {
   const _WasteBankPin({required this.isActive});
   final bool isActive;
@@ -669,7 +641,6 @@ class _WasteBankPin extends StatelessWidget {
   }
 }
 
-// Efek bentuk pin lokasi
 class _PinPainter extends CustomPainter {
   const _PinPainter(this.color, {this.scale = 1.0});
   final Color color;
@@ -692,13 +663,11 @@ class _PinPainter extends CustomPainter {
     final cx = size.width / 2;
     final cy = size.height * 0.40;
 
-    // Bayangan pin lokasi
     final shadowPaint = Paint()
       ..color = Colors.black26
       ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2);
     canvas.drawCircle(Offset(cx + 1, cy + 1), r, shadowPaint);
 
-    // Bentuk utama pin lokasi
     final path = ui.Path()
       ..moveTo(cx, size.height)
       ..lineTo(cx - r * 0.55, cy + r * 0.65)
@@ -710,11 +679,9 @@ class _PinPainter extends CustomPainter {
       ..close();
     canvas.drawPath(path, paint);
 
-    // Circle head
     canvas.drawCircle(Offset(cx, cy), r, paint);
     canvas.drawCircle(Offset(cx, cy), r, borderPaint);
 
-    // Lingkaran tengah pin
     canvas.drawCircle(Offset(cx, cy), r * 0.38, Paint()..color = Colors.white);
 
     canvas.restore();

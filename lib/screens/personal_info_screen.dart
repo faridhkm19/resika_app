@@ -7,11 +7,9 @@ import '../widgets/resika_page_header.dart';
 import '../widgets/resika_text_field.dart';
 import 'pickup_address_map_screen.dart';
 
-// Warna dasar antarmuka
 const Color _kBlue  = Color(0xFF5DA1D2);
 const Color _kGreen = Color(0xFF66B054);
 
-// Halaman pengisian dan pembaruan informasi profil
 class PersonalInfoScreen extends StatefulWidget {
   const PersonalInfoScreen({super.key});
 
@@ -103,7 +101,6 @@ class _PersonalInfoScreenState extends State<PersonalInfoScreen> {
     }
   }
 
-  // Tampilkan pemilih tanggal lahir
   Future<void> _pickDate() async {
     final now = DateTime.now();
     final picked = await showDatePicker(
@@ -149,7 +146,6 @@ class _PersonalInfoScreenState extends State<PersonalInfoScreen> {
     }
   }
 
-  // Tampilkan lokasi peta alamat
   Future<void> _openAddressMapPicker() async {
     final result = await Navigator.of(context).push<Map<String, dynamic>>(
       MaterialPageRoute(
@@ -199,7 +195,6 @@ class _PersonalInfoScreenState extends State<PersonalInfoScreen> {
         _successMessage = 'Data berhasil diperbarui!';
       });
 
-      // Tampilkan pemberitahuan sukses
       await Future.delayed(const Duration(seconds: 1, milliseconds: 500));
       if (mounted) Navigator.of(context).pop();
 
@@ -226,7 +221,6 @@ class _PersonalInfoScreenState extends State<PersonalInfoScreen> {
       body: SafeArea(
         child: Column(
           children: [
-            // Header halaman
             Padding(
               padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
               child: ResikaPageHeader(
@@ -235,7 +229,6 @@ class _PersonalInfoScreenState extends State<PersonalInfoScreen> {
               ),
             ),
 
-            // Form isian profil
             Expanded(
               child: _isFetching
                   ? _buildLoadingState()
@@ -244,12 +237,10 @@ class _PersonalInfoScreenState extends State<PersonalInfoScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          // Keterangan petunjuk formulir
                           _buildSubtitle(),
 
                           const SizedBox(height: 28),
 
-                          // Nama lengkap pengguna
                           ResikaTextField(
                             label: 'Nama Lengkap',
                             hintText: 'Nama Lengkap',
@@ -274,7 +265,6 @@ class _PersonalInfoScreenState extends State<PersonalInfoScreen> {
                           ],
                           const SizedBox(height: 16),
 
-                          // Tanggal lahir pengguna
                           ResikaTextField(
                             label: 'Tanggal Lahir',
                             hintText: 'Tanggal Lahir',
@@ -291,7 +281,6 @@ class _PersonalInfoScreenState extends State<PersonalInfoScreen> {
                           ],
                           const SizedBox(height: 16),
 
-                          // Usia pengguna
                           ResikaTextField(
                             label: 'Usia',
                             hintText: 'Terisi otomatis dari tanggal lahir',
@@ -301,7 +290,6 @@ class _PersonalInfoScreenState extends State<PersonalInfoScreen> {
                           ),
                           const SizedBox(height: 16),
 
-                          // Nomor telepon terdaftar
                           _buildReadOnlyInfoField(
                             label: 'Nomor Telepon',
                             controller: _phoneController,
@@ -310,7 +298,6 @@ class _PersonalInfoScreenState extends State<PersonalInfoScreen> {
                           ),
                           const SizedBox(height: 16),
 
-                          // Alamat tempat tinggal
                           GestureDetector(
                             onTap: _openAddressMapPicker,
                             child: AbsorbPointer(
@@ -330,7 +317,6 @@ class _PersonalInfoScreenState extends State<PersonalInfoScreen> {
                             ),
                           ],
                           const SizedBox(height: 4),
-                          // Keterangan penentuan lokasi peta
                           Row(
                             children: const [
                               Icon(Icons.map_outlined, size: 13, color: _kBlue),
@@ -347,7 +333,6 @@ class _PersonalInfoScreenState extends State<PersonalInfoScreen> {
                           ),
                           const SizedBox(height: 16),
 
-                          // Alamat email terdaftar
                           _buildReadOnlyInfoField(
                             label: 'Email',
                             controller: _emailController,
@@ -355,7 +340,6 @@ class _PersonalInfoScreenState extends State<PersonalInfoScreen> {
                             note: 'Tidak dapat diubah',
                           ),
 
-                          // Pesan kesalahan
                           if (_errorMessage != null) ...[
                             const SizedBox(height: 12),
                             _buildStatusBanner(
@@ -364,7 +348,6 @@ class _PersonalInfoScreenState extends State<PersonalInfoScreen> {
                             ),
                           ],
 
-                          // Pesan sukses
                           if (_successMessage != null) ...[
                             const SizedBox(height: 12),
                             _buildStatusBanner(
@@ -375,7 +358,6 @@ class _PersonalInfoScreenState extends State<PersonalInfoScreen> {
 
                           const SizedBox(height: 32),
 
-                          // Tombol simpan perubahan
                           _isLoading
                               ? const Center(
                                   child: SizedBox(
@@ -404,7 +386,6 @@ class _PersonalInfoScreenState extends State<PersonalInfoScreen> {
     );
   }
 
-  // Tampilan memuat profil
   Widget _buildLoadingState() {
     return Padding(
       padding: const EdgeInsets.fromLTRB(24, 24, 24, 24),
@@ -442,7 +423,6 @@ class _PersonalInfoScreenState extends State<PersonalInfoScreen> {
     );
   }
 
-  // Petunjuk isian formulir
   Widget _buildSubtitle() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -468,7 +448,6 @@ class _PersonalInfoScreenState extends State<PersonalInfoScreen> {
     );
   }
 
-  // Pilihan jenis kelamin
   Widget _buildGenderField() {
     final options = ['Laki-laki', 'Perempuan', 'Tidak ingin memberi tahu'];
     final isSelected = options.contains(_genderController.text);
@@ -544,7 +523,6 @@ class _PersonalInfoScreenState extends State<PersonalInfoScreen> {
     );
   }
 
-  // Kolom read only
   Widget _buildReadOnlyInfoField({
     required String label,
     required TextEditingController controller,
@@ -612,7 +590,6 @@ class _PersonalInfoScreenState extends State<PersonalInfoScreen> {
     );
   }
 
-  // Status pemberitahuan
   Widget _buildStatusBanner({required String message, required bool isSuccess}) {
     return Container(
       width: double.infinity,

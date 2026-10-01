@@ -8,11 +8,9 @@ import '../widgets/resika_page_header.dart';
 import '../widgets/resika_text_field.dart';
 import 'transfer_detail_screen.dart';
 
-// Warna utama halaman
 const Color _kBlue  = Color(0xFF5DA1D2);
 const Color _kGreen = Color(0xFF66B054);
 
-// Halaman pencarian penerima transfer ResiCoin (Halaman 1)
 class TransferResiCoinScreen extends StatefulWidget {
   const TransferResiCoinScreen({super.key});
 
@@ -23,11 +21,9 @@ class TransferResiCoinScreen extends StatefulWidget {
 class _TransferResiCoinScreenState extends State<TransferResiCoinScreen> {
   final TextEditingController _phoneController = TextEditingController();
 
-  // Data penerima koin
   Map<String, dynamic>? _recipientData;
   String?               _recipientUid;
 
-  // Saldo pengirim koin
   int _senderBalance = 0;
 
   bool _isSearching = false;
@@ -106,7 +102,6 @@ class _TransferResiCoinScreenState extends State<TransferResiCoinScreen> {
           .limit(1)
           .get();
 
-      // Fallback: Jika tidak cocok via whereIn, bandingkan digit murni dokumen users
       DocumentSnapshot<Map<String, dynamic>>? foundDoc;
       if (snap.docs.isNotEmpty) {
         foundDoc = snap.docs.first;
@@ -199,7 +194,6 @@ class _TransferResiCoinScreenState extends State<TransferResiCoinScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // Kartu Saldo Saya
                     Container(
                       padding   : const EdgeInsets.all(16),
                       decoration: BoxDecoration(
@@ -239,7 +233,6 @@ class _TransferResiCoinScreenState extends State<TransferResiCoinScreen> {
                     ),
                     const SizedBox(height: 12),
 
-                    // Form Pencarian Nomor HP
                     Row(
                       children: [
                         Expanded(

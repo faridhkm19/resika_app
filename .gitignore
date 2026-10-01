@@ -9,7 +9,7 @@
 .buildlog/
 .history
 .svn/
-.swiftpm/
+
 migrate_working_dir/
 
 # IntelliJ related
@@ -25,7 +25,8 @@ migrate_working_dir/
 
 # Flutter/Dart/Pub related
 **/doc/api/
-**/ios/Flutter/.last_build_id
+# Project ini adalah Android-only Flutter app
+# Platform lain (ios, web, windows, linux, macos) tidak digunakan
 .dart_tool/
 .flutter-plugins-dependencies
 .pub-cache/
@@ -47,9 +48,8 @@ app.*.map.json
 # Konfigurasi lokal Android (berisi path SDK di device masing-masing)
 android/local.properties
 
-# File konfigurasi Firebase — akan diserahkan manual ke rekan tim
+# File konfigurasi Firebase — tidak di-commit ke repository (diserahkan manual ke rekan tim)
 android/app/google-services.json
-# ios/Runner/GoogleService-Info.plist  # uncomment jika ada file ini untuk iOS
 
 # Environment variables / secrets (jika menggunakan .env)
 .env

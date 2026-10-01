@@ -45,7 +45,6 @@ class _GreenTipsListScreenState extends State<GreenTipsListScreen> {
               ),
             ),
             
-            // Hero Banner
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
               child: Container(
@@ -84,7 +83,6 @@ class _GreenTipsListScreenState extends State<GreenTipsListScreen> {
               ),
             ),
 
-            // Category Filter
             SizedBox(
               height: 40,
               child: ListView.separated(
@@ -127,7 +125,6 @@ class _GreenTipsListScreenState extends State<GreenTipsListScreen> {
             ),
             const SizedBox(height: 16),
 
-            // Tips List
             Expanded(
               child: ListView.separated(
                 padding: const EdgeInsets.fromLTRB(20, 0, 20, 30),

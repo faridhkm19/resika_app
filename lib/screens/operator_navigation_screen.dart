@@ -10,7 +10,6 @@ import 'operator_recycling_list_screen.dart';
 import 'operator_users_screen.dart';
 import 'operator_profile_screen.dart';
 
-// Data tab navigasi
 class _NavTab {
   const _NavTab({required this.icon, required this.label});
   final IconData icon;
@@ -25,7 +24,6 @@ const List<_NavTab> _tabs = [
   _NavTab(icon: Icons.person,         label: 'Profil'),
 ];
 
-// Warna gradasi tab aktif
 const Color _kGradientLeft  = Color(0xFF5DA1D2);
 const Color _kGradientRight = Color(0xFF66B054);
 
@@ -48,14 +46,12 @@ class _OperatorNavigationScreenState extends State<OperatorNavigationScreen> {
   void initState() {
     super.initState();
     _currentIndex = widget.initialIndex;
-    // Inisialisasi pelacakan di latar belakang (sama seperti resident)
     TrackingSimulator.instance.initGlobalListener();
     // Gantikan FCM dengan local in-app notification via Stream
     _initInAppNotifications();
   }
 
   void _initInAppNotifications() {
-    // Hanya pantau laporan/request yang masuk sejak aplikasi dibuka
     final Timestamp now = Timestamp.now();
 
     _pickupSub = FirebaseFirestore.instance
@@ -142,7 +138,6 @@ class _OperatorNavigationScreenState extends State<OperatorNavigationScreen> {
   }
 }
 
-// Bilah navigasi bawah
 class _FloatingNavBar extends StatelessWidget {
   const _FloatingNavBar({
     required this.currentIndex,
@@ -190,7 +185,6 @@ class _FloatingNavBar extends StatelessWidget {
   }
 }
 
-// Tombol ikon tab
 class _TabCircle extends StatelessWidget {
   const _TabCircle({
     required this.icon,
@@ -210,7 +204,6 @@ class _TabCircle extends StatelessWidget {
       child: Stack(
         fit: StackFit.expand,
         children: [
-          // Latar belakang nonaktif
           Container(
             decoration: const BoxDecoration(
               shape: BoxShape.circle,
@@ -218,7 +211,6 @@ class _TabCircle extends StatelessWidget {
             ),
           ),
           
-          // Latar belakang aktif
           AnimatedOpacity(
             duration: const Duration(milliseconds: 300),
             curve: Curves.easeInOut,
@@ -242,7 +234,6 @@ class _TabCircle extends StatelessWidget {
             ),
           ),
 
-          // Ikon tab navigasi
           Center(
             child: AnimatedSwitcher(
               duration: const Duration(milliseconds: 300),

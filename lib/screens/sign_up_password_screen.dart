@@ -8,7 +8,6 @@ import '../widgets/resika_page_header.dart';
 import '../widgets/resika_text_field.dart';
 import 'sign_up_pin_screen.dart';
 
-// Halaman pembuatan kata sandi
 class SignUpPasswordScreen extends StatefulWidget {
   const SignUpPasswordScreen({
     super.key,
@@ -53,7 +52,6 @@ class _SignUpPasswordScreenState extends State<SignUpPasswordScreen> {
 
       final String uid = credential.user!.uid;
 
-      // Inisialisasi data awal pengguna
       await FirebaseFirestore.instance.collection('users').doc(uid).set({
         'full_name': '',
         'email': widget.email,
@@ -71,7 +69,6 @@ class _SignUpPasswordScreenState extends State<SignUpPasswordScreen> {
 
       setState(() => _isLoading = false);
 
-      // Lanjut ke pembuatan PIN
       Navigator.of(context).push(
         MaterialPageRoute(
           builder: (_) => const SignUpPinScreen(),
@@ -139,7 +136,6 @@ class _SignUpPasswordScreenState extends State<SignUpPasswordScreen> {
                 onBackPressed: () => Navigator.of(context).pop(),
                 trailing: ResikaHelpButton(
                   onPressed: () {
-                    // Pilih bahasa
                   },
                 ),
               ),

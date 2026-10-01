@@ -7,11 +7,9 @@ import 'package:geolocator/geolocator.dart';
 import 'package:http/http.dart' as http;
 import 'package:latlong2/latlong.dart';
 
-// Warna dasar antarmuka
 const Color _kBlue  = Color(0xFF5DA1D2);
 const Color _kGreen = Color(0xFF66B054);
 
-// Data hasil pencarian alamat
 class _SearchResult {
   final String displayName;
   final double lat;
@@ -32,7 +30,6 @@ class _SearchResult {
   }
 }
 
-// Halaman peta pemilihan lokasi penjemputan
 class PickupAddressMapScreen extends StatefulWidget {
   const PickupAddressMapScreen({
     super.key,
@@ -231,7 +228,6 @@ class _PickupAddressMapScreenState extends State<PickupAddressMapScreen> {
     }
   }
 
-  // Kirim alamat dan koordinat terpilih
   void _onConfirmLocation() {
     Navigator.of(context).pop({
       'address': _currentAddress,
@@ -333,7 +329,6 @@ class _PickupAddressMapScreenState extends State<PickupAddressMapScreen> {
   Widget _buildTopBar() {
     return Row(
       children: [
-        // Tombol navigasi kembali
         GestureDetector(
           onTap: () => Navigator.of(context).pop(),
           child: Container(
@@ -545,7 +540,6 @@ class _PickupAddressMapScreenState extends State<PickupAddressMapScreen> {
 
           const SizedBox(height: 16),
 
-          // Tombol deteksi posisi lokasi
           GestureDetector(
             onTap: _isLoadingLocation ? null : _useCurrentLocation,
             child: Container(
@@ -591,7 +585,6 @@ class _PickupAddressMapScreenState extends State<PickupAddressMapScreen> {
 
           const SizedBox(height: 12),
 
-          // Tombol konfirmasi lokasi
           GestureDetector(
             onTap: _isLoadingAddress ? null : _onConfirmLocation,
             child: AnimatedContainer(

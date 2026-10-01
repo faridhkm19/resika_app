@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-// Tombol navigasi kembali
 class ResikaBackButton extends StatelessWidget {
   const ResikaBackButton({
     super.key,

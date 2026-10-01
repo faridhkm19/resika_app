@@ -125,7 +125,6 @@ class _OperatorPickupListScreenState extends State<OperatorPickupListScreen> {
 
         var docs = snapshot.data?.docs ?? [];
 
-        // Filter berdasarkan status
         if (_selectedFilter != 'Semua') {
           docs = docs.where((doc) {
             final data = doc.data() as Map<String, dynamic>;
@@ -211,7 +210,6 @@ class _OperatorPickupListScreenState extends State<OperatorPickupListScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      // Header Card: Nama & Status
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
@@ -246,7 +244,6 @@ class _OperatorPickupListScreenState extends State<OperatorPickupListScreen> {
                       ),
                       const SizedBox(height: 8),
 
-                      // Informasi Nomor HP
                       Row(
                         children: [
                           const Icon(Icons.phone_outlined, size: 16, color: Colors.black54),
@@ -259,7 +256,6 @@ class _OperatorPickupListScreenState extends State<OperatorPickupListScreen> {
                       ),
                       const SizedBox(height: 4),
 
-                      // Alamat
                       Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -279,7 +275,6 @@ class _OperatorPickupListScreenState extends State<OperatorPickupListScreen> {
                       const Divider(height: 1, color: Color(0xFFE8E8E8)),
                       const SizedBox(height: 12),
 
-                      // Waktu dan Kendaraan
                       Row(
                         children: [
                           const Icon(Icons.access_time_outlined, size: 16, color: Colors.black54),

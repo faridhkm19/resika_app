@@ -11,7 +11,6 @@ import 'verify_success_screen.dart';
 
 const Color _kBlue = Color(0xFF5DA1D2);
 
-// Halaman pengisian biodata pengguna
 class CompleteBiodataScreen extends StatefulWidget {
   const CompleteBiodataScreen({super.key});
 
@@ -88,7 +87,6 @@ class _CompleteBiodataScreenState extends State<CompleteBiodataScreen> {
     }
   }
 
-  // Tampilkan dialog tanggal lahir
   Future<void> _pickDate() async {
     final now = DateTime.now();
     final picked = await showDatePicker(
@@ -136,7 +134,6 @@ class _CompleteBiodataScreenState extends State<CompleteBiodataScreen> {
     }
   }
 
-  // Tampilkan peta pemilihan alamat
   Future<void> _openAddressMapPicker() async {
     final result = await Navigator.of(context).push<Map<String, dynamic>>(
       MaterialPageRoute(
@@ -375,7 +372,6 @@ class _CompleteBiodataScreenState extends State<CompleteBiodataScreen> {
     );
   }
 
-  // Tampilan memuat data profil
   Widget _buildSkeletonField(String label) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -402,7 +398,6 @@ class _CompleteBiodataScreenState extends State<CompleteBiodataScreen> {
     );
   }
 
-  // Pilihan jenis kelamin
   Widget _buildGenderField() {
     final options = ['Laki-laki', 'Perempuan', 'Tidak ingin memberi tahu'];
     final isSelected = options.contains(_genderController.text);

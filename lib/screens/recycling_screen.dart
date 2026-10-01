@@ -10,11 +10,9 @@ import '../widgets/resika_page_header.dart';
 import 'recycling_report_screen.dart';
 import '../services/recycling_reward_service.dart';
 
-// Warna utama halaman
 const Color _kBlue = Color(0xFF5DA1D2);
 const Color _kGreen = Color(0xFF66B054);
 
-// Target barang daur ulang
 const int _kLevel5Target = 21;
 
 /// Hitung level dari total item
@@ -26,7 +24,6 @@ int _getLevel(int total) {
   return 1;
 }
 
-/// Batas awal item level
 int _getLevelStart(int level) {
   switch (level) {
     case 2:
@@ -42,7 +39,6 @@ int _getLevelStart(int level) {
   }
 }
 
-/// Target item per level
 int _getLevelTarget(int level) {
   switch (level) {
     case 1:
@@ -66,7 +62,6 @@ double _getLevelProgress(int total, int level) {
   return ((total - start) / itemsPerLevel).clamp(0.0, 1.0);
 }
 
-/// Emoji tanaman per level
 String _getPlantEmoji(int level) {
   switch (level) {
     case 5:
@@ -82,7 +77,6 @@ String _getPlantEmoji(int level) {
   }
 }
 
-/// Status tanaman per level
 String _getPlantStage(int level) {
   switch (level) {
     case 5:
@@ -98,7 +92,6 @@ String _getPlantStage(int level) {
   }
 }
 
-/// Kategori daur ulang
 const List<Map<String, dynamic>> _kBreakdownCategories = [
   {
     'key': 'plastic',
@@ -134,7 +127,6 @@ const List<Map<String, dynamic>> _kBreakdownCategories = [
   },
 ];
 
-/// Halaman utama daur ulang
 class RecyclingScreen extends StatefulWidget {
   const RecyclingScreen({super.key});
 
@@ -146,7 +138,6 @@ class _RecyclingScreenState extends State<RecyclingScreen> {
   int _currentTabIndex = 0;
   bool _isCameraLoading = false;
 
-  // Radius notch: sedikit lebih besar dari setengah FAB (30px) + margin 6px
   static const double _kNotchR = 36.0;
 
   @override
@@ -187,9 +178,6 @@ class _RecyclingScreenState extends State<RecyclingScreen> {
       clipBehavior: Clip.none,
       alignment: Alignment.topCenter,
       children: [
-        // ── Gradient bar dengan notch semicircle dipotong via ClipPath ──────
-        // Path.combine(difference) memotong lingkaran dari persegi panjang bar
-        // secara tepat dan smooth tanpa artefak rendering.
         ClipPath(
           clipper: _SemicircleNotchClipper(_kNotchR),
           child: Container(
@@ -212,7 +200,6 @@ class _RecyclingScreenState extends State<RecyclingScreen> {
                         Icons.insert_chart_outlined_rounded,
                         'Statistik',
                       ),
-                      // Ruang untuk notch — lebarnya = diameter notch + margin
                       SizedBox(width: _kNotchR * 2 + 8),
                       _buildTabItem(1, Icons.history_rounded, 'Riwayat'),
                     ],
@@ -223,7 +210,6 @@ class _RecyclingScreenState extends State<RecyclingScreen> {
             ),
           ),
         ),
-        // ── FAB kamera, posisi center tepat di tengah notch ─────────────────
         Positioned(
           top: -30.0,
           child: GestureDetector(
@@ -260,7 +246,6 @@ class _RecyclingScreenState extends State<RecyclingScreen> {
     );
   }
 
-  // Ambil foto laporan daur ulang
   Future<void> _openCamera() async {
     if (_isCameraLoading) return;
     setState(() => _isCameraLoading = true);
@@ -310,7 +295,6 @@ class _RecyclingScreenState extends State<RecyclingScreen> {
   }
 }
 
-/// Potongan kurva tombol kamera
 class _SemicircleNotchClipper extends CustomClipper<Path> {
   const _SemicircleNotchClipper(this.notchRadius);
   final double notchRadius;
@@ -318,13 +302,9 @@ class _SemicircleNotchClipper extends CustomClipper<Path> {
   @override
   Path getClip(Size size) {
     final cx = size.width / 2;
-    // Persegi panjang penuh bar
     final barRect = Path()..addRect(Offset.zero & size);
-    // Lingkaran penuh berpusat di tepi atas tengah.
-    // Hanya setengah bawahnya yang overlap dengan bar → menciptakan notch semicircle.
     final circle = Path()
       ..addOval(Rect.fromCircle(center: Offset(cx, 0), radius: notchRadius));
-    // Kurangkan area lingkaran dari persegi → notch bersih
     return Path.combine(PathOperation.difference, barRect, circle);
   }
 
@@ -333,7 +313,6 @@ class _SemicircleNotchClipper extends CustomClipper<Path> {
       old.notchRadius != notchRadius;
 }
 
-/// Tab statistik daur ulang
 class _MyStatsTab extends StatelessWidget {
   const _MyStatsTab();
 
@@ -364,7 +343,6 @@ class _MyStatsTab extends StatelessWidget {
         final data = snapshot.data?.data() as Map<String, dynamic>?;
         final breakdown =
             (data?['recycling_breakdown'] as Map<String, dynamic>?) ?? {};
-        // Jumlahkan semua nilai dalam breakdown map
         final total = breakdown.values.fold<int>(
           0,
           (previousValue, v) => previousValue + ((v as num?)?.toInt() ?? 0),
@@ -376,7 +354,6 @@ class _MyStatsTab extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Indikator level tanaman dengan arc progress
               _LevelCard(total: total, level: level),
               const SizedBox(height: 28),
 
@@ -423,12 +400,7 @@ class _MyStatsTab extends StatelessWidget {
   }
 }
 
-// ── _LevelCard ───────────────────────────────────────────────────────────────
 
-/// Kartu indikator level yang menampilkan:
-/// - Circular arc progress (speedometer style, 270°)
-/// - Visual emoji tanaman bertahap sesuai level
-/// - Banner gradient di bawah dengan info progres kumulatif
 class _LevelCard extends StatelessWidget {
   const _LevelCard({required this.total, required this.level});
 
@@ -437,11 +409,8 @@ class _LevelCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Progress arc: relatif terhadap target level saat ini
     final progress = _getLevelProgress(total, level);
     final isMaxLevel = level >= 5;
-    // Teks banner: "total/targetLevel Daur Ulang Diperlukan"
-    // Contoh: Level 1 → "0/5", Level 2 → "6/10", Level 5 → pesan max
     final levelTarget = _getLevelTarget(level);
     final bannerText = isMaxLevel
         ? '$total Item Didaur Ulang · Level Maksimal 🎉'
@@ -462,7 +431,6 @@ class _LevelCard extends StatelessWidget {
       clipBehavior: Clip.hardEdge,
       child: Column(
         children: [
-          // ── Area arc + visual tanaman ───────────────────────────────────
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 32, 20, 24),
             child: Center(
@@ -472,12 +440,10 @@ class _LevelCard extends StatelessWidget {
                 child: Stack(
                   alignment: Alignment.center,
                   children: [
-                    // Arc progress indicator
                     CustomPaint(
                       size: const Size(200, 200),
                       painter: _ArcPainter(progress: progress),
                     ),
-                    // Konten tanaman di tengah arc
                     Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
@@ -508,7 +474,6 @@ class _LevelCard extends StatelessWidget {
               ),
             ),
           ),
-          // ── Banner progres di bawah kartu ──────────────────────────────
           Container(
             width: double.infinity,
             padding: const EdgeInsets.symmetric(vertical: 14),
@@ -535,7 +500,6 @@ class _LevelCard extends StatelessWidget {
   }
 }
 
-/// Gambar busur progres level
 class _ArcPainter extends CustomPainter {
   const _ArcPainter({required this.progress});
 
@@ -551,7 +515,6 @@ class _ArcPainter extends CustomPainter {
     final radius = size.width / 2 - 18;
     final arcRect = Rect.fromCircle(center: center, radius: radius);
 
-    // Latar track abu-abu hijau muda
     canvas.drawArc(
       arcRect,
       _startAngle,
@@ -564,7 +527,6 @@ class _ArcPainter extends CustomPainter {
         ..strokeCap = StrokeCap.round,
     );
 
-    // Progress arc dengan gradient biru → hijau
     if (progress > 0.0) {
       canvas.drawArc(
         arcRect,
@@ -588,7 +550,6 @@ class _ArcPainter extends CustomPainter {
   bool shouldRepaint(_ArcPainter old) => old.progress != progress;
 }
 
-/// Kartu rincian kategori
 class _BreakdownCard extends StatelessWidget {
   const _BreakdownCard({
     required this.icon,
@@ -618,7 +579,6 @@ class _BreakdownCard extends StatelessWidget {
       ),
       child: Row(
         children: [
-          // Ikon dalam kotak biru muda
           Container(
             width: 44,
             height: 44,
@@ -629,7 +589,6 @@ class _BreakdownCard extends StatelessWidget {
             child: Icon(icon, size: 22, color: _kBlue),
           ),
           const SizedBox(width: 14),
-          // Nama kategori
           Expanded(
             child: Text(
               label,
@@ -640,7 +599,6 @@ class _BreakdownCard extends StatelessWidget {
               ),
             ),
           ),
-          // Jumlah
           Text(
             '$count Kali',
             style: const TextStyle(
@@ -655,7 +613,6 @@ class _BreakdownCard extends StatelessWidget {
   }
 }
 
-// ── _EmptyBreakdownWidget ─────────────────────────────────────────────────────
 
 class _EmptyBreakdownWidget extends StatelessWidget {
   const _EmptyBreakdownWidget();
@@ -668,7 +625,6 @@ class _EmptyBreakdownWidget extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            // Tanpa ikon — hanya teks saja sesuai permintaan
             const Text(
               'Belum ada barang didaur ulang',
               textAlign: TextAlign.center,
@@ -695,7 +651,6 @@ class _EmptyBreakdownWidget extends StatelessWidget {
   }
 }
 
-/// Tab riwayat laporan daur ulang
 class _HistoryTab extends StatefulWidget {
   const _HistoryTab();
 
@@ -704,8 +659,6 @@ class _HistoryTab extends StatefulWidget {
 }
 
 class _HistoryTabState extends State<_HistoryTab> {
-  /// Set ID laporan yang sudah dipicu reward-nya di sesi ini.
-  /// Mencegah pemanggilan ganda [RecyclingRewardService] untuk laporan yang sama.
   final Set<String> _triggeredIds = {};
 
   String _statusLabel(String status) {
@@ -793,10 +746,8 @@ class _HistoryTabState extends State<_HistoryTab> {
           );
         }
 
-        // Salin daftar agar bisa diurutkan
         final docs = List.of(snapshot.data?.docs ?? []);
 
-        // Urutkan submitted_at descending di memory — menghindari composite index
         docs.sort((a, b) {
           final aTime =
               (a.data() as Map<String, dynamic>)['submitted_at'] as Timestamp?;
@@ -809,7 +760,6 @@ class _HistoryTabState extends State<_HistoryTab> {
         });
 
         // Fallback: proses reward untuk laporan approved yang belum diproses
-        // (kasus user menutup app sebelum melihat RecyclingPendingScreen)
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (!mounted) return;
           for (final doc in docs) {
@@ -860,7 +810,6 @@ class _HistoryTabState extends State<_HistoryTab> {
   }
 }
 
-/// Kartu riwayat laporan
 class _HistoryCard extends StatelessWidget {
   const _HistoryCard({
     required this.categoryLabel,
@@ -901,7 +850,6 @@ class _HistoryCard extends StatelessWidget {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // Thumbnail foto atau placeholder
             ClipRRect(
               borderRadius: const BorderRadius.horizontal(
                 left: Radius.circular(14),
@@ -912,7 +860,6 @@ class _HistoryCard extends StatelessWidget {
                     ? CachedNetworkImage(
                         imageUrl: photoUrl!,
                         fit: BoxFit.cover,
-                        // Batasi resolusi decode di memori GPU agar tidak OOM
                         memCacheWidth: 160,
                         memCacheHeight: 160,
                         fadeInDuration: const Duration(milliseconds: 200),
@@ -922,7 +869,6 @@ class _HistoryCard extends StatelessWidget {
                     : _buildPlaceholder(),
               ),
             ),
-          // Info kategori, tanggal, dan coin
           Expanded(
             child: Padding(
               padding: const EdgeInsets.all(14),
@@ -971,7 +917,6 @@ class _HistoryCard extends StatelessWidget {
               ),
             ),
           ),
-            // Badge status verifikasi
             Padding(
               padding: const EdgeInsets.only(right: 14),
               child: Center(
@@ -1007,11 +952,9 @@ class _HistoryCard extends StatelessWidget {
     );
   }
 
-  // Shimmer loading placeholder — animasi pulse berulang agar tidak terlihat hitam
   Widget _buildShimmer() => const _ShimmerBox(width: 80, height: 80);
 }
 
-// ── _ShimmerBox — placeholder animasi berulang untuk gambar yang sedang dimuat ──
 class _ShimmerBox extends StatefulWidget {
   const _ShimmerBox({required this.width, required this.height});
   final double width;
@@ -1058,7 +1001,6 @@ class _ShimmerBoxState extends State<_ShimmerBox>
   }
 }
 
-// ── _EmptyHistoryWidget ───────────────────────────────────────────────────────
 
 class _EmptyHistoryWidget extends StatelessWidget {
   const _EmptyHistoryWidget();

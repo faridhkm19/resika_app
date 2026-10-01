@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-// Tombol bantuan pengguna
 class ResikaHelpButton extends StatelessWidget {
   const ResikaHelpButton({
     super.key,

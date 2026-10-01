@@ -49,7 +49,6 @@ class _OperatorProfileScreenState extends State<OperatorProfileScreen> {
     }
   }
 
-  // ── Logout ───────────────────────────────────────────────────────────────────
 
   void _confirmLogout() {
     showDialog<void>(
@@ -140,7 +139,6 @@ class _OperatorProfileScreenState extends State<OperatorProfileScreen> {
     );
   }
 
-  // ── Notifikasi (placeholder) ──────────────────────────────────────────────────
 
   void _showNotificationInfo() {
     showDialog<void>(
@@ -209,7 +207,6 @@ class _OperatorProfileScreenState extends State<OperatorProfileScreen> {
     );
   }
 
-  // ── Build ────────────────────────────────────────────────────────────────────
 
   @override
   Widget build(BuildContext context) {
@@ -236,7 +233,6 @@ class _OperatorProfileScreenState extends State<OperatorProfileScreen> {
     );
   }
 
-  // ── Header gradien + avatar ───────────────────────────────────────────────────
 
   Widget _buildHeader() {
     return Container(
@@ -272,7 +268,6 @@ class _OperatorProfileScreenState extends State<OperatorProfileScreen> {
     );
   }
 
-  // ── Bagian foto profil dan nama ────────────────────────────────────────────────
   Widget _buildProfilePhotoSection() {
     final photoUrl = (_userData?['profile_photo_url'] as String?) ?? '';
     final fullName = ((_userData?['full_name'] as String?)?.trim().isEmpty ?? true)
@@ -282,7 +277,6 @@ class _OperatorProfileScreenState extends State<OperatorProfileScreen> {
 
     return Column(
       children: [
-        // Avatar lingkaran
         Container(
           width: 100,
           height: 100,
@@ -329,7 +323,6 @@ class _OperatorProfileScreenState extends State<OperatorProfileScreen> {
         ),
         const SizedBox(height: 14),
 
-        // Nama
         _isFetching
             ? Container(
                 width: 140,
@@ -351,7 +344,6 @@ class _OperatorProfileScreenState extends State<OperatorProfileScreen> {
               ),
         const SizedBox(height: 4),
 
-        // Email
         _isFetching
             ? Container(
                 width: 100,
@@ -372,7 +364,6 @@ class _OperatorProfileScreenState extends State<OperatorProfileScreen> {
               ),
         const SizedBox(height: 14),
 
-        // Badge "Operator"
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
           decoration: BoxDecoration(
@@ -394,7 +385,6 @@ class _OperatorProfileScreenState extends State<OperatorProfileScreen> {
     );
   }
 
-  // ── Daftar menu ──────────────────────────────────────────────────────────────
 
   Widget _buildMenuSection() {
     return Padding(
@@ -484,7 +474,6 @@ class _OperatorProfileScreenState extends State<OperatorProfileScreen> {
             padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
             child: Row(
               children: [
-                // Ikon item dengan latar lingkaran tipis
                 Container(
                   width: 38,
                   height: 38,
@@ -496,7 +485,6 @@ class _OperatorProfileScreenState extends State<OperatorProfileScreen> {
                 ),
                 const SizedBox(width: 14),
 
-                // Label & Subtitle
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -521,7 +509,6 @@ class _OperatorProfileScreenState extends State<OperatorProfileScreen> {
                   ),
                 ),
 
-                // Panah kanan (disembunyikan untuk opsi destruktif)
                 if (!isDestructive)
                   const Icon(Icons.chevron_right_rounded,
                       color: Color(0xFFBBBBBB), size: 22),

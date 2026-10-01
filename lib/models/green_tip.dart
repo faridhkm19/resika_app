@@ -18,7 +18,7 @@ class GreenTip {
   });
 }
 
-// Data Dummy untuk UI Tips Hijau
+// Data dummy tips edukasi lingkungan untuk tampilan UI
 final List<GreenTip> dummyGreenTips = [
   GreenTip(
     id: 't1',

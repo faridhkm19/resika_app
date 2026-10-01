@@ -5,10 +5,8 @@ import '../widgets/gradient_continue_button.dart';
 import '../widgets/resika_page_header.dart';
 import 'main_navigation_screen.dart';
 
-// Warna dasar antarmuka
 const Color _kBlue    = Color(0xFF5DA1D2);
 
-// Halaman status konfirmasi pesanan
 class PickupBookingSuccessScreen extends StatelessWidget {
   const PickupBookingSuccessScreen({
     super.key,
@@ -200,7 +198,6 @@ class PickupBookingSuccessScreen extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
       child: Column(
         children: [
-          // Tombol lihat aktivitas
           if (!isPending && !isCancelled) ...[
             GradientContinueButton(
               label: 'Lihat di Activity',
@@ -217,7 +214,6 @@ class PickupBookingSuccessScreen extends StatelessWidget {
             const SizedBox(height: 12),
           ],
 
-          // Tombol kembali ke beranda
           SizedBox(
             width: double.infinity,
             child: OutlinedButton(
@@ -252,7 +248,6 @@ class PickupBookingSuccessScreen extends StatelessWidget {
   }
 }
 
-// Animasi indikator menunggu
 class _PulsingIcon extends StatefulWidget {
   @override
   State<_PulsingIcon> createState() => _PulsingIconState();
@@ -308,7 +303,6 @@ class _PulsingIconState extends State<_PulsingIcon>
   }
 }
 
-// Icon status request ditolak
 class _RejectedIcon extends StatelessWidget {
   const _RejectedIcon();
 
@@ -328,7 +322,6 @@ class _RejectedIcon extends StatelessWidget {
   }
 }
 
-// Animasi pemesanan berhasil
 class _SuccessIcon extends StatefulWidget {
   @override
   State<_SuccessIcon> createState() => _SuccessIconState();

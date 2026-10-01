@@ -3,11 +3,9 @@ import 'package:flutter/material.dart';
 import 'login_screen.dart';
 import 'sign_up_screen.dart';
 
-// Warna utama halaman
 const Color _kSheetGradLeft = Color(0xFF5DA1D2);
 const Color _kSheetGradRight = Color(0xFF66B054);
 
-// Tampilkan lembar modal opsi masuk atau daftar
 void showSignUpLoginSheet(BuildContext context) {
   showModalBottomSheet<void>(
     context: context,
@@ -22,7 +20,6 @@ void showSignUpLoginSheet(BuildContext context) {
   );
 }
 
-// Lembar dialog pilihan masuk atau daftar
 class _SignUpLoginSheet extends StatelessWidget {
   const _SignUpLoginSheet();
 
@@ -87,7 +84,6 @@ class _SignUpLoginSheet extends StatelessWidget {
     );
   }
 
-  // Teks persetujuan syarat dan ketentuan
   Widget _buildDisclaimerText() {
     return RichText(
       text: TextSpan(
@@ -110,7 +106,6 @@ class _SignUpLoginSheet extends StatelessWidget {
             ),
             recognizer: TapGestureRecognizer()
               ..onTap = () {
-                // Buka syarat dan ketentuan
               },
           ),
           const TextSpan(text: ' serta '),
@@ -124,7 +119,6 @@ class _SignUpLoginSheet extends StatelessWidget {
             ),
             recognizer: TapGestureRecognizer()
               ..onTap = () {
-                // Buka kebijakan privasi
               },
           ),
         ],
@@ -132,7 +126,6 @@ class _SignUpLoginSheet extends StatelessWidget {
     );
   }
 
-  // Tombol pendaftaran akun baru
   Widget _buildSignUpButton(BuildContext context) {
     return GestureDetector(
       onTap: () {
@@ -176,7 +169,6 @@ class _SignUpLoginSheet extends StatelessWidget {
     );
   }
 
-  // Tombol masuk akun
   Widget _buildLoginButton(BuildContext context) {
     return GestureDetector(
       onTap: () {

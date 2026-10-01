@@ -10,7 +10,6 @@ import 'login_success_screen.dart';
 import 'onboarding_screen.dart';
 import 'sign_up_screen.dart';
 
-// Halaman masuk akun
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
 
@@ -147,7 +146,6 @@ class _LoginScreenState extends State<LoginScreen> {
                 },
                 trailing: ResikaHelpButton(
                   onPressed: () {
-                    // Tombol bantuan
                   },
                 ),
               ),
@@ -246,7 +244,6 @@ class _LoginScreenState extends State<LoginScreen> {
 
               const SizedBox(height: 12),
 
-              // Tautan pembuatan akun
               GestureDetector(
                 onTap: () {
                   Navigator.of(context).push(

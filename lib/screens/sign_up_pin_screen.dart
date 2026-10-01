@@ -8,11 +8,9 @@ import 'package:flutter/material.dart';
 import '../widgets/resika_page_header.dart';
 import 'verify_success_screen.dart';
 
-// Warna utama tema
 const Color _kBlue  = Color(0xFF5DA1D2);
 const Color _kGreen = Color(0xFF66B054);
 
-// Halaman pembuatan PIN 6 digit pengguna
 class SignUpPinScreen extends StatefulWidget {
   const SignUpPinScreen({super.key});
 
@@ -21,20 +19,16 @@ class SignUpPinScreen extends StatefulWidget {
 }
 
 class _SignUpPinScreenState extends State<SignUpPinScreen> {
-  // Input PIN aktif
   String _currentInput = '';
 
-  // Simpan PIN pertama untuk konfirmasi
   String _firstPin = '';
 
-  // Tahap pembuatan PIN
   int _step = 1;
 
   bool   _isLoading = false;
   bool   _hasError  = false;
   String _errorMsg  = '';
 
-  // Logika masukan PIN
 
   void _onDigitPressed(String digit) {
     if (_currentInput.length >= 6 || _isLoading) return;
@@ -85,7 +79,6 @@ class _SignUpPinScreenState extends State<SignUpPinScreen> {
     });
   }
 
-  // Pengodean dan penyimpanan PIN
 
   String _hashPin(String pin) {
     final bytes  = utf8.encode(pin);
@@ -126,7 +119,6 @@ class _SignUpPinScreenState extends State<SignUpPinScreen> {
     }
   }
 
-  // Tampilan antarmuka
 
   @override
   Widget build(BuildContext context) {
@@ -219,7 +211,6 @@ class _SignUpPinScreenState extends State<SignUpPinScreen> {
   }
 }
 
-// Label petunjuk langkah
 
 class _StepLabel extends StatelessWidget {
   const _StepLabel({super.key, required this.title, required this.subtitle});
@@ -245,7 +236,6 @@ class _StepLabel extends StatelessWidget {
   }
 }
 
-// Baris indikator digit PIN
 
 class _PinBoxRow extends StatelessWidget {
   const _PinBoxRow({required this.filledCount, required this.hasError});
@@ -307,7 +297,6 @@ class _PinBoxRow extends StatelessWidget {
   }
 }
 
-// Papan tombol angka
 
 class _NumPad extends StatelessWidget {
   const _NumPad({required this.onDigit, required this.onDelete});
@@ -341,7 +330,6 @@ class _NumPad extends StatelessWidget {
   }
 }
 
-// Tombol angka individual
 
 class _NumKey extends StatelessWidget {
   const _NumKey({this.label, this.isDelete = false, required this.onTap});

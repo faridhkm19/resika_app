@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-// Tombol utama dengan efek gradasi
 class GradientContinueButton extends StatelessWidget {
   const GradientContinueButton({
     super.key,

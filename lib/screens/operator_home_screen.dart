@@ -2,8 +2,6 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
-// Nanti akan ada
-// import 'operator_profile_screen.dart'; // Tidak diperlukan di header karena Profil sekarang ada di tab navigasi
 
 const Color _kBlue = Color(0xFF5DA1D2);
 const Color _kGreen = Color(0xFF66B054);
@@ -33,18 +31,15 @@ class _OperatorHomeScreenState extends State<OperatorHomeScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Header
             _buildHeader(),
             const SizedBox(height: 24),
             
-            // Grid Metrik
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 24),
               child: _buildMetricsGrid(),
             ),
             const SizedBox(height: 32),
 
-            // Jadwal Hari Ini
             _buildScheduleSection(),
             const SizedBox(height: 100), // padding bawah untuk NavBar
           ],
@@ -91,7 +86,6 @@ class _OperatorHomeScreenState extends State<OperatorHomeScreen> {
               return Row(
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
-                  // Foto profil pengguna
                   if (isFetching)
                     const SizedBox(
                       width: 56,
@@ -121,7 +115,6 @@ class _OperatorHomeScreenState extends State<OperatorHomeScreen> {
                     ),
                   const SizedBox(width: 12),
 
-                  // Teks sapaan pengguna
                   Expanded(
                     child: isFetching
                         ? Column(
@@ -175,7 +168,6 @@ class _OperatorHomeScreenState extends State<OperatorHomeScreen> {
                           ),
                   ),
 
-                  // Ikon notifikasi
                   Container(
                     width: 40,
                     height: 40,
@@ -185,7 +177,6 @@ class _OperatorHomeScreenState extends State<OperatorHomeScreen> {
                     ),
                     child: IconButton(
                       onPressed: () {
-                        // TODO: navigasi ke halaman notifikasi
                       },
                       icon: Stack(
                         clipBehavior: Clip.none,
@@ -275,7 +266,6 @@ class _OperatorHomeScreenState extends State<OperatorHomeScreen> {
       ),
       child: Stack(
         children: [
-          // Watermark ikon di latar belakang
           Positioned(
             right: -12,
             bottom: -12,
@@ -292,7 +282,6 @@ class _OperatorHomeScreenState extends State<OperatorHomeScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                // Ikon dalam kontainer melingkar
                 Container(
                   padding: const EdgeInsets.all(10),
                   decoration: BoxDecoration(
@@ -302,7 +291,6 @@ class _OperatorHomeScreenState extends State<OperatorHomeScreen> {
                   child: Icon(icon, color: color, size: 24),
                 ),
                 
-                // Angka dan Judul
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -365,7 +353,6 @@ class _OperatorHomeScreenState extends State<OperatorHomeScreen> {
       ),
       child: Stack(
         children: [
-          // Watermark ikon di latar belakang
           Positioned(
             right: -12,
             bottom: -12,
@@ -382,7 +369,6 @@ class _OperatorHomeScreenState extends State<OperatorHomeScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                // Ikon dalam kontainer melingkar
                 Container(
                   padding: const EdgeInsets.all(10),
                   decoration: BoxDecoration(
@@ -392,7 +378,6 @@ class _OperatorHomeScreenState extends State<OperatorHomeScreen> {
                   child: const Icon(Icons.task_alt_rounded, color: _kGreen, size: 24),
                 ),
                 
-                // Angka dan Judul
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -478,7 +463,6 @@ class _OperatorHomeScreenState extends State<OperatorHomeScreen> {
               // TODO: implement logic
               TextButton(
                 onPressed: () {
-                  // Navigate to PickupListScreen or change tab
                 },
                 child: const Text('Lihat Semua →'),
               ),

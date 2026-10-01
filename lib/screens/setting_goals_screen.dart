@@ -8,7 +8,6 @@ import '../widgets/resika_selectable_option.dart';
 import 'complete_biodata_screen.dart';
 import 'main_navigation_screen.dart';
 
-// Halaman pemilihan tujuan pengguna
 class SettingGoalsScreen extends StatefulWidget {
   const SettingGoalsScreen({super.key});
 
@@ -57,13 +56,11 @@ class _SettingGoalsScreenState extends State<SettingGoalsScreen> {
   bool get _hasSelection =>
       _isEverythingActive || _selectedIndividual.isNotEmpty;
 
-  // Cek status pilihan tujuan
   bool _isSelected(String label) {
     if (_isEverythingActive) return true;
     return _selectedIndividual.contains(label);
   }
 
-  // Tangani perubahan pilihan tujuan
   void _onTap(String label) {
     setState(() {
       if (label == _labelEverything) {
@@ -253,7 +250,6 @@ class _SettingGoalsScreenState extends State<SettingGoalsScreen> {
   }
 }
 
-// Model opsi tujuan
 class _GoalOption {
   const _GoalOption({
     required this.icon,

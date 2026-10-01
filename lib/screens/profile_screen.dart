@@ -12,7 +12,6 @@ import 'my_vouchers_screen.dart';
 import 'personal_info_screen.dart';
 import 'recycling_screen.dart';
 
-// Logika Level Daur Ulang
 int _getLevel(int total) {
   if (total >= 21) return 5;
   if (total >= 16) return 4;
@@ -41,11 +40,9 @@ String _getPlantStage(int level) {
   }
 }
 
-// Warna dasar antarmuka
 const Color _kBlue  = Color(0xFF5DA1D2);
 const Color _kGreen = Color(0xFF66B054);
 
-// Halaman profil akun pengguna
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
 
@@ -58,7 +55,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
   bool _isFetching        = true;
   bool _isUploadingPhoto  = false;
 
-  // Langganan data profil pengguna
   StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>? _userSub;
 
   @override
@@ -100,7 +96,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
     super.dispose();
   }
 
-  // Tampilkan opsi sumber foto
   void _showPhotoSourceSheet() {
     showModalBottomSheet<void>(
       context: context,
@@ -115,7 +110,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                // Handle bar
                 Container(
                   width: 40,
                   height: 4,
@@ -134,7 +128,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   ),
                 ),
                 const SizedBox(height: 20),
-                // Opsi: Ambil dari Galeri
                 _buildPhotoSourceOption(
                   icon: Icons.photo_library_outlined,
                   label: 'Pilih dari Galeri',
@@ -144,7 +137,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   },
                 ),
                 const SizedBox(height: 12),
-                // Opsi: Ambil dari Kamera
                 _buildPhotoSourceOption(
                   icon: Icons.camera_alt_outlined,
                   label: 'Ambil Foto dari Kamera',
@@ -161,7 +153,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
-  // Satu baris opsi sumber foto di bottom sheet
   Widget _buildPhotoSourceOption({
     required IconData icon,
     required String label,
@@ -223,12 +214,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
       final uid = FirebaseAuth.instance.currentUser?.uid;
       if (uid == null) throw Exception('User tidak ditemukan');
 
-      // Nama file unik per upload agar tidak perlu UPDATE policy di Supabase
-      // Pola sama dengan pickup_waste_screen.dart yang sudah terbukti berjalan
       final timestamp = DateTime.now().millisecondsSinceEpoch;
       final String fileName = 'profile_${uid}_$timestamp.jpg';
 
-      // Upload ke Supabase Storage bucket 'resika-photo' (INSERT saja, tanpa upsert)
       await Supabase.instance.client.storage
           .from('resika-photo')
           .uploadBinary(
@@ -237,7 +225,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
             fileOptions: const FileOptions(contentType: 'image/jpeg'),
           );
 
-      // Ambil URL publik foto yang baru diupload
       final String publicUrl = Supabase.instance.client.storage
           .from('resika-photo')
           .getPublicUrl(fileName);
@@ -278,7 +265,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
     }
   }
 
-  // Menampilkan dialog "Segera Hadir" untuk fitur yang belum tersedia
   void _showComingSoon(String featureName) {
     showDialog(
       context: context,
@@ -358,7 +344,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
-  // Konfirmasi sebelum keluar dari akun
   void _confirmLogout() {
     showDialog(
       context: context,
@@ -463,10 +448,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
       backgroundColor: const Color(0xFFF5F5F5),
       body: Column(
         children: [
-          // Header gradasi dengan judul "Profil"
           _buildHeader(),
 
-          // Konten scrollable
           Expanded(
             child: SingleChildScrollView(
               padding: const EdgeInsets.only(bottom: 100),
@@ -474,12 +457,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 children: [
                   const SizedBox(height: 24),
 
-                  // Foto profil + nama pengguna
                   _buildProfilePhotoSection(),
 
                   const SizedBox(height: 28),
 
-                  // Daftar menu fitur
                   _buildMenuSection(),
                 ],
               ),
@@ -490,7 +471,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
-  // Header gradasi dengan judul
   Widget _buildHeader() {
     return Container(
       width: double.infinity,
@@ -525,7 +505,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
-  // Bagian foto profil dan nama pengguna
   Widget _buildProfilePhotoSection() {
     final photoUrl = _userData?['profile_photo_url'] as String?;
     final fullName = (_userData?['full_name'] as String?)?.trim();
@@ -541,10 +520,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
     return Column(
       children: [
-        // Foto profil dengan overlay tombol edit
         Stack(
           children: [
-            // Avatar
             Container(
               width: 100,
               height: 100,
@@ -577,7 +554,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ),
             ),
 
-            // Tombol edit foto — buka pilihan galeri / kamera
             Positioned(
               bottom: 2,
               right: 2,
@@ -613,7 +589,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
         const SizedBox(height: 14),
 
-        // Nama pengguna
         _isFetching
             ? Container(
                 width: 140,
@@ -710,7 +685,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
-  // Avatar default saat foto belum ada
   Widget _defaultAvatar() {
     return Container(
       color: const Color(0xFFD0E8F5),
@@ -718,7 +692,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
-  // Bagian daftar menu profil
   Widget _buildMenuSection() {
     final menuItems = [
       _ProfileMenuItem(
@@ -780,7 +753,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
-  // Satu baris item menu
   Widget _buildMenuItem(_ProfileMenuItem item, {required bool isLast}) {
     final iconColor = item.isDestructive ? const Color(0xFFE53935) : _kBlue;
     final iconBgColor = item.isDestructive ? const Color(0xFFFFEDED) : const Color(0xFFEEF6FF);
@@ -801,7 +773,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
             child: Row(
               children: [
-                // Ikon item dengan latar lingkaran tipis
                 Container(
                   width: 38,
                   height: 38,
@@ -813,7 +784,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 ),
                 const SizedBox(width: 14),
 
-                // Label
                 Expanded(
                   child: Text(
                     item.label,
@@ -825,7 +795,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   ),
                 ),
 
-                // Panah kanan (disembunyikan untuk opsi destruktif)
                 if (!item.isDestructive)
                   const Icon(Icons.chevron_right_rounded,
                       color: Color(0xFFBBBBBB), size: 22),
@@ -847,7 +816,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
 }
 
-// Model data item menu profil
 class _ProfileMenuItem {
   const _ProfileMenuItem({
     required this.icon,

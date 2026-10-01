@@ -9,11 +9,9 @@ import '../widgets/gradient_continue_button.dart';
 import '../widgets/resika_page_header.dart';
 import '../widgets/resika_text_field.dart';
 
-// Warna utama halaman
 const Color _kBlue  = Color(0xFF5DA1D2);
 const Color _kGreen = Color(0xFF66B054);
 
-/// Halaman detail transfer ResiCoin (Jumlah koin, catatan, favorit, dan eksekusi)
 class TransferDetailScreen extends StatefulWidget {
   const TransferDetailScreen({
     super.key,
@@ -133,7 +131,6 @@ class _TransferDetailScreenState extends State<TransferDetailScreen> {
           throw Exception('Saldo tidak mencukupi.');
         }
 
-        // 1. Potong saldo pengirim
         tx.update(senderRef, {
           'resicoin_balance': senderBal - amount,
           'updated_at'      : FieldValue.serverTimestamp(),
@@ -141,13 +138,11 @@ class _TransferDetailScreenState extends State<TransferDetailScreen> {
             'favorite_contacts': FieldValue.arrayUnion([widget.recipientUid]),
         });
 
-        // 2. Tambah saldo penerima
         tx.update(recipientRef, {
           'resicoin_balance': recipientBal + amount,
           'updated_at'      : FieldValue.serverTimestamp(),
         });
 
-        // 3. Catat transaksi keluar (Pengirim)
         final txOutRef = db.collection('resicoin_transactions').doc();
         tx.set(txOutRef, {
           'user_id'    : senderUid,
@@ -159,7 +154,6 @@ class _TransferDetailScreenState extends State<TransferDetailScreen> {
           'created_at' : FieldValue.serverTimestamp(),
         });
 
-        // 4. Catat transaksi masuk (Penerima)
         final txInRef = db.collection('resicoin_transactions').doc();
         tx.set(txInRef, {
           'user_id'    : widget.recipientUid,
@@ -262,7 +256,6 @@ class _TransferDetailScreenState extends State<TransferDetailScreen> {
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      // Ikon Sukses Lingkaran
                       Container(
                         width : 56, height: 56,
                         decoration: BoxDecoration(
@@ -285,7 +278,6 @@ class _TransferDetailScreenState extends State<TransferDetailScreen> {
                       ),
                       const SizedBox(height: 20),
 
-                      // Kartu Invoice Rincian Transaksi
                       Container(
                         padding   : const EdgeInsets.all(16),
                         decoration: BoxDecoration(
@@ -336,7 +328,6 @@ class _TransferDetailScreenState extends State<TransferDetailScreen> {
 
               const SizedBox(height: 20),
 
-              // Button Simpan Bukti Transfer
               OutlinedButton.icon(
                 onPressed: () async {
                   try {
@@ -441,7 +432,6 @@ class _TransferDetailScreenState extends State<TransferDetailScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // Kartu Saldo Pengirim
                     Container(
                       padding   : const EdgeInsets.all(16),
                       decoration: BoxDecoration(
@@ -481,7 +471,6 @@ class _TransferDetailScreenState extends State<TransferDetailScreen> {
                     ),
                     const SizedBox(height: 10),
 
-                    // Kartu Profil Penerima
                     _RecipientCard(data: widget.recipientData),
 
                     const SizedBox(height: 24),
@@ -552,7 +541,6 @@ class _TransferDetailScreenState extends State<TransferDetailScreen> {
 
                     const SizedBox(height: 16),
 
-                    // Opsi Checkbox Favorit
                     InkWell(
                       onTap: () => setState(() => _isFavorite = !_isFavorite),
                       borderRadius: BorderRadius.circular(8),

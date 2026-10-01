@@ -36,14 +36,12 @@ class _OperatorRecyclingDetailScreenState
     return '${d.day} ${months[d.month - 1]} ${d.year}, $time';
   }
 
-  // ── Aksi Setujui ────────────────────────────────────────────────────────────
 
   Future<void> _approve() async {
     if (_isLoading) return;
     setState(() => _isLoading = true);
     try {
       final uid = FirebaseAuth.instance.currentUser?.uid;
-      // Baca data laporan untuk mendapatkan userId dan category
       final reportDoc = await FirebaseFirestore.instance
           .collection('recycling_reports')
           .doc(widget.reportId)
@@ -84,7 +82,6 @@ class _OperatorRecyclingDetailScreenState
     }
   }
 
-  // ── Aksi Tolak (bottom sheet alasan) ────────────────────────────────────────
 
   Future<void> _showRejectDialog() async {
     final reasonController = TextEditingController();
@@ -106,7 +103,6 @@ class _OperatorRecyclingDetailScreenState
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Handle bar
             Center(
               child: Container(
                 width: 40,
@@ -214,7 +210,6 @@ class _OperatorRecyclingDetailScreenState
     reasonController.dispose();
   }
 
-  // ── Build ────────────────────────────────────────────────────────────────────
 
   @override
   Widget build(BuildContext context) {
@@ -222,7 +217,6 @@ class _OperatorRecyclingDetailScreenState
       backgroundColor: Colors.white,
       body: Column(
         children: [
-          // Header identik dengan OperatorPickupDetailScreen
           SafeArea(
             bottom: false,
             child: Padding(
@@ -288,7 +282,6 @@ class _OperatorRecyclingDetailScreenState
                               data['description'] as String),
                       ]),
 
-                      // Area aksi — hanya tampil saat pending
                       if (status == 'pending')
                         Padding(
                           padding: const EdgeInsets.only(top: 28, bottom: 48),
@@ -305,7 +298,6 @@ class _OperatorRecyclingDetailScreenState
     );
   }
 
-  // ── Helpers ──────────────────────────────────────────────────────────────────
 
   Widget _buildPhoto(Map<String, dynamic> data) {
     final photoUrl = (data['photo_url'] as String?) ?? '';
@@ -455,7 +447,6 @@ class _OperatorRecyclingDetailScreenState
     }
     return Row(
       children: [
-        // Tombol Tolak
         Expanded(
           child: OutlinedButton.icon(
             onPressed: _showRejectDialog,
@@ -477,7 +468,6 @@ class _OperatorRecyclingDetailScreenState
           ),
         ),
         const SizedBox(width: 12),
-        // Tombol Setujui
         Expanded(
           flex: 2,
           child: DecoratedBox(

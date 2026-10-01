@@ -119,11 +119,9 @@ class _OperatorEditProfileScreenState
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          // Avatar operator (hanya tampil, tidak bisa diubah dari sini)
                           _buildAvatarSection(),
                           const SizedBox(height: 28),
 
-                          // Form fields
                           const Text(
                             'Nama Lengkap',
                             style: TextStyle(
@@ -169,7 +167,6 @@ class _OperatorEditProfileScreenState
                           ],
                           const SizedBox(height: 16),
 
-                          // Email (read-only)
                           const Text(
                             'Email',
                             style: TextStyle(
@@ -216,7 +213,6 @@ class _OperatorEditProfileScreenState
 
                           const SizedBox(height: 32),
 
-                          // Tombol simpan
                           GradientContinueButton(
                             label: 'Simpan Perubahan',
                             isEnabled: !_isLoading,

@@ -1,8 +1,13 @@
 # Resika App
 
+## Platform
+![Android](https://img.shields.io/badge/Platform-Android-green?logo=android)
+
+> Aplikasi ini dikembangkan khusus untuk platform **Android**.
+
 **Resika App** adalah platform manajemen sampah berbasis mobile (Flutter) yang menghubungkan warga dengan ekosistem bank sampah digital. Pengguna bisa menemukan bank sampah terdekat, memesan penjemputan sampah, memantau pergerakan armada secara real-time, dan mengumpulkan reward berupa ResiCoin.
 
-Di Wave 2, aplikasi diperluas dengan panel operator penuh untuk mengelola penjemputan, memverifikasi laporan daur ulang, dan mengelola direktori pengguna — semuanya dalam satu codebase Flutter yang sama, dengan routing otomatis berdasarkan role akun.
+Di Wave 2, aplikasi diperluas dengan panel operator penuh untuk mengelola penjemputan, memverifikasi laporan daur ulang, dan mengelola direktori pengguna, semuanya dalam satu codebase Flutter yang sama, dengan routing otomatis berdasarkan role akun.
 
 ---
 
@@ -14,7 +19,7 @@ Di Wave 2, aplikasi diperluas dengan panel operator penuh untuk mengelola penjem
 - **Direktori Bank Sampah**: Peta interaktif OpenStreetMap, daftar bank sampah terdekat berbasis GPS, tampilan peta penuh dengan sinkronisasi kartu.
 - **Pemesanan Penjemputan (Pickup Booking)**: Pilih jenis dan ukuran sampah, upload foto, pilih alamat via peta (geocoding Nominatim + GPS), estimasi harga dinamis, simulasi pembayaran (Cash, QRIS, Transfer).
 - **Live Tracking Kendaraan**: Simulasi pergerakan armada bolak-balik dari TPS ke lokasi pengguna, estimasi waktu kedatangan real-time, pembatalan pesanan seketika.
-- **Daur Ulang dan ResiCoin**: Alur berbasis kamera — foto langsung, formulir laporan, pantau status verifikasi real-time. Reward ResiCoin otomatis saat disetujui operator. Transfer koin P2P, tukar voucher.
+- **Daur Ulang dan ResiCoin**: Alur berbasis kamera (foto langsung), formulir laporan, pantau status verifikasi real-time. Reward ResiCoin otomatis saat disetujui operator. Transfer koin P2P, tukar voucher.
 - **Riwayat Aktivitas**: 3 tab (Riwayat, Proses, Jadwal), filter status dan jenis kendaraan.
 - **Konten**: Green Tips (artikel edukasi dengan filter kategori), Pusat Bantuan.
 
@@ -107,64 +112,6 @@ Fitur lengkap untuk role Warga (Resident): onboarding, registrasi, login, penjem
 | 12 | Penyempurnaan: Cloud Functions Keamanan | Antrian |
 | 13 | Penyempurnaan: Notifikasi Lanjutan dan Statistik Resident | Antrian |
 | 14 | Penyempurnaan: Dynamic Pricing dan Tracking Real (Kondisional) | Antrian |
-
----
-
-## Cara Menjalankan
-
-### Kebutuhan Awal
-
-Pastikan sudah terinstall:
-- Flutter SDK (versi stabil terbaru)
-- Android Studio atau VS Code dengan ekstensi Flutter
-- Git
-
-### Langkah Setup
-
-```bash
-# 1. Clone repository
-git clone https://github.com/<username>/resika_app.git
-cd resika_app
-
-# 2. Install dependency Flutter
-flutter pub get
-
-# 3. Jalankan aplikasi
-flutter run
-```
-
-> Pastikan file `lib/firebase_options.dart` sudah terkonfigurasi dengan project Firebase yang benar. File ini di-generate oleh FlutterFire CLI dan tidak di-commit ke repository karena berisi konfigurasi sensitif project.
-
-### Konfigurasi Firebase (jika belum ada)
-
-```bash
-# Install FlutterFire CLI
-dart pub global activate flutterfire_cli
-
-# Login ke Firebase
-firebase login
-
-# Konfigurasi project
-flutterfire configure
-```
-
-### Menjalankan di Device Lain (Git Pull)
-
-Jika project ini sudah pernah di-clone sebelumnya dan ingin mendapatkan update terbaru:
-
-```bash
-# Masuk ke folder project
-cd resika_app
-
-# Ambil perubahan terbaru dari GitHub
-git pull origin main
-
-# Install ulang dependency (jika ada perubahan di pubspec.yaml)
-flutter pub get
-
-# Jalankan aplikasi
-flutter run
-```
 
 ---
 

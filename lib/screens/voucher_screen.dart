@@ -6,11 +6,9 @@ import 'package:flutter/material.dart';
 
 import '../widgets/resika_page_header.dart';
 
-// Warna dasar antarmuka
 const Color _kBlue  = Color(0xFF5DA1D2);
 const Color _kGreen = Color(0xFF66B054);
 
-// Halaman penukaran koin voucher
 class VoucherScreen extends StatefulWidget {
   const VoucherScreen({super.key});
 
@@ -64,9 +62,7 @@ class _VoucherScreenState extends State<VoucherScreen> {
         );
   }
 
-  // ─── Load Voucher ─────────────────────────────────────────────────────────
 
-  // Load daftar voucher aktif (one-shot, di-refresh setelah redemption)
   Future<void> _loadVouchers() async {
     setState(() => _isLoading = true);
     try {
@@ -84,7 +80,6 @@ class _VoucherScreenState extends State<VoucherScreen> {
     }
   }
 
-  // ─── Tukar Voucher ─────────────────────────────────────────────────────────
 
   Future<void> _redeemVoucher(Map<String, dynamic> voucher, String voucherId) async {
     final cost = (voucher['coin_cost'] as num?)?.toInt() ?? 0;
@@ -117,19 +112,16 @@ class _VoucherScreenState extends State<VoucherScreen> {
         if (currentBalance < cost) throw Exception('Saldo tidak mencukupi.');
         if (stock <= 0)            throw Exception('Stok voucher habis.');
 
-        // Kurangi saldo pengguna
         tx.update(userRef, {
           'resicoin_balance': currentBalance - cost,
           'updated_at'      : FieldValue.serverTimestamp(),
         });
 
-        // Kurangi stok voucher
         tx.update(voucherRef, {
           'stock'     : stock - 1,
           'updated_at': FieldValue.serverTimestamp(),
         });
 
-        // Catat di resicoin_transactions
         final txRef = db.collection('resicoin_transactions').doc();
         tx.set(txRef, {
           'user_id'   : uid,
@@ -140,7 +132,6 @@ class _VoucherScreenState extends State<VoucherScreen> {
           'created_at': FieldValue.serverTimestamp(),
         });
 
-        // Catat di used_vouchers pengguna
         final usedRef = db.collection('users').doc(uid).collection('used_vouchers').doc();
         tx.set(usedRef, {
           'voucher_id' : voucherId,
@@ -297,7 +288,6 @@ class _VoucherScreenState extends State<VoucherScreen> {
     );
   }
 
-  // Tampilan antarmuka
 
   @override
   Widget build(BuildContext context) {
@@ -330,7 +320,6 @@ class _VoucherScreenState extends State<VoucherScreen> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              // Tampilan saldo
                               Container(
                                 width  : double.infinity,
                                 padding: const EdgeInsets.all(16),
@@ -431,7 +420,6 @@ class _VoucherScreenState extends State<VoucherScreen> {
   }
 }
 
-// Kartu voucher
 
 class _VoucherCard extends StatelessWidget {
   const _VoucherCard({
@@ -479,7 +467,6 @@ class _VoucherCard extends StatelessWidget {
         padding: const EdgeInsets.all(16),
         child: Row(
           children: [
-            // Ikon voucher
             Container(
               width : 50, height: 50,
               decoration: BoxDecoration(
@@ -497,7 +484,6 @@ class _VoucherCard extends StatelessWidget {
             ),
             const SizedBox(width: 14),
 
-            // Info voucher
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -555,7 +541,6 @@ class _VoucherCard extends StatelessWidget {
             ),
             const SizedBox(width: 10),
 
-            // Tombol tukar
             isRedeeming
                 ? const SizedBox(
                     width : 22, height: 22,

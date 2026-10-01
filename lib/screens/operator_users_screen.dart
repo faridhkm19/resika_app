@@ -25,7 +25,6 @@ class _OperatorUsersScreenState extends State<OperatorUsersScreen>
     _searchController.addListener(() {
       setState(() => _searchQuery = _searchController.text.trim());
     });
-    // Reset search saat pindah tab
     _tabController.addListener(() {
       if (_tabController.indexIsChanging) {
         _searchController.clear();
@@ -122,7 +121,6 @@ class _OperatorUsersScreenState extends State<OperatorUsersScreen>
   }
 }
 
-// ─── Tab isi ───────────────────────────────────────────────────────────────────
 
 class _UsersTab extends StatelessWidget {
   const _UsersTab({
@@ -163,7 +161,6 @@ class _UsersTab extends StatelessWidget {
             return aName.compareTo(bName);
           });
 
-        // Filter lokal berdasarkan query pencarian
         final filtered = searchQuery.isEmpty
             ? sortedDocs
             : sortedDocs.where((doc) {
@@ -177,7 +174,6 @@ class _UsersTab extends StatelessWidget {
 
         return Column(
           children: [
-            // Search bar — gaya rounded pill identik dengan HomeScreen
             Padding(
               padding: const EdgeInsets.fromLTRB(24, 16, 24, 8),
               child: Container(
@@ -242,7 +238,6 @@ class _UsersTab extends StatelessWidget {
               ),
             ),
 
-            // Daftar
             Expanded(
               child: filtered.isEmpty
                   ? _buildEmptyState(allDocs.isEmpty)
@@ -302,7 +297,6 @@ class _UsersTab extends StatelessWidget {
   }
 }
 
-// ─── Kartu item pengguna ───────────────────────────────────────────────────────
 
 class _UserCard extends StatelessWidget {
   const _UserCard({required this.data, required this.role});
@@ -334,7 +328,6 @@ class _UserCard extends StatelessWidget {
       ),
       child: Row(
         children: [
-          // Avatar
           CircleAvatar(
             radius: 24,
             backgroundColor: Colors.grey.shade100,
@@ -347,12 +340,10 @@ class _UserCard extends StatelessWidget {
           ),
           const SizedBox(width: 14),
 
-          // Info
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // Nama + badge kurir aktif
                 Row(
                   children: [
                     Expanded(
@@ -394,7 +385,6 @@ class _UserCard extends StatelessWidget {
                 ),
                 const SizedBox(height: 4),
 
-                // Nomor HP
                 Row(
                   children: [
                     const Icon(
@@ -414,7 +404,6 @@ class _UserCard extends StatelessWidget {
                 ),
                 const SizedBox(height: 2),
 
-                // Email
                 Row(
                   children: [
                     const Icon(

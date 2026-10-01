@@ -34,7 +34,6 @@ class _OperatorPickupDetailScreenState extends State<OperatorPickupDetailScreen>
   }
 
 
-  /// Terima request: simpan kendaraan + ubah status ke in_process
   Future<void> _acceptRequest() async {
     if (_isLoading) return;
     if (_selectedVehicle.isEmpty) {
@@ -77,7 +76,6 @@ class _OperatorPickupDetailScreenState extends State<OperatorPickupDetailScreen>
     }
   }
 
-  /// Tolak request: tampilkan dialog alasan → ubah status ke cancelled
   Future<void> _showRejectDialog() async {
     final reasonController = TextEditingController();
     final confirmed = await showModalBottomSheet<bool>(
@@ -195,7 +193,6 @@ class _OperatorPickupDetailScreenState extends State<OperatorPickupDetailScreen>
     reasonController.dispose();
   }
 
-  /// Tandai penjemputan selesai
   Future<void> _markFinished() async {
     if (_isLoading) return;
     setState(() => _isLoading = true);
@@ -252,7 +249,6 @@ class _OperatorPickupDetailScreenState extends State<OperatorPickupDetailScreen>
       backgroundColor: Colors.white,
       body: Column(
         children: [
-          // Header — identik dengan recycling_screen.dart
           SafeArea(
             bottom: false,
             child: Padding(
@@ -292,10 +288,8 @@ class _OperatorPickupDetailScreenState extends State<OperatorPickupDetailScreen>
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      // Carousel foto sampah (jika ada) — tampil paling atas
                       if (rawPhotos.isNotEmpty) _buildPhotoCarousel(rawPhotos),
 
-                      // Badge status — di bawah foto
                       _buildStatusHeader(status),
                       const SizedBox(height: 20),
 
@@ -310,7 +304,6 @@ class _OperatorPickupDetailScreenState extends State<OperatorPickupDetailScreen>
                       
                       _buildNotesInfo(data),
 
-                      // Area aksi — kontekstual berdasarkan status (padding sudah di-handle di dalam)
                       _buildActionArea(status),
                     ],
                   ),
@@ -431,7 +424,6 @@ class _OperatorPickupDetailScreenState extends State<OperatorPickupDetailScreen>
     final Timestamp? ts = data['scheduled_date'] as Timestamp?;
     final String scheduledDate = ts != null ? _formatDate(ts.toDate()) : '-';
     
-    // Gunakan slot waktu jika ada, jika tidak, ekstrak waktu dari scheduled_date
     final String scheduledTime = (timeSlot != '-') ? timeSlot : (ts != null ? _formatTime(ts.toDate()) : '-');
 
     return Column(
@@ -457,13 +449,11 @@ class _OperatorPickupDetailScreenState extends State<OperatorPickupDetailScreen>
     );
   }
 
-  /// Carousel foto sampah — full-width persegi panjang dengan dot indicator
   Widget _buildPhotoCarousel(List<dynamic> rawPhotos) {
     final pageController = PageController();
 
     return Column(
       children: [
-        // Carousel full-width
         ClipRRect(
           borderRadius: BorderRadius.circular(16),
           child: SizedBox(
@@ -503,7 +493,6 @@ class _OperatorPickupDetailScreenState extends State<OperatorPickupDetailScreen>
           ),
         ),
 
-        // Dot indicator (hanya tampil jika lebih dari 1 foto)
         if (rawPhotos.length > 1) ...[  
           const SizedBox(height: 10),
           Row(
@@ -527,7 +516,6 @@ class _OperatorPickupDetailScreenState extends State<OperatorPickupDetailScreen>
           ),
         ],
 
-        // Label keterangan di bawah carousel
         const SizedBox(height: 8),
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -562,7 +550,6 @@ class _OperatorPickupDetailScreenState extends State<OperatorPickupDetailScreen>
     );
   }
 
-  /// Tampilkan foto penuh di dialog
   void _showFullPhoto(String url) {
     showDialog(
       context: context,
@@ -663,9 +650,7 @@ class _OperatorPickupDetailScreenState extends State<OperatorPickupDetailScreen>
     );
   }
 
-  // ─── AREA AKSI KONTEKSTUAL ─────────────────────────────────────────────────
 
-  /// Render berbeda berdasarkan status saat ini
   Widget _buildActionArea(String status) {
     if (_isLoading) {
       return const Padding(
@@ -696,12 +681,10 @@ class _OperatorPickupDetailScreenState extends State<OperatorPickupDetailScreen>
     );
   }
 
-  /// Status pending: Pilih kendaraan + Terima + Tolak
   Widget _buildPendingActionArea() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // ── Pilih Kendaraan ──────────────────────────────────────────────────
         const Text(
           'Pilih Kendaraan',
           style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Color(0xFF1A1A1A)),
@@ -715,7 +698,6 @@ class _OperatorPickupDetailScreenState extends State<OperatorPickupDetailScreen>
         _buildVehicleSelector(),
         const SizedBox(height: 24),
 
-        // ── Tombol Aksi ──────────────────────────────────────────────────────
         const Text(
           'Tindakan',
           style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Color(0xFF1A1A1A)),
@@ -723,7 +705,6 @@ class _OperatorPickupDetailScreenState extends State<OperatorPickupDetailScreen>
         const SizedBox(height: 12),
         Row(
           children: [
-            // Tombol Tolak
             Expanded(
               child: OutlinedButton.icon(
                 onPressed: _showRejectDialog,
@@ -740,7 +721,6 @@ class _OperatorPickupDetailScreenState extends State<OperatorPickupDetailScreen>
               ),
             ),
             const SizedBox(width: 12),
-            // Tombol Terima
             Expanded(
               flex: 2,
               child: DecoratedBox(
@@ -788,7 +768,6 @@ class _OperatorPickupDetailScreenState extends State<OperatorPickupDetailScreen>
     );
   }
 
-  /// Status in_process: Tampilkan kendaraan terpilih + tombol Selesai
   Widget _buildInProcessActionArea() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -867,7 +846,6 @@ class _OperatorPickupDetailScreenState extends State<OperatorPickupDetailScreen>
   }
 
 
-  /// Selector 3 pilihan kendaraan (radio-style chip)
   Widget _buildVehicleSelector() {
     final vehicles = [
       {'value': 'motor_roda_tiga', 'label': 'Motor Roda Tiga', 'icon': Icons.two_wheeler},

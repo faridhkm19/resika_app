@@ -8,7 +8,6 @@ import 'operator_navigation_screen.dart';
 
 const Color _kBlue = Color(0xFF5DA1D2);
 
-// Halaman konfirmasi masuk berhasil
 class LoginSuccessScreen extends StatefulWidget {
   const LoginSuccessScreen({super.key, this.role = 'resident'});
   
@@ -88,7 +87,6 @@ class _LoginSuccessScreenState extends State<LoginSuccessScreen> {
 
               const Spacer(flex: 3),
 
-              // Ikon verifikasi sukses
               Center(
                 child: _SuccessIcon(),
               ),
@@ -140,7 +138,6 @@ class _LoginSuccessScreenState extends State<LoginSuccessScreen> {
               ),
               const SizedBox(height: 12),
 
-              // Tombol ke beranda
               GradientContinueButton(
                 label: 'Mulai',
                 isEnabled: true,
@@ -159,7 +156,6 @@ class _LoginSuccessScreenState extends State<LoginSuccessScreen> {
   }
 }
 
-// Animasi konfirmasi pemesanan
 class _SuccessIcon extends StatefulWidget {
   @override
   State<_SuccessIcon> createState() => _SuccessIconState();
