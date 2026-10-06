@@ -1,8 +1,10 @@
-import 'dart:async';
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../services/tracking_simulator.dart';
+import '../core/utils/app_enums.dart';
+import '../features/pickup/providers/pickup_providers.dart';
+import '../features/recycling/providers/recycling_providers.dart';
+import '../features/pickup/services/tracking_simulator.dart';
 
 import 'operator_home_screen.dart';
 import 'operator_pickup_list_screen.dart';
@@ -27,56 +29,23 @@ const List<_NavTab> _tabs = [
 const Color _kGradientLeft  = Color(0xFF5DA1D2);
 const Color _kGradientRight = Color(0xFF66B054);
 
-class OperatorNavigationScreen extends StatefulWidget {
+class OperatorNavigationScreen extends ConsumerStatefulWidget {
   const OperatorNavigationScreen({super.key, this.initialIndex = 0});
 
   final int initialIndex;
 
   @override
-  State<OperatorNavigationScreen> createState() => _OperatorNavigationScreenState();
+  ConsumerState<OperatorNavigationScreen> createState() => _OperatorNavigationScreenState();
 }
 
-class _OperatorNavigationScreenState extends State<OperatorNavigationScreen> {
+class _OperatorNavigationScreenState extends ConsumerState<OperatorNavigationScreen> {
   int _currentIndex = 0;
-
-  StreamSubscription<QuerySnapshot>? _pickupSub;
-  StreamSubscription<QuerySnapshot>? _recyclingSub;
 
   @override
   void initState() {
     super.initState();
     _currentIndex = widget.initialIndex;
     TrackingSimulator.instance.initGlobalListener();
-    // Gantikan FCM dengan local in-app notification via Stream
-    _initInAppNotifications();
-  }
-
-  void _initInAppNotifications() {
-    final Timestamp now = Timestamp.now();
-
-    _pickupSub = FirebaseFirestore.instance
-        .collection('pickup_requests')
-        .where('created_at', isGreaterThanOrEqualTo: now)
-        .snapshots()
-        .listen((snapshot) {
-      for (var change in snapshot.docChanges) {
-        if (change.type == DocumentChangeType.added) {
-          _showNotification('Permintaan penjemputan baru masuk!');
-        }
-      }
-    });
-
-    _recyclingSub = FirebaseFirestore.instance
-        .collection('recycling_reports')
-        .where('created_at', isGreaterThanOrEqualTo: now)
-        .snapshots()
-        .listen((snapshot) {
-      for (var change in snapshot.docChanges) {
-        if (change.type == DocumentChangeType.added) {
-          _showNotification('Laporan daur ulang baru masuk!');
-        }
-      }
-    });
   }
 
   void _showNotification(String message) {
@@ -94,8 +63,6 @@ class _OperatorNavigationScreenState extends State<OperatorNavigationScreen> {
 
   @override
   void dispose() {
-    _pickupSub?.cancel();
-    _recyclingSub?.cancel();
     super.dispose();
   }
 
@@ -114,6 +81,22 @@ class _OperatorNavigationScreenState extends State<OperatorNavigationScreen> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(pickupsByStatusProvider(PickupStatus.pendingAcceptance), (previous, next) {
+      if (previous != null && next.hasValue && previous.hasValue) {
+        if (next.value!.length > previous.value!.length) {
+          _showNotification('Permintaan penjemputan baru masuk!');
+        }
+      }
+    });
+
+    ref.listen(pendingRecyclingReportsProvider, (previous, next) {
+      if (previous != null && next.hasValue && previous.hasValue) {
+        if (next.value!.length > previous.value!.length) {
+          _showNotification('Laporan daur ulang baru masuk!');
+        }
+      }
+    });
+
     final double bottomInset = MediaQuery.of(context).padding.bottom;
     return Scaffold(
       backgroundColor: Colors.white,

@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../models/green_tip.dart';
+import '../features/content/domain/green_tip_model.dart';
 
 const Color _kBlue = Color(0xFF5DA1D2);
 const Color _kGreen = Color(0xFF66B054);
@@ -11,7 +11,7 @@ class GreenTipDetailScreen extends StatelessWidget {
     required this.tip,
   });
 
-  final GreenTip tip;
+  final GreenTipModel tip;
 
   @override
   Widget build(BuildContext context) {
@@ -37,7 +37,7 @@ class GreenTipDetailScreen extends StatelessWidget {
             ),
             flexibleSpace: FlexibleSpaceBar(
               background: Image.network(
-                tip.imageUrl,
+                tip.coverImageUrl,
                 fit: BoxFit.cover,
                 errorBuilder: (_, _, _) => Container(
                   color: const Color(0xFFE0E0E0),
@@ -97,7 +97,7 @@ class GreenTipDetailScreen extends StatelessWidget {
                   const SizedBox(height: 24),
                   
                   Text(
-                    tip.description,
+                    tip.content,
                     style: const TextStyle(
                       fontSize: 15,
                       color: Color(0xFF555555),
@@ -116,7 +116,7 @@ class GreenTipDetailScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 16),
 
-                  ...List.generate(tip.steps.length, (index) {
+                  ...List.generate(0, (index) {
                     return Padding(
                       padding: const EdgeInsets.only(bottom: 16),
                       child: Row(
@@ -149,7 +149,7 @@ class GreenTipDetailScreen extends StatelessWidget {
                             child: Padding(
                               padding: const EdgeInsets.only(top: 4),
                               child: Text(
-                                tip.steps[index],
+                                '',
                                 style: const TextStyle(
                                   fontSize: 15,
                                   color: Color(0xFF1A1A1A),

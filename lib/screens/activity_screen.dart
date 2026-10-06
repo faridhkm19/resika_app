@@ -1,7 +1,11 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import '../widgets/loading_widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../core/error/app_exception.dart';
+import '../core/utils/app_enums.dart';
+import '../features/pickup/domain/pickup_request_model.dart';
+import '../features/pickup/providers/pickup_providers.dart';
 import 'live_tracking_screen.dart';
 
 String _normalizeVehicle(String? raw) {
@@ -29,14 +33,14 @@ IconData _vehicleIcon(String vehicleType) {
   }
 }
 
-class ActivityScreen extends StatefulWidget {
+class ActivityScreen extends ConsumerStatefulWidget {
   const ActivityScreen({super.key});
 
   @override
-  State<ActivityScreen> createState() => _ActivityScreenState();
+  ConsumerState<ActivityScreen> createState() => _ActivityScreenState();
 }
 
-class _ActivityScreenState extends State<ActivityScreen>
+class _ActivityScreenState extends ConsumerState<ActivityScreen>
     with SingleTickerProviderStateMixin {
   // Pengontrol tab riwayat proses dan jadwal
   late final TabController _tabController;
@@ -65,14 +69,6 @@ class _ActivityScreenState extends State<ActivityScreen>
     super.dispose();
   }
 
-  // Ambil data pesanan pengguna dari database
-  Query<Map<String, dynamic>> _buildQuery() {
-    final uid = FirebaseAuth.instance.currentUser?.uid ?? '';
-    return FirebaseFirestore.instance
-        .collection('pickup_requests')
-        .where('user_id', isEqualTo: uid);
-  }
-
   void _showStatusFilterSheet() {
     showModalBottomSheet(
       context: context,
@@ -83,8 +79,9 @@ class _ActivityScreenState extends State<ActivityScreen>
       builder: (context) {
         return StatefulBuilder(
           builder: (context, setSheetState) {
+            final double sheetBottom = MediaQuery.of(context).padding.bottom;
             return Padding(
-              padding: const EdgeInsets.all(24.0),
+              padding: EdgeInsets.fromLTRB(24, 24, 24, sheetBottom + 24),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -201,23 +198,30 @@ class _ActivityScreenState extends State<ActivityScreen>
               controller: _tabController,
               children: [
                 _PickupList(
-                  query: _buildQuery(),
-                  tabStatuses: const ['finished', 'success', 'delayed', 'cancelled'],
+                  tabStatuses: const [
+                    PickupStatus.finished,
+                    PickupStatus.delayed,
+                    PickupStatus.cancelled,
+                  ],
                   filterDone: _filterDone,
                   selectedVehicles: _selectedVehicles,
                   emptyLabel: 'Belum ada riwayat pickup.',
                 ),
                 // Tab 2: Proses (Process - In Process)
                 _PickupList(
-                  query: _buildQuery(),
-                  tabStatuses: const ['in_process'],
+                  tabStatuses: const [
+                    PickupStatus.inProcess,
+                  ],
                   filterDone: null,
                   selectedVehicles: _selectedVehicles,
                   emptyLabel: 'Tidak ada pickup yang sedang diproses.',
                 ),
                 _PickupList(
-                  query: _buildQuery(),
-                  tabStatuses: const ['draft', 'scheduled', 'pending_acceptance'],
+                  tabStatuses: const [
+                    PickupStatus.draft,
+                    PickupStatus.scheduled,
+                    PickupStatus.pendingAcceptance,
+                  ],
                   filterDone: null,
                   selectedVehicles: _selectedVehicles,
                   emptyLabel: 'Tidak ada pickup yang dijadwalkan.',
@@ -384,87 +388,79 @@ class _FilterChip extends StatelessWidget {
   }
 }
 
-class _PickupList extends StatelessWidget {
+class _PickupList extends ConsumerWidget {
   const _PickupList({
-    required this.query,
     required this.tabStatuses,
     required this.emptyLabel,
     this.filterDone,
     required this.selectedVehicles,
   });
 
-  final Query<Map<String, dynamic>> query;
-  final List<String> tabStatuses;
+  final List<PickupStatus> tabStatuses;
   final String emptyLabel;
   final bool?  filterDone; 
   final List<String> selectedVehicles;
 
-  bool _isDone(String status) => status == 'finished' || status == 'success';
+  bool _isDone(PickupStatus status) => status == PickupStatus.finished;
 
   @override
-  Widget build(BuildContext context) {
-    return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-      stream: query.snapshots(),
-      builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting) {
-          return const Center(
-            child: CircularProgressIndicator(
-              strokeWidth: 2.5,
-              color: _kBlue,
-            ),
-          );
-        }
+  Widget build(BuildContext context, WidgetRef ref) {
+    // Membaca semua pickup user melalui Riverpod
+    final pickupsAsync = ref.watch(userPickupsProvider);
 
-        if (snapshot.hasError) {
-          return Center(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(Icons.error_outline, color: Colors.grey.shade400, size: 40),
-                const SizedBox(height: 10),
-                Text(
-                  'Gagal memuat data. Coba lagi nanti.',
-                  style: TextStyle(fontSize: 13, color: Colors.grey.shade500),
-                ),
-              ],
+    return pickupsAsync.when(
+      loading: () => const SingleChildScrollView(
+        physics: NeverScrollableScrollPhysics(),
+        child: SkeletonList(
+          count: 5,
+          cardType: SkeletonCardType.pickup,
+          padding: EdgeInsets.fromLTRB(16, 8, 16, 16),
+        ),
+      ),
+      error: (e, _) => Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.error_outline, color: Colors.grey.shade400, size: 40),
+            const SizedBox(height: 10),
+            Text(
+              e is AppException ? e.message : 'Gagal memuat data. Coba lagi nanti.',
+              style: TextStyle(fontSize: 13, color: Colors.grey.shade500),
             ),
-          );
-        }
+          ],
+        ),
+      ),
+      data: (allPickups) {
+        var filteredPickups = allPickups;
 
-        var docs = snapshot.data?.docs ?? [];
-        
         if (tabStatuses.isNotEmpty) {
-          docs = docs.where((doc) {
-            final status = (doc.data()['status'] as String?) ?? '';
-            return tabStatuses.contains(status);
+          filteredPickups = filteredPickups.where((req) {
+            return tabStatuses.contains(req.status);
           }).toList();
         }
 
-        docs.sort((a, b) {
-          final tsA = a.data()['created_at'] as Timestamp?;
-          final tsB = b.data()['created_at'] as Timestamp?;
-          if (tsA == null && tsB == null) return 0;
-          if (tsA == null) return 1;
-          if (tsB == null) return -1;
+        // Urutkan berdasarkan created_at descending (terbaru di atas)
+        filteredPickups.sort((a, b) {
+          final tsA = a.createdAt;
+          final tsB = b.createdAt;
           return tsB.compareTo(tsA);
         });
         
         if (filterDone != null) {
-          docs = docs.where((doc) {
-            final status = (doc.data()['status'] as String?) ?? '';
-            return _isDone(status) == filterDone;
+          filteredPickups = filteredPickups.where((req) {
+            return _isDone(req.status) == filterDone;
           }).toList();
         }
 
         if (selectedVehicles.isNotEmpty) {
           final normalizedSelected = selectedVehicles.map(_normalizeVehicle).toSet();
-          docs = docs.where((doc) {
-            final vType = doc.data()['vehicle_type'] as String?;
+          filteredPickups = filteredPickups.where((req) {
+            final vType = req.vehicleType;
             return normalizedSelected.contains(_normalizeVehicle(vType));
           }).toList();
         }
 
-        if (docs.isEmpty) {
+        if (filteredPickups.isEmpty) {
           return Center(
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -488,18 +484,21 @@ class _PickupList extends StatelessWidget {
           );
         }
 
+        final double bottomPad = MediaQuery.of(context).padding.bottom + 100;
         return ListView.separated(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 100),
-          itemCount: docs.length,
+          padding: EdgeInsets.fromLTRB(16, 8, 16, bottomPad),
+          itemCount: filteredPickups.length,
           separatorBuilder: (_, idx) => const SizedBox(height: 12),
           itemBuilder: (context, index) {
-            final doc    = docs[index];
-            final data   = doc.data();
-            final status = (data['status'] as String?) ?? '';
+            final request = filteredPickups[index];
+            final status = request.status;
 
-            final isTrackable = status == 'in_process' || status == 'scheduled' || status == 'pending_acceptance' || status == 'cancelled';
+            final isTrackable = status == PickupStatus.inProcess || 
+                                status == PickupStatus.scheduled || 
+                                status == PickupStatus.pendingAcceptance || 
+                                status == PickupStatus.cancelled;
 
-            final card = _PickupCard(data: data);
+            final card = _PickupCard(request: request);
 
             if (!isTrackable) return card;
 
@@ -511,8 +510,8 @@ class _PickupList extends StatelessWidget {
                   Navigator.of(context).push(
                     MaterialPageRoute(
                       builder: (_) => LiveTrackingScreen(
-                        requestId:   doc.id,
-                        requestData: data,
+                        requestId:   request.id,
+                        requestData: request.toMap(),
                       ),
                     ),
                   );
@@ -528,66 +527,62 @@ class _PickupList extends StatelessWidget {
 }
 
 class _PickupCard extends StatelessWidget {
-  const _PickupCard({required this.data});
+  const _PickupCard({required this.request});
 
-  final Map<String, dynamic> data;
+  final PickupRequestModel request;
 
   @override
   Widget build(BuildContext context) {
-    final String? vehicleType    = data['vehicle_type'] as String?;
-    final String pickupAddress  = (data['pickup_address'] as String?) ?? '-';
-    final String status         = (data['status']         as String?) ?? 'scheduled';
-    final int    priceEstimate  = ((data['price_estimate'] as num?)    ?? 0).toInt();
+    final String vehicleType    = request.vehicleType;
+    final String pickupAddress  = request.pickupAddress;
+    final PickupStatus status         = request.status;
+    final int    priceEstimate  = request.priceEstimate.toInt();
 
-    final Timestamp? ts = data['scheduled_date'] as Timestamp?;
-    final String scheduledDate = ts != null
-        ? _formatDate(ts.toDate())
-        : '-';
+    final DateTime ts = request.scheduledDate;
+    final String scheduledDate = _formatDate(ts);
 
     IconData statusIcon;
     Color statusColor;
     String statusText;
 
     switch (status) {
-      case 'finished':
-      case 'success':
+      case PickupStatus.finished:
         statusIcon = Icons.check_circle;
         statusColor = _kBlue;
         statusText = 'Penjemputan Berhasil';
         break;
-      case 'in_process':
+      case PickupStatus.inProcess:
         statusIcon = Icons.sync;
         statusColor = _kBlue;
         statusText = 'Sedang Diproses';
         break;
-      case 'delayed':
+      case PickupStatus.delayed:
         statusIcon = Icons.error;
         statusColor = const Color(0xFFE57373);
         statusText = 'Tertunda';
         break;
-      case 'pending_acceptance':
+      case PickupStatus.pendingAcceptance:
         statusIcon = Icons.hourglass_top_rounded;
         statusColor = _kBlue;
         statusText = 'Menunggu Konfirmasi';
         break;
-      case 'cancelled':
+      case PickupStatus.cancelled:
         statusIcon = Icons.do_not_disturb_on_rounded;
         statusColor = const Color(0xFFEF5350);
         statusText = 'Dibatalkan';
         break;
-      case 'scheduled':
-      case 'draft':
-      default:
+      case PickupStatus.scheduled:
+      case PickupStatus.draft:
         statusIcon = Icons.schedule;
         statusColor = _kBlue;
         statusText = 'Dijadwalkan';
         break;
     }
 
-    final bool isCancelled = status == 'cancelled';
-    final bool isDelayed   = status == 'delayed';
-    final bool hasVehicle  = vehicleType != null && vehicleType.isNotEmpty && (status == 'in_process' || status == 'finished' || status == 'success');
-    final bool cancelledHasVehicle = isCancelled && vehicleType != null && vehicleType.isNotEmpty;
+    final bool isCancelled = status == PickupStatus.cancelled;
+    final bool isDelayed   = status == PickupStatus.delayed;
+    final bool hasVehicle  = vehicleType.isNotEmpty && (status == PickupStatus.inProcess || status == PickupStatus.finished);
+    final bool cancelledHasVehicle = isCancelled && vehicleType.isNotEmpty;
 
     final IconData circleIcon;
     final Color circleColor;

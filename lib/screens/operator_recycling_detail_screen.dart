@@ -1,9 +1,14 @@
 import 'package:cached_network_image/cached_network_image.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../services/recycling_reward_service.dart';
+import '../core/utils/app_enums.dart';
+import '../features/auth/providers/auth_providers.dart';
+import '../features/recycling/domain/recycling_report_model.dart';
+import '../features/recycling/providers/recycling_providers.dart';
+import '../features/recycling/providers/recycling_notifiers.dart';
+import '../features/resicoin/providers/resicoin_notifiers.dart';
+import '../widgets/loading_widgets.dart';
 import '../widgets/resika_page_header.dart';
 import '../widgets/resika_text_field.dart';
 
@@ -11,26 +16,25 @@ const Color _kBlue  = Color(0xFF5DA1D2);
 const Color _kGreen = Color(0xFF66B054);
 const Color _kError = Color(0xFFE57373);
 
-class OperatorRecyclingDetailScreen extends StatefulWidget {
+class OperatorRecyclingDetailScreen extends ConsumerStatefulWidget {
   const OperatorRecyclingDetailScreen({super.key, required this.reportId});
 
   final String reportId;
 
   @override
-  State<OperatorRecyclingDetailScreen> createState() =>
+  ConsumerState<OperatorRecyclingDetailScreen> createState() =>
       _OperatorRecyclingDetailScreenState();
 }
 
 class _OperatorRecyclingDetailScreenState
-    extends State<OperatorRecyclingDetailScreen> {
+    extends ConsumerState<OperatorRecyclingDetailScreen> {
   bool _isLoading = false;
-  String _formatDate(Timestamp? ts) {
-    if (ts == null) return '-';
+  String _formatDate(DateTime? d) {
+    if (d == null) return '-';
     const months = [
       'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun',
       'Jul', 'Agt', 'Sep', 'Okt', 'Nov', 'Des',
     ];
-    final d = ts.toDate();
     final time =
         '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
     return '${d.day} ${months[d.month - 1]} ${d.year}, $time';
@@ -41,28 +45,23 @@ class _OperatorRecyclingDetailScreenState
     if (_isLoading) return;
     setState(() => _isLoading = true);
     try {
-      final uid = FirebaseAuth.instance.currentUser?.uid;
-      final reportDoc = await FirebaseFirestore.instance
-          .collection('recycling_reports')
-          .doc(widget.reportId)
-          .get();
-      final reportData = reportDoc.data() ?? {};
-      final targetUserId = (reportData['user_id'] as String?) ?? '';
-      final category     = (reportData['item_category'] as String?) ?? '';
+      final uid = ref.read(currentUserProvider).valueOrNull?.id;
+      final report = ref.read(recyclingReportStreamProvider(widget.reportId)).valueOrNull;
+      if (report == null) throw Exception('Laporan tidak ditemukan');
+      
+      final targetUserId = report.userId;
+      final category = report.itemCategory;
 
-      await FirebaseFirestore.instance
-          .collection('recycling_reports')
-          .doc(widget.reportId)
-          .update({
-        'verification_status': 'approved',
-        'verified_by'        : uid,
-        'verified_at'        : FieldValue.serverTimestamp(),
-      });
-      // Proses reward ResiCoin (static method, guard idempotency ada di dalam service)
-      await RecyclingRewardService.processApproval(
+      await ref.read(recyclingActionsProvider.notifier).verifyReport(
+        widget.reportId,
+        RecyclingVerificationStatus.approved,
+        verifiedBy: uid,
+      );
+      // Proses reward ResiCoin via repository layer (arsitektur features/)
+      await ref.read(resiCoinActionsProvider.notifier).earnRecyclingReward(
         reportId : widget.reportId,
         userId   : targetUserId,
-        category : category,
+        category : category.value,
       );
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -97,7 +96,8 @@ class _OperatorRecyclingDetailScreenState
           left: 24,
           right: 24,
           top: 24,
-          bottom: MediaQuery.of(ctx).viewInsets.bottom + 24,
+          bottom: MediaQuery.of(ctx).viewInsets.bottom +
+                  MediaQuery.of(ctx).padding.bottom + 24,
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -181,16 +181,13 @@ class _OperatorRecyclingDetailScreenState
     if (confirmed == true && mounted) {
       setState(() => _isLoading = true);
       try {
-        final uid = FirebaseAuth.instance.currentUser?.uid;
-        await FirebaseFirestore.instance
-            .collection('recycling_reports')
-            .doc(widget.reportId)
-            .update({
-          'verification_status': 'rejected',
-          'rejection_reason'   : reasonController.text.trim(),
-          'verified_by'        : uid,
-          'verified_at'        : FieldValue.serverTimestamp(),
-        });
+        final uid = ref.read(currentUserProvider).valueOrNull?.id;
+        await ref.read(recyclingActionsProvider.notifier).verifyReport(
+          widget.reportId,
+          RecyclingVerificationStatus.rejected,
+          rejectionReason: reasonController.text.trim(),
+          verifiedBy: uid,
+        );
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(content: Text('Laporan berhasil ditolak.')),
@@ -229,24 +226,23 @@ class _OperatorRecyclingDetailScreenState
           ),
 
           Expanded(
-            child: StreamBuilder<DocumentSnapshot>(
-              stream: FirebaseFirestore.instance
-                  .collection('recycling_reports')
-                  .doc(widget.reportId)
-                  .snapshots(),
-              builder: (context, snapshot) {
-                if (snapshot.connectionState == ConnectionState.waiting) {
-                  return const Center(child: CircularProgressIndicator());
+            child: Consumer(
+              builder: (context, ref, child) {
+                final asyncDetail = ref.watch(recyclingReportStreamProvider(widget.reportId));
+
+                if (asyncDetail.isLoading) {
+                  return const SkeletonList(
+                    count: 4,
+                    cardType: SkeletonCardType.operator,
+                  );
                 }
-                if (!snapshot.hasData || !snapshot.data!.exists) {
+                if (!asyncDetail.hasValue || asyncDetail.valueOrNull == null) {
                   return const Center(
                       child: Text('Data laporan tidak ditemukan.'));
                 }
 
-                final data =
-                    snapshot.data!.data() as Map<String, dynamic>;
-                final status =
-                    (data['verification_status'] as String?) ?? 'pending';
+                final report = asyncDetail.valueOrNull!;
+                final status = report.verificationStatus;
 
                 return SingleChildScrollView(
                   padding: const EdgeInsets.symmetric(
@@ -254,35 +250,36 @@ class _OperatorRecyclingDetailScreenState
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      _buildPhoto(data),
+                      _buildPhoto(report),
                       const SizedBox(height: 16),
                       _buildStatusBadge(status),
                       const SizedBox(height: 20),
                       _buildSection('Informasi Pelapor', [
                         _buildInfoRow(
                             Icons.person_outline,
-                            (data['user_name'] as String?) ?? '-'),
-                        if ((data['user_phone'] as String?)?.isNotEmpty ==
-                            true)
-                          _buildInfoRow(
-                              Icons.phone_outlined, data['user_phone']),
+                            report.userName.isNotEmpty ? report.userName : '-'),
                       ]),
                       const SizedBox(height: 20),
                       _buildSection('Detail Laporan', [
                         _buildInfoRow(
                             Icons.recycling,
-                            (data['item_category'] as String?) ?? '-'),
+                            report.itemCategory.value),
                         _buildInfoRow(
                             Icons.access_time_outlined,
-                            _formatDate(
-                                data['submitted_at'] as Timestamp?)),
-                        if ((data['description'] as String?)?.isNotEmpty ==
-                            true)
+                            _formatDate(report.submittedAt)),
+                        if (report.description.isNotEmpty)
                           _buildInfoRow(Icons.notes_outlined,
-                              data['description'] as String),
+                              report.description),
                       ]),
+                      
+                      if (status == RecyclingVerificationStatus.rejected) ...[
+                        const SizedBox(height: 20),
+                        _buildSection('Alasan Penolakan', [
+                          _buildInfoRow(Icons.feedback_outlined, 'Laporan ditolak oleh operator.'),
+                        ]),
+                      ],
 
-                      if (status == 'pending')
+                      if (status == RecyclingVerificationStatus.pending)
                         Padding(
                           padding: const EdgeInsets.only(top: 28, bottom: 48),
                           child: _buildActionButtons(),
@@ -299,8 +296,8 @@ class _OperatorRecyclingDetailScreenState
   }
 
 
-  Widget _buildPhoto(Map<String, dynamic> data) {
-    final photoUrl = (data['photo_url'] as String?) ?? '';
+  Widget _buildPhoto(RecyclingReportModel report) {
+    final photoUrl = report.photoUrl;
     return GestureDetector(
       onTap: () => _openPhotoFullscreen(photoUrl),
       child: ClipRRect(
@@ -312,10 +309,9 @@ class _OperatorRecyclingDetailScreenState
               ? CachedNetworkImage(
                   imageUrl: photoUrl,
                   fit: BoxFit.cover,
-                  placeholder: (_, _) => Container(
-                    color: Colors.grey.shade100,
-                    child: const Center(
-                        child: CircularProgressIndicator(strokeWidth: 2)),
+                  placeholder: (_, _) => const SkeletonBox(
+                    width: double.infinity, height: double.infinity,
+                    borderRadius: 0,
                   ),
                   errorWidget: (_, _, _) => Container(
                     color: Colors.grey.shade100,
@@ -353,17 +349,17 @@ class _OperatorRecyclingDetailScreenState
     );
   }
 
-  Widget _buildStatusBadge(String status) {
+  Widget _buildStatusBadge(RecyclingVerificationStatus status) {
     Color color;
     String label;
     IconData icon;
     switch (status) {
-      case 'approved':
+      case RecyclingVerificationStatus.approved:
         color = _kGreen;
         label = 'Disetujui';
         icon  = Icons.check_circle_outline;
         break;
-      case 'rejected':
+      case RecyclingVerificationStatus.rejected:
         color = _kError;
         label = 'Ditolak';
         icon  = Icons.cancel_outlined;
@@ -383,6 +379,7 @@ class _OperatorRecyclingDetailScreenState
         border: Border.all(color: color.withValues(alpha: 0.25)),
       ),
       child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Icon(icon, color: color, size: 20),
           const SizedBox(width: 10),
@@ -438,10 +435,10 @@ class _OperatorRecyclingDetailScreenState
 
   Widget _buildActionButtons() {
     if (_isLoading) {
-      return const Center(
-        child: Padding(
-          padding: EdgeInsets.symmetric(vertical: 16),
-          child: CircularProgressIndicator(),
+      return const Padding(
+        padding: EdgeInsets.symmetric(vertical: 16),
+        child: Center(
+          child: InlineSpinner(size: 28, strokeWidth: 2.5, color: _kBlue),
         ),
       );
     }

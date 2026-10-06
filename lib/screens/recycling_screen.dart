@@ -1,14 +1,18 @@
 import 'dart:math';
 
 import 'package:cached_network_image/cached_network_image.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../features/auth/providers/auth_providers.dart';
+import '../features/recycling/domain/recycling_report_model.dart';
+import '../features/recycling/providers/recycling_providers.dart';
+
+import '../widgets/loading_widgets.dart';
 import '../widgets/resika_page_header.dart';
-import 'recycling_report_screen.dart';
-import '../services/recycling_reward_service.dart';
+import '../screens/recycling_report_screen.dart';
 
 const Color _kBlue = Color(0xFF5DA1D2);
 const Color _kGreen = Color(0xFF66B054);
@@ -26,40 +30,30 @@ int _getLevel(int total) {
 
 int _getLevelStart(int level) {
   switch (level) {
-    case 2:
-      return 5;
-    case 3:
-      return 10;
-    case 4:
-      return 15;
-    case 5:
-      return 20;
-    default:
-      return 0;
+    case 2: return 6;
+    case 3: return 11;
+    case 4: return 16;
+    case 5: return 21;
+    default: return 0;
   }
 }
 
 int _getLevelTarget(int level) {
   switch (level) {
-    case 1:
-      return 5;
-    case 2:
-      return 10;
-    case 3:
-      return 15;
-    case 4:
-      return 20;
-    default:
-      return _kLevel5Target; // Level 5 = sudah max
+    case 1: return 6;
+    case 2: return 11;
+    case 3: return 16;
+    case 4: return 21;
+    default: return _kLevel5Target; // Level 5 = sudah max
   }
 }
 
 /// Perhitungan progres level
 double _getLevelProgress(int total, int level) {
   if (level >= 5) return 1.0;
-  const int itemsPerLevel = 5; // setiap level memerlukan 5 item
   final int start = _getLevelStart(level);
-  return ((total - start) / itemsPerLevel).clamp(0.0, 1.0);
+  final int target = _getLevelTarget(level);
+  return ((total - start) / (target - start)).clamp(0.0, 1.0);
 }
 
 String _getPlantEmoji(int level) {
@@ -124,6 +118,12 @@ const List<Map<String, dynamic>> _kBreakdownCategories = [
     'keyAlt': 'Textile',
     'label': 'Tekstil',
     'icon': Icons.checkroom,
+  },
+  {
+    'key': 'foam',
+    'keyAlt': 'Foam',
+    'label': 'Gabus / Busa',
+    'icon': Icons.view_in_ar,
   },
 ];
 
@@ -226,13 +226,10 @@ class _RecyclingScreenState extends State<RecyclingScreen> {
                 shape: BoxShape.circle,
               ),
               child: _isCameraLoading
-                  ? const SizedBox(
-                      width: 24,
-                      height: 24,
-                      child: CircularProgressIndicator(
-                        color: Colors.white,
-                        strokeWidth: 2.5,
-                      ),
+                  ? const InlineSpinner(
+                      size: 24,
+                      strokeWidth: 2.5,
+                      color: Colors.white,
                     )
                   : const Icon(
                       Icons.add_a_photo_outlined,
@@ -313,44 +310,45 @@ class _SemicircleNotchClipper extends CustomClipper<Path> {
       old.notchRadius != notchRadius;
 }
 
-class _MyStatsTab extends StatelessWidget {
+class _MyStatsTab extends ConsumerWidget {
   const _MyStatsTab();
 
   @override
-  Widget build(BuildContext context) {
-    final uid = FirebaseAuth.instance.currentUser?.uid;
-    if (uid == null) {
-      return const Center(
+  Widget build(BuildContext context, WidgetRef ref) {
+    final userAsync = ref.watch(currentUserProvider);
+
+    return userAsync.when(
+      loading: () => const Center(
+        child: InlineSpinner(strokeWidth: 2.5, color: _kBlue, size: 28),
+      ),
+      error: (err, _) => const Center(
         child: Text(
-          'Pengguna tidak ditemukan.',
+          'Gagal memuat profil',
           style: TextStyle(color: Color(0xFF888888)),
         ),
-      );
-    }
-
-    return StreamBuilder<DocumentSnapshot>(
-      stream: FirebaseFirestore.instance
-          .collection('users')
-          .doc(uid)
-          .snapshots(),
-      builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting) {
+      ),
+      data: (user) {
+        if (user == null) {
           return const Center(
-            child: CircularProgressIndicator(strokeWidth: 2.5, color: _kBlue),
+            child: Text(
+              'Pengguna tidak ditemukan.',
+              style: TextStyle(color: Color(0xFF888888)),
+            ),
           );
         }
 
-        final data = snapshot.data?.data() as Map<String, dynamic>?;
-        final breakdown =
-            (data?['recycling_breakdown'] as Map<String, dynamic>?) ?? {};
+        final breakdown = user.recyclingBreakdown;
         final total = breakdown.values.fold<int>(
           0,
-          (previousValue, v) => previousValue + ((v as num?)?.toInt() ?? 0),
+          (previousValue, v) => previousValue + (v as num).toInt(),
         );
         final level = _getLevel(total);
 
         return SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(20, 20, 20, 120),
+          padding: EdgeInsets.fromLTRB(
+            20, 20, 20,
+            MediaQuery.of(context).padding.bottom + 104,
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -413,7 +411,7 @@ class _LevelCard extends StatelessWidget {
     final isMaxLevel = level >= 5;
     final levelTarget = _getLevelTarget(level);
     final bannerText = isMaxLevel
-        ? '$total Item Didaur Ulang · Level Maksimal 🎉'
+        ? '$total Item Didaur Ulang · Level Maksimal'
         : '$total/$levelTarget Daur Ulang Diperlukan';
 
     return Container(
@@ -651,15 +649,14 @@ class _EmptyBreakdownWidget extends StatelessWidget {
   }
 }
 
-class _HistoryTab extends StatefulWidget {
+class _HistoryTab extends ConsumerStatefulWidget {
   const _HistoryTab();
 
   @override
-  State<_HistoryTab> createState() => _HistoryTabState();
+  ConsumerState<_HistoryTab> createState() => _HistoryTabState();
 }
 
-class _HistoryTabState extends State<_HistoryTab> {
-  final Set<String> _triggeredIds = {};
+class _HistoryTabState extends ConsumerState<_HistoryTab> {
 
   String _statusLabel(String status) {
     switch (status) {
@@ -729,70 +726,44 @@ class _HistoryTabState extends State<_HistoryTab> {
 
   @override
   Widget build(BuildContext context) {
-    final uid = FirebaseAuth.instance.currentUser?.uid;
-    if (uid == null) {
-      return const Center(child: Text('Pengguna tidak ditemukan.'));
-    }
+    final reportsAsync = ref.watch(userRecyclingReportsProvider);
 
-    return StreamBuilder<QuerySnapshot>(
-      stream: FirebaseFirestore.instance
-          .collection('recycling_reports')
-          .where('user_id', isEqualTo: uid)
-          .snapshots(),
-      builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting) {
-          return const Center(
-            child: CircularProgressIndicator(strokeWidth: 2.5, color: _kBlue),
-          );
-        }
-
-        final docs = List.of(snapshot.data?.docs ?? []);
+    return reportsAsync.when(
+      loading: () => const SkeletonList(
+        count: 3,
+        cardType: SkeletonCardType.generic,
+        padding: EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      ),
+      error: (e, _) => Center(
+        child: Text('Error: $e', style: const TextStyle(color: Color(0xFF888888))),
+      ),
+      data: (reports) {
+        final docs = List<RecyclingReportModel>.from(reports);
 
         docs.sort((a, b) {
-          final aTime =
-              (a.data() as Map<String, dynamic>)['submitted_at'] as Timestamp?;
-          final bTime =
-              (b.data() as Map<String, dynamic>)['submitted_at'] as Timestamp?;
-          if (aTime == null && bTime == null) return 0;
-          if (aTime == null) return 1;
-          if (bTime == null) return -1;
+          final aTime = a.submittedAt;
+          final bTime = b.submittedAt;
           return bTime.compareTo(aTime);
         });
 
-        // Fallback: proses reward untuk laporan approved yang belum diproses
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (!mounted) return;
-          for (final doc in docs) {
-            final d = doc.data() as Map<String, dynamic>;
-            final status = d['verification_status'] as String? ?? 'pending';
-            final coinAward = (d['coin_awarded'] as num?)?.toInt() ?? 0;
-            if (status == 'approved' &&
-                coinAward == 0 &&
-                !_triggeredIds.contains(doc.id)) {
-              _triggeredIds.add(doc.id);
-              RecyclingRewardService.processApproval(
-                reportId: doc.id,
-                userId: d['user_id'] as String? ?? '',
-                category: d['item_category'] as String? ?? '',
-              );
-            }
-          }
-        });
 
         if (docs.isEmpty) return const _EmptyHistoryWidget();
 
         return ListView.separated(
-          padding: const EdgeInsets.fromLTRB(20, 16, 20, 120),
+          padding: EdgeInsets.fromLTRB(
+            20, 16, 20,
+            MediaQuery.of(context).padding.bottom + 104,
+          ),
           itemCount: docs.length,
           separatorBuilder: (_, _) => const SizedBox(height: 10),
           itemBuilder: (context, index) {
-            final data = docs[index].data() as Map<String, dynamic>;
-            final category = data['item_category'] as String? ?? '';
-            final status = data['verification_status'] as String? ?? 'pending';
-            final photoUrl = data['photo_url'] as String?;
-            final ts = data['submitted_at'] as Timestamp?;
-            final dateStr = ts != null ? _formatDate(ts.toDate()) : '—';
-            final coinAwarded = (data['coin_awarded'] as num?)?.toInt() ?? 0;
+            final data = docs[index];
+            final category = data.itemCategory.value;
+            final status = data.verificationStatus.value;
+            final photoUrl = data.photoUrl;
+            final ts = data.submittedAt;
+            final dateStr = _formatDate(ts);
+            final coinAwarded = data.coinAwarded;
 
             return _HistoryCard(
               categoryLabel: _categoryLabel(category),
@@ -952,53 +923,7 @@ class _HistoryCard extends StatelessWidget {
     );
   }
 
-  Widget _buildShimmer() => const _ShimmerBox(width: 80, height: 80);
-}
-
-class _ShimmerBox extends StatefulWidget {
-  const _ShimmerBox({required this.width, required this.height});
-  final double width;
-  final double height;
-
-  @override
-  State<_ShimmerBox> createState() => _ShimmerBoxState();
-}
-
-class _ShimmerBoxState extends State<_ShimmerBox>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _ctrl;
-  late final Animation<Color?> _color;
-
-  @override
-  void initState() {
-    super.initState();
-    _ctrl = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 900),
-    )..repeat(reverse: true);
-    _color = ColorTween(
-      begin: const Color(0xFFCCE4F5),
-      end: const Color(0xFFEBF4FB),
-    ).animate(_ctrl);
-  }
-
-  @override
-  void dispose() {
-    _ctrl.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: _color,
-      builder: (_, _) => Container(
-        width: widget.width,
-        height: widget.height,
-        color: _color.value ?? const Color(0xFFDDEEF8),
-      ),
-    );
-  }
+  Widget _buildShimmer() => const SkeletonBox(width: 80, height: 80, borderRadius: 0);
 }
 
 

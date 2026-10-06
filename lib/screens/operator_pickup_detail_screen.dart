@@ -1,25 +1,31 @@
 import 'package:cached_network_image/cached_network_image.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import '../services/tracking_simulator.dart';
+import '../core/utils/app_enums.dart';
+import '../features/auth/providers/auth_providers.dart';
+import '../features/pickup/domain/pickup_request_model.dart';
+import '../features/pickup/providers/pickup_providers.dart';
+import '../features/pickup/providers/pickup_notifiers.dart';
+import '../features/pickup/domain/waste_item_model.dart';
+import '../features/pickup/services/tracking_simulator.dart';
+import '../widgets/loading_widgets.dart';
 import '../widgets/resika_page_header.dart';
 
 const Color _kBlue = Color(0xFF5DA1D2);
 const Color _kGreen = Color(0xFF66B054);
 
-class OperatorPickupDetailScreen extends StatefulWidget {
+class OperatorPickupDetailScreen extends ConsumerStatefulWidget {
   const OperatorPickupDetailScreen({super.key, required this.requestId});
 
   final String requestId;
 
   @override
-  State<OperatorPickupDetailScreen> createState() => _OperatorPickupDetailScreenState();
+  ConsumerState<OperatorPickupDetailScreen> createState() => _OperatorPickupDetailScreenState();
 }
 
-class _OperatorPickupDetailScreenState extends State<OperatorPickupDetailScreen> {
+class _OperatorPickupDetailScreenState extends ConsumerState<OperatorPickupDetailScreen> {
   bool _isLoading = false;
   int _currentPhotoPage = 0;
   String _selectedVehicle = ''; // dipilih operator saat pending
@@ -47,16 +53,17 @@ class _OperatorPickupDetailScreenState extends State<OperatorPickupDetailScreen>
     }
     setState(() => _isLoading = true);
     try {
-      final uid = FirebaseAuth.instance.currentUser?.uid;
-      await FirebaseFirestore.instance
-          .collection('pickup_requests')
-          .doc(widget.requestId)
-          .update({
-        'status': 'in_process',
-        'vehicle_type': _selectedVehicle,
-        'assigned_operator_id': uid,
-        'updated_at': FieldValue.serverTimestamp(),
-      });
+      final uid = ref.read(currentUserProvider).valueOrNull?.id;
+      await ref.read(pickupActionsProvider.notifier).updatePickupStatus(
+        widget.requestId,
+        PickupStatus.inProcess,
+        operatorId: uid,
+        vehicleType: _selectedVehicle,
+      );
+      
+      // Invalidate provider so that the detail screen re-fetches the latest data and updates the UI
+      ref.invalidate(pickupDetailProvider(widget.requestId));
+
       TrackingSimulator.instance.startForRequest(widget.requestId);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -89,7 +96,8 @@ class _OperatorPickupDetailScreenState extends State<OperatorPickupDetailScreen>
         return Padding(
           padding: EdgeInsets.only(
             left: 24, right: 24, top: 24,
-            bottom: MediaQuery.of(ctx).viewInsets.bottom + 24,
+            bottom: MediaQuery.of(ctx).viewInsets.bottom +
+                    MediaQuery.of(ctx).padding.bottom + 24,
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -164,16 +172,10 @@ class _OperatorPickupDetailScreenState extends State<OperatorPickupDetailScreen>
     if (confirmed == true && mounted) {
       setState(() => _isLoading = true);
       try {
-        final uid = FirebaseAuth.instance.currentUser?.uid;
-        await FirebaseFirestore.instance
-            .collection('pickup_requests')
-            .doc(widget.requestId)
-            .update({
-          'status': 'cancelled',
-          'cancellation_reason': reasonController.text.trim(),
-          'assigned_operator_id': uid,
-          'updated_at': FieldValue.serverTimestamp(),
-        });
+        await ref.read(pickupActionsProvider.notifier).cancelPickup(
+          widget.requestId,
+          reason: reasonController.text.trim(),
+        );
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(content: Text('Request berhasil ditolak.')),
@@ -197,13 +199,11 @@ class _OperatorPickupDetailScreenState extends State<OperatorPickupDetailScreen>
     if (_isLoading) return;
     setState(() => _isLoading = true);
     try {
-      await FirebaseFirestore.instance
-          .collection('pickup_requests')
-          .doc(widget.requestId)
-          .update({
-        'status': 'finished',
-        'updated_at': FieldValue.serverTimestamp(),
-      });
+      await ref.read(pickupActionsProvider.notifier).markFinished(widget.requestId);
+      
+      // Invalidate provider agar halaman memuat ulang status terbaru (Selesai)
+      ref.invalidate(pickupDetailProvider(widget.requestId));
+
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Penjemputan berhasil ditandai selesai.')),
@@ -261,22 +261,27 @@ class _OperatorPickupDetailScreenState extends State<OperatorPickupDetailScreen>
           ),
 
           Expanded(
-            child: StreamBuilder<DocumentSnapshot>(
-              stream: FirebaseFirestore.instance.collection('pickup_requests').doc(widget.requestId).snapshots(),
-              builder: (context, snapshot) {
-                if (snapshot.connectionState == ConnectionState.waiting) {
-                  return const Center(child: CircularProgressIndicator());
+            child: Consumer(
+              builder: (context, ref, child) {
+                final asyncDetail = ref.watch(pickupDetailProvider(widget.requestId));
+
+                if (asyncDetail.isLoading) {
+                  return const SkeletonList(
+                    count: 5,
+                    cardType: SkeletonCardType.pickup,
+                  );
                 }
 
-                if (!snapshot.hasData || !snapshot.data!.exists) {
+                final pickup = asyncDetail.valueOrNull;
+
+                if (pickup == null) {
                   return const Center(child: Text('Data tidak ditemukan.'));
                 }
 
-                final data = snapshot.data!.data() as Map<String, dynamic>;
-                final status = data['status'] ?? 'pending_acceptance';
-                final List<dynamic> rawPhotos = data['waste_photo_urls'] ?? [];
-                // Inisialisasi kendaraan dari Firestore jika belum dipilih lokal
-                final savedVehicle = (data['vehicle_type'] as String?) ?? '';
+                final status = pickup.status;
+                final List<String> rawPhotos = pickup.wastePhotoUrls;
+                
+                final savedVehicle = pickup.vehicleType;
                 if (_selectedVehicle.isEmpty && savedVehicle.isNotEmpty) {
                   WidgetsBinding.instance.addPostFrameCallback((_) {
                     if (mounted) setState(() => _selectedVehicle = savedVehicle);
@@ -293,16 +298,16 @@ class _OperatorPickupDetailScreenState extends State<OperatorPickupDetailScreen>
                       _buildStatusHeader(status),
                       const SizedBox(height: 20),
 
-                      _buildResidentInfo(data),
+                      _buildResidentInfo(pickup),
                       const SizedBox(height: 24),
                       
-                      _buildScheduleAndLocationInfo(data),
+                      _buildScheduleAndLocationInfo(pickup),
                       const SizedBox(height: 24),
                       
-                      _buildWasteInfo(data),
+                      _buildWasteInfo(pickup),
                       const SizedBox(height: 24),
                       
-                      _buildNotesInfo(data),
+                      _buildNotesInfo(pickup),
 
                       _buildActionArea(status),
                     ],
@@ -316,19 +321,19 @@ class _OperatorPickupDetailScreenState extends State<OperatorPickupDetailScreen>
     );
   }
 
-  Widget _buildStatusHeader(String status) {
+  Widget _buildStatusHeader(PickupStatus status) {
     Color statusColor = Colors.blue;
     String statusText = 'Menunggu Konfirmasi';
     
-    if (status == 'in_process') {
+    if (status == PickupStatus.inProcess) {
       statusColor = Colors.orange;
       statusText = 'Sedang Berjalan';
-    } else if (status == 'finished' || status == 'success') {
+    } else if (status == PickupStatus.finished) {
       statusColor = Colors.green;
       statusText = 'Penjemputan Selesai';
-    } else if (status == 'cancelled' || status == 'delayed') {
+    } else if (status == PickupStatus.cancelled || status == PickupStatus.delayed) {
       statusColor = Colors.red;
-      statusText = status == 'cancelled' ? 'Dibatalkan' : 'Tertunda';
+      statusText = status == PickupStatus.cancelled ? 'Dibatalkan' : 'Tertunda';
     }
 
     return Container(
@@ -351,9 +356,9 @@ class _OperatorPickupDetailScreenState extends State<OperatorPickupDetailScreen>
     );
   }
 
-  Widget _buildResidentInfo(Map<String, dynamic> data) {
-    final userName = data['user_name'] ?? 'Warga';
-    final userPhone = data['user_phone'] ?? '-';
+  Widget _buildResidentInfo(PickupRequestModel pickup) {
+    final userName = pickup.userName.isNotEmpty ? pickup.userName : 'Warga';
+    final userPhone = pickup.userPhone.isNotEmpty ? pickup.userPhone : '-';
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -416,15 +421,13 @@ class _OperatorPickupDetailScreenState extends State<OperatorPickupDetailScreen>
     );
   }
 
-  Widget _buildScheduleAndLocationInfo(Map<String, dynamic> data) {
-    final address = data['pickup_address'] ?? '-';
-    final timeSlot = data['scheduled_time_slot'] ?? '-';
-    final vehicleType = data['vehicle_type'] ?? '-';
+  Widget _buildScheduleAndLocationInfo(PickupRequestModel pickup) {
+    final address = pickup.pickupAddress.isNotEmpty ? pickup.pickupAddress : '-';
+    final vehicleType = pickup.vehicleType.isNotEmpty ? pickup.vehicleType : '-';
     
-    final Timestamp? ts = data['scheduled_date'] as Timestamp?;
-    final String scheduledDate = ts != null ? _formatDate(ts.toDate()) : '-';
-    
-    final String scheduledTime = (timeSlot != '-') ? timeSlot : (ts != null ? _formatTime(ts.toDate()) : '-');
+    final DateTime scheduledDateTime = pickup.scheduledDate;
+    final String scheduledDate = _formatDate(scheduledDateTime);
+    final String scheduledTime = _formatTime(scheduledDateTime);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -472,11 +475,9 @@ class _OperatorPickupDetailScreenState extends State<OperatorPickupDetailScreen>
                     imageUrl: url,
                     width: double.infinity,
                     fit: BoxFit.cover,
-                    placeholder: (context, url) => Container(
-                      color: Colors.grey.shade100,
-                      child: const Center(
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      ),
+                    placeholder: (context, url) => const SkeletonBox(
+                      width: double.infinity, height: double.infinity,
+                      borderRadius: 0,
                     ),
                     errorWidget: (context, url, error) => Container(
                       color: Colors.grey.shade100,
@@ -561,10 +562,12 @@ class _OperatorPickupDetailScreenState extends State<OperatorPickupDetailScreen>
           child: CachedNetworkImage(
             imageUrl: url,
             fit: BoxFit.contain,
-            placeholder: (context, url) => Container(
+            placeholder: (context, url) => const ColoredBox(
               color: Colors.black,
-              child: const Center(
-                child: CircularProgressIndicator(color: Colors.white),
+              child: Center(
+                child: InlineSpinner(
+                  size: 28, strokeWidth: 2.5, color: Colors.white,
+                ),
               ),
             ),
             errorWidget: (context, url, error) => Container(
@@ -577,8 +580,8 @@ class _OperatorPickupDetailScreenState extends State<OperatorPickupDetailScreen>
     );
   }
 
-  Widget _buildWasteInfo(Map<String, dynamic> data) {
-    final List<dynamic> rawItems = data['waste_items'] ?? [];
+  Widget _buildWasteInfo(PickupRequestModel pickup) {
+    final List<WasteItemModel> items = pickup.wasteItems;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -592,33 +595,30 @@ class _OperatorPickupDetailScreenState extends State<OperatorPickupDetailScreen>
           ),
         ),
         const SizedBox(height: 12),
-        if (rawItems.isNotEmpty)
-          ...rawItems.map((item) {
-            if (item is Map) {
-              final category = item['category'] ?? '-';
-              final size = item['size'] ?? '-';
-              return Padding(
-                padding: const EdgeInsets.only(bottom: 8.0),
-                child: Row(
-                  children: [
-                    const Icon(Icons.recycling, size: 16, color: _kGreen),
-                    const SizedBox(width: 8),
-                    Text(
-                      '$category ($size)',
-                      style: const TextStyle(color: Colors.black87, fontSize: 14),
-                    ),
-                  ],
-                ),
-              );
-            }
-            return const SizedBox();
+        if (items.isNotEmpty)
+          ...items.map((item) {
+            final category = item.category.label;
+            final size = item.size.label;
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 8.0),
+              child: Row(
+                children: [
+                  const Icon(Icons.recycling, size: 16, color: _kGreen),
+                  const SizedBox(width: 8),
+                  Text(
+                    '$category ($size)',
+                    style: const TextStyle(color: Colors.black87, fontSize: 14),
+                  ),
+                ],
+              ),
+            );
           }),
       ],
     );
   }
 
-  Widget _buildNotesInfo(Map<String, dynamic> data) {
-    final notes = data['additional_notes'] ?? '';
+  Widget _buildNotesInfo(PickupRequestModel pickup) {
+    final notes = pickup.additionalNotes;
     if (notes.isEmpty) return const SizedBox();
 
     return Column(
@@ -651,25 +651,26 @@ class _OperatorPickupDetailScreenState extends State<OperatorPickupDetailScreen>
   }
 
 
-  Widget _buildActionArea(String status) {
+  Widget _buildActionArea(PickupStatus status) {
     if (_isLoading) {
       return const Padding(
         padding: EdgeInsets.symmetric(vertical: 16),
-        child: Center(child: CircularProgressIndicator()),
+        child: Center(
+          child: InlineSpinner(size: 28, strokeWidth: 2.5, color: _kBlue),
+        ),
       );
     }
 
     Widget content;
     switch (status) {
-      case 'pending_acceptance':
+      case PickupStatus.pendingAcceptance:
         content = _buildPendingActionArea();
         break;
-      case 'in_process':
+      case PickupStatus.inProcess:
         content = _buildInProcessActionArea();
         break;
-      case 'finished':
-      case 'success':
-      case 'cancelled':
+      case PickupStatus.finished:
+      case PickupStatus.cancelled:
         return const SizedBox();
       default:
         return const SizedBox();
@@ -787,7 +788,7 @@ class _OperatorPickupDetailScreenState extends State<OperatorPickupDetailScreen>
           ),
           child: Row(
             children: [
-              Icon(Icons.local_shipping_outlined, color: _kBlue, size: 20),
+              Icon(_getVehicleIcon(_selectedVehicle), color: _kBlue, size: 20),
               const SizedBox(width: 10),
               Text(
                 _normalizeVehicleDisplay(_selectedVehicle),

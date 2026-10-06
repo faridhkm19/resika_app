@@ -3,6 +3,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
 import '../widgets/gradient_continue_button.dart';
+import '../widgets/loading_widgets.dart';
 import '../widgets/resika_help_button.dart';
 import '../widgets/resika_page_header.dart';
 import '../widgets/resika_text_field.dart';
@@ -230,10 +231,10 @@ class _LoginScreenState extends State<LoginScreen> {
 
               _isLoading
                   ? const Center(
-                      child: SizedBox(
-                        width: 28,
-                        height: 28,
-                        child: CircularProgressIndicator(strokeWidth: 2.5),
+                      child: InlineSpinner(
+                        size: 28,
+                        strokeWidth: 2.5,
+                        color: Color(0xFF5DA1D2),
                       ),
                     )
                   : GradientContinueButton(

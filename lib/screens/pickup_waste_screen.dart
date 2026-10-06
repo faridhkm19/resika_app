@@ -1,54 +1,52 @@
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../features/auth/providers/auth_providers.dart';
 
 import '../widgets/gradient_continue_button.dart';
 import '../widgets/resika_page_header.dart';
 import 'pickup_location_screen.dart';
 
+import '../core/utils/app_enums.dart';
+
 const Color _kBlue  = Color(0xFF5DA1D2);
 
 class _WasteType {
-  const _WasteType({required this.name, required this.icon});
-  final String name;
+  const _WasteType({required this.category, required this.icon});
+  final WasteCategory category;
   final IconData icon;
+  String get name => category.label; // Label Bahasa Indonesia
 }
 
-class _SizeOption {
-  const _SizeOption({required this.label, required this.maxWeight, required this.price});
-  final String label;
-  final String maxWeight;
-  final int    price;
-}
-
-class PickupWasteScreen extends StatefulWidget {
+class PickupWasteScreen extends ConsumerStatefulWidget {
   const PickupWasteScreen({super.key});
 
   @override
-  State<PickupWasteScreen> createState() => _PickupWasteScreenState();
+  ConsumerState<PickupWasteScreen> createState() => _PickupWasteScreenState();
 }
 
-class _PickupWasteScreenState extends State<PickupWasteScreen> {
+class _PickupWasteScreenState extends ConsumerState<PickupWasteScreen> {
   final Map<String, String> selectedWasteItems = {};
   final List<String> wastePhotoUrls = [];
   bool isUploadingPhoto = false;
   bool _submitted = false;
 
   static const List<_WasteType> _wasteTypes = [
-    _WasteType(name: 'Kertas',          icon: Icons.description),
-    _WasteType(name: 'Plastik',         icon: Icons.local_drink),
-    _WasteType(name: 'Elektronik',      icon: Icons.electrical_services),
-    _WasteType(name: 'Logam',           icon: Icons.hardware),
-    _WasteType(name: 'Kaca',            icon: Icons.wine_bar),
-    _WasteType(name: 'Kardus',          icon: Icons.inventory_2),
-    _WasteType(name: 'Gabus / Busa',    icon: Icons.inventory),
+    _WasteType(category: WasteCategory.paper,      icon: Icons.description),
+    _WasteType(category: WasteCategory.plastic,    icon: Icons.local_drink),
+    _WasteType(category: WasteCategory.electronic, icon: Icons.electrical_services),
+    _WasteType(category: WasteCategory.metal,      icon: Icons.hardware),
+    _WasteType(category: WasteCategory.glass,      icon: Icons.wine_bar),
+    _WasteType(category: WasteCategory.cardboard,  icon: Icons.inventory_2),
+    _WasteType(category: WasteCategory.foam,       icon: Icons.inventory),
   ];
 
   bool get _isContinueEnabled =>
       selectedWasteItems.isNotEmpty && wastePhotoUrls.isNotEmpty;
 
-  void _showWasteSizeSheet(String wasteName) {
+  void _showWasteSizeSheet(WasteCategory category) {
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -57,10 +55,11 @@ class _PickupWasteScreenState extends State<PickupWasteScreen> {
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
       builder: (_) => _WasteSizeSheet(
-        wasteName: wasteName,
-        initialSize: selectedWasteItems[wasteName],
+        wasteName: category.label,
+        initialSize: selectedWasteItems[category.value],
         onSave: (String chosenSize) {
-          setState(() => selectedWasteItems[wasteName] = chosenSize);
+          // Key = English enum value ('Plastic', 'Paper', dll.) — aman untuk Firestore
+          setState(() => selectedWasteItems[category.value] = chosenSize);
         },
       ),
     );
@@ -77,7 +76,7 @@ class _PickupWasteScreenState extends State<PickupWasteScreen> {
 
     try {
       final bytes = await file.readAsBytes();
-      final uid = FirebaseAuth.instance.currentUser?.uid ?? 'anonymous';
+      final uid = ref.read(currentUserProvider).valueOrNull?.id ?? 'anonymous';
       final timestamp = DateTime.now().millisecondsSinceEpoch;
       final fileName = 'pickup_${uid}_$timestamp.jpg';
 
@@ -115,13 +114,11 @@ class _PickupWasteScreenState extends State<PickupWasteScreen> {
     }
   }
 
-  // Hitung total estimasi biaya
+  // Hitung total estimasi biaya — sumber kebenaran dari WasteSize enum
   int get _priceTotal {
     int total = 0;
     for (final sizeLabel in selectedWasteItems.values) {
-      if (sizeLabel == 'Kecil')         { total += 5000; }
-      else if (sizeLabel == 'Sedang')    { total += 10000; }
-      else if (sizeLabel == 'Besar')     { total += 15000; }
+      total += WasteSize.fromString(sizeLabel).price;
     }
     return total;
   }
@@ -236,8 +233,10 @@ class _PickupWasteScreenState extends State<PickupWasteScreen> {
   }
 
   Widget _buildWasteRow(_WasteType waste) {
-    final bool isSelected = selectedWasteItems.containsKey(waste.name);
-    final String selectedSize = selectedWasteItems[waste.name] ?? '';
+    // Key di map adalah category.value (English) — aman untuk Firestore
+    final bool isSelected = selectedWasteItems.containsKey(waste.category.value);
+    final String selectedSize = selectedWasteItems[waste.category.value] ?? '';
+    // Tampilan label tetap dalam Bahasa Indonesia via waste.name (getter)
 
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 14),
@@ -270,20 +269,20 @@ class _PickupWasteScreenState extends State<PickupWasteScreen> {
           ),
           const SizedBox(width: 12),
 
-          _buildSelectButton(waste.name, isSelected, selectedSize),
+          _buildSelectButton(waste.category, isSelected, selectedSize),
         ],
       ),
     );
   }
 
   Widget _buildSelectButton(
-    String wasteName,
+    WasteCategory category,
     bool isSelected,
     String selectedSize,
   ) {
     if (isSelected) {
       return GestureDetector(
-        onTap: () => _showWasteSizeSheet(wasteName),
+        onTap: () => _showWasteSizeSheet(category),
         child: Container(
           width: 80,
           height: 36,
@@ -306,7 +305,7 @@ class _PickupWasteScreenState extends State<PickupWasteScreen> {
     }
 
     return GestureDetector(
-      onTap: () => _showWasteSizeSheet(wasteName),
+      onTap: () => _showWasteSizeSheet(category),
       child: Container(
         width: 80,
         height: 36,
@@ -467,11 +466,17 @@ class _WasteSizeSheet extends StatefulWidget {
 }
 
 class _WasteSizeSheetState extends State<_WasteSizeSheet> {
-  static const List<_SizeOption> _sizes = [
-    _SizeOption(label: 'Kecil',  maxWeight: 'Maks. 5kg',  price: 5000),
-    _SizeOption(label: 'Sedang', maxWeight: 'Maks. 15kg', price: 10000),
-    _SizeOption(label: 'Besar',  maxWeight: 'Maks. 30kg', price: 15000),
+  static const List<WasteSize> _sizes = [
+    WasteSize.small,
+    WasteSize.medium,
+    WasteSize.large,
   ];
+
+  static const Map<WasteSize, String> _maxWeight = {
+    WasteSize.small:  'Maks. 5kg',
+    WasteSize.medium: 'Maks. 15kg',
+    WasteSize.large:  'Maks. 30kg',
+  };
 
   String? _selected;
 
@@ -489,7 +494,8 @@ class _WasteSizeSheetState extends State<_WasteSizeSheet> {
   Widget build(BuildContext context) {
     return Padding(
       padding: EdgeInsets.only(
-        bottom: MediaQuery.of(context).viewInsets.bottom,
+        bottom: MediaQuery.of(context).viewInsets.bottom +
+                MediaQuery.of(context).padding.bottom,
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -564,12 +570,12 @@ class _WasteSizeSheetState extends State<_WasteSizeSheet> {
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 24),
             child: Column(
-              children: _sizes.map((option) {
-                final bool isActive = _selected == option.label;
+              children: _sizes.map((size) {
+                final bool isActive = _selected == size.label;
                 return Padding(
                   padding: const EdgeInsets.only(bottom: 12),
                   child: GestureDetector(
-                    onTap: () => _toggle(option.label),
+                    onTap: () => _toggle(size.label),
                     child: AnimatedContainer(
                       duration: const Duration(milliseconds: 200),
                       padding: const EdgeInsets.symmetric(
@@ -593,7 +599,7 @@ class _WasteSizeSheetState extends State<_WasteSizeSheet> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  option.label,
+                                  size.label,
                                   style: TextStyle(
                                     fontSize: 15,
                                     fontWeight: isActive
@@ -604,7 +610,7 @@ class _WasteSizeSheetState extends State<_WasteSizeSheet> {
                                 ),
                                 const SizedBox(height: 2),
                                 Text(
-                                  option.maxWeight,
+                                  _maxWeight[size]!,
                                   style: const TextStyle(
                                     fontSize: 12,
                                     fontWeight: FontWeight.w400,
@@ -616,7 +622,7 @@ class _WasteSizeSheetState extends State<_WasteSizeSheet> {
                           ),
 
                           Text(
-                            'Rp${_formatPrice(option.price)}',
+                            'Rp${_formatPrice(size.price)}',
                             style: const TextStyle(
                               fontSize: 14,
                               fontWeight: FontWeight.w700,
@@ -651,7 +657,8 @@ class _WasteSizeSheetState extends State<_WasteSizeSheet> {
           const SizedBox(height: 8),
 
           Padding(
-            padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+            padding: EdgeInsets.fromLTRB(24, 0, 24,
+              MediaQuery.of(context).padding.bottom > 0 ? 16 : 24),
             child: GradientContinueButton(
               label: 'Simpan',
               isEnabled: _selected != null,

@@ -1,13 +1,15 @@
 import 'dart:convert';
 import 'dart:ui' as ui;
 
-import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../features/waste_bank/providers/waste_bank_providers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:http/http.dart' as http;
 import 'package:latlong2/latlong.dart';
 
+import '../widgets/loading_widgets.dart';
 import '../widgets/resika_page_header.dart';
 import 'waste_bank_full_map_screen.dart';
 
@@ -51,21 +53,19 @@ class _WasteBank {
   }
 }
 
-class WasteBankDirectoryScreen extends StatefulWidget {
+class WasteBankDirectoryScreen extends ConsumerStatefulWidget {
   const WasteBankDirectoryScreen({super.key});
 
   @override
-  State<WasteBankDirectoryScreen> createState() =>
+  ConsumerState<WasteBankDirectoryScreen> createState() =>
       _WasteBankDirectoryScreenState();
 }
 
-class _WasteBankDirectoryScreenState extends State<WasteBankDirectoryScreen> {
-  bool _isLoading = true;
+class _WasteBankDirectoryScreenState extends ConsumerState<WasteBankDirectoryScreen> {
+  bool _isLoadingLoc = true;
   String? _errorMessage;
-  bool _firestoreError = false;
-
+  
   Position? _userPosition;
-  List<_WasteBank> _banks = [];
 
   final MapController _mapController = MapController();
   final TextEditingController _searchController = TextEditingController();
@@ -86,30 +86,11 @@ class _WasteBankDirectoryScreenState extends State<WasteBankDirectoryScreen> {
     super.dispose();
   }
 
-  void _sortBanksBy(LatLng location) {
-    if (!mounted) return;
-    setState(() {
-      _banks =
-          _banks.map((b) {
-            final distanceM = Geolocator.distanceBetween(
-              location.latitude,
-              location.longitude,
-              b.lat,
-              b.lng,
-            );
-            return b.copyWith(distanceKm: distanceM / 1000.0);
-          }).toList()..sort(
-            (a, b) => (a.distanceKm ?? double.infinity).compareTo(
-              b.distanceKm ?? double.infinity,
-            ),
-          );
-    });
-  }
+  // _sortBanksBy dihapus karena sorting dilakukan on-the-fly
 
   Future<void> _performSearch(String query) async {
     if (query.trim().isEmpty) {
       if (_userPosition != null) {
-        _sortBanksBy(LatLng(_userPosition!.latitude, _userPosition!.longitude));
         setState(() => _searchLocation = null);
         _mapController.move(
           LatLng(_userPosition!.latitude, _userPosition!.longitude),
@@ -139,7 +120,6 @@ class _WasteBankDirectoryScreenState extends State<WasteBankDirectoryScreen> {
             setState(() {
               _searchLocation = loc;
             });
-            _sortBanksBy(loc);
             _mapController.move(loc, 13.5);
           }
         }
@@ -153,27 +133,22 @@ class _WasteBankDirectoryScreenState extends State<WasteBankDirectoryScreen> {
 
   Future<void> _init() async {
     setState(() {
-      _isLoading = true;
+      _isLoadingLoc = true;
       _errorMessage = null;
-      _firestoreError = false;
     });
 
     final position = await _requestLocation();
-    final banks = await _fetchWasteBanks();
 
     if (!mounted) return;
 
     if (position != null) {
       setState(() {
         _userPosition = position;
-        _banks = banks;
+        _isLoadingLoc = false;
       });
-      _sortBanksBy(LatLng(position.latitude, position.longitude));
-      setState(() => _isLoading = false);
     } else {
       setState(() {
-        _banks = banks;
-        _isLoading = false;
+        _isLoadingLoc = false;
       });
     }
   }
@@ -206,35 +181,7 @@ class _WasteBankDirectoryScreenState extends State<WasteBankDirectoryScreen> {
     }
   }
 
-  // Ambil daftar bank sampah dari database
-  Future<List<_WasteBank>> _fetchWasteBanks() async {
-    try {
-      final snapshot = await FirebaseFirestore.instance
-          .collection('waste_banks')
-          .where('is_active', isEqualTo: true)
-          .get();
-
-      if (mounted) setState(() => _firestoreError = false);
-
-      return snapshot.docs.map((doc) {
-        final data = doc.data();
-        final geoPoint = data['location_geopoint'] as GeoPoint?;
-        return _WasteBank(
-          id: doc.id,
-          name: (data['name'] as String?) ?? 'Bank Sampah',
-          address: (data['address'] as String?) ?? '',
-          operatingHours: (data['operating_hours'] as String?) ?? '',
-          lat: geoPoint?.latitude ?? 0.0,
-          lng: geoPoint?.longitude ?? 0.0,
-        );
-      }).toList();
-    } catch (e) {
-      debugPrint('WasteBankDirectoryScreen: Firestore error — $e');
-      if (mounted) setState(() => _firestoreError = true);
-      return [];
-    }
-  }
-
+  // Fetch dihapus karena menggunakan Riverpod
   void _openFullMap({String? focusedId}) {
     Navigator.of(context).push(
       MaterialPageRoute(
@@ -267,14 +214,40 @@ class _WasteBankDirectoryScreenState extends State<WasteBankDirectoryScreen> {
   }
 
   Widget _buildBody() {
-    if (_isLoading) {
-      return const Center(
-        child: CircularProgressIndicator(
-          strokeWidth: 2.5,
-          valueColor: AlwaysStoppedAnimation<Color>(_kBlue),
-        ),
-      );
+    if (_isLoadingLoc) {
+      return const FullScreenLoader();
     }
+
+    final banksAsync = ref.watch(activeBanksProvider);
+
+    return banksAsync.when(
+      loading: () => const SkeletonList(
+        count: 4,
+        cardType: SkeletonCardType.generic,
+        padding: EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+      ),
+      error: (e, _) => Center(child: Text('Gagal memuat data bank sampah: $e')),
+      data: (banksData) {
+        // Map dan sort
+        final center = _searchLocation ?? (_userPosition != null ? LatLng(_userPosition!.latitude, _userPosition!.longitude) : null);
+        List<_WasteBank> mappedBanks = banksData.map((b) {
+          double? dist;
+          if (center != null) {
+            dist = Geolocator.distanceBetween(center.latitude, center.longitude, b.locationGeopoint?.latitude ?? 0.0, b.locationGeopoint?.longitude ?? 0.0) / 1000.0;
+          }
+          return _WasteBank(id: b.id, name: b.name, address: b.address, operatingHours: b.operatingHours, lat: b.locationGeopoint?.latitude ?? 0.0, lng: b.locationGeopoint?.longitude ?? 0.0, distanceKm: dist);
+        }).toList();
+
+        if (center != null) {
+          mappedBanks.sort((a, b) => (a.distanceKm ?? double.infinity).compareTo(b.distanceKm ?? double.infinity));
+        }
+
+        return _buildContent(mappedBanks);
+      },
+    );
+  }
+
+  Widget _buildContent(List<_WasteBank> banks) {
 
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
@@ -297,16 +270,14 @@ class _WasteBankDirectoryScreenState extends State<WasteBankDirectoryScreen> {
           if (_errorMessage == 'location_denied')
             _buildPermissionDeniedCard()
           else
-            _buildMapPreview(),
+            _buildMapPreview(banks),
 
           const SizedBox(height: 20),
 
-          if (_firestoreError)
-            _buildFirestoreErrorCard()
-          else if (_banks.isEmpty)
+          if (banks.isEmpty)
             _buildEmptyState()
           else
-            _buildBankList(),
+            _buildBankList(banks),
         ],
       ),
     );
@@ -342,10 +313,10 @@ class _WasteBankDirectoryScreenState extends State<WasteBankDirectoryScreen> {
           suffixIcon: _isSearching
               ? const Padding(
                   padding: EdgeInsets.all(14.0),
-                  child: SizedBox(
-                    width: 16,
-                    height: 16,
-                    child: CircularProgressIndicator(strokeWidth: 2),
+                  child: InlineSpinner(
+                    size: 16,
+                    strokeWidth: 2,
+                    color: _kBlue,
                   ),
                 )
               : null,
@@ -361,7 +332,7 @@ class _WasteBankDirectoryScreenState extends State<WasteBankDirectoryScreen> {
     );
   }
 
-  Widget _buildMapPreview() {
+  Widget _buildMapPreview(List<_WasteBank> banks) {
     final center =
         _searchLocation ??
         (_userPosition != null
@@ -383,7 +354,7 @@ class _WasteBankDirectoryScreenState extends State<WasteBankDirectoryScreen> {
       else if (_userPosition != null)
         Marker(point: center, width: 36, height: 36, child: _UserLocationPin()),
 
-      ..._banks.map(
+      ...banks.map(
         (bank) => Marker(
           point: LatLng(bank.lat, bank.lng),
           width: 28,
@@ -474,55 +445,7 @@ class _WasteBankDirectoryScreenState extends State<WasteBankDirectoryScreen> {
     );
   }
 
-  Widget _buildFirestoreErrorCard() {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: const Color(0xFFFFF8F8),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFFFFCDD2), width: 1.0),
-      ),
-      child: Column(
-        children: [
-          const Icon(
-            Icons.cloud_off_outlined,
-            size: 40,
-            color: Color(0xFFE57373),
-          ),
-          const SizedBox(height: 12),
-          const Text(
-            'Gagal memuat data bank sampah.\nPeriksa koneksi internet atau izin akses Firestore.',
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 13,
-              color: Color(0xFF555555),
-              height: 1.5,
-            ),
-          ),
-          const SizedBox(height: 16),
-          ElevatedButton.icon(
-            onPressed: _init,
-            icon: const Icon(Icons.refresh, size: 18),
-            label: const Text('Coba Lagi'),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: _kBlue,
-              foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-              ),
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-              textStyle: const TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
+  // Firestore error card dihapus karena error dihandle Riverpod
   Widget _buildEmptyState() {
     return const Center(
       child: Padding(
@@ -536,13 +459,13 @@ class _WasteBankDirectoryScreenState extends State<WasteBankDirectoryScreen> {
     );
   }
 
-  Widget _buildBankList() {
+  Widget _buildBankList(List<_WasteBank> banks) {
     return ListView.separated(
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
-      itemCount: _banks.length,
+      itemCount: banks.length,
       separatorBuilder: (_, _) => const SizedBox(height: 12),
-      itemBuilder: (context, index) => _buildBankCard(_banks[index]),
+      itemBuilder: (context, index) => _buildBankCard(banks[index]),
     );
   }
 

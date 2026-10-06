@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:http/http.dart' as http;
 import 'package:latlong2/latlong.dart';
@@ -30,19 +31,21 @@ class _SearchResult {
   }
 }
 
-class PickupAddressMapScreen extends StatefulWidget {
+class PickupAddressMapScreen extends ConsumerStatefulWidget {
   const PickupAddressMapScreen({
     super.key,
     this.initialAddress,
+    this.initialLatLng,
   });
 
   final String? initialAddress;
+  final LatLng? initialLatLng;
 
   @override
-  State<PickupAddressMapScreen> createState() => _PickupAddressMapScreenState();
+  ConsumerState<PickupAddressMapScreen> createState() => _PickupAddressMapScreenState();
 }
 
-class _PickupAddressMapScreenState extends State<PickupAddressMapScreen> {
+class _PickupAddressMapScreenState extends ConsumerState<PickupAddressMapScreen> {
   final MapController _mapController = MapController();
   final TextEditingController _searchController = TextEditingController();
   final FocusNode _searchFocusNode = FocusNode();
@@ -64,7 +67,53 @@ class _PickupAddressMapScreenState extends State<PickupAddressMapScreen> {
   @override
   void initState() {
     super.initState();
-    _reverseGeocode(_centerPoint);
+    if (widget.initialLatLng != null) {
+      _centerPoint = widget.initialLatLng!;
+      if (widget.initialAddress != null && widget.initialAddress!.isNotEmpty) {
+        _currentAddress = widget.initialAddress!;
+      } else {
+        _reverseGeocode(_centerPoint);
+      }
+    } else if (widget.initialAddress != null && widget.initialAddress!.isNotEmpty) {
+      _initFromInitialAddress(widget.initialAddress!);
+    } else {
+      _reverseGeocode(_centerPoint);
+    }
+  }
+
+  Future<void> _initFromInitialAddress(String address) async {
+    setState(() => _isLoadingAddress = true);
+    try {
+      final uri = Uri.parse(
+        'https://nominatim.openstreetmap.org/search'
+        '?q=${Uri.encodeComponent(address)}'
+        '&format=json&limit=1&accept-language=id',
+      );
+      final response = await http.get(uri, headers: {'User-Agent': 'ResikaApp/1.0'});
+      if (!mounted) return;
+
+      if (response.statusCode == 200) {
+        final data = jsonDecode(response.body) as List<dynamic>;
+        if (data.isNotEmpty) {
+          final result = _SearchResult.fromJson(data.first as Map<String, dynamic>);
+          final point = LatLng(result.lat, result.lng);
+          setState(() {
+            _centerPoint = point;
+            _currentAddress = address;
+            _isLoadingAddress = false;
+          });
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) _mapController.move(point, 16.0);
+          });
+          return;
+        }
+      }
+    } catch (_) {}
+
+    if (mounted) {
+      setState(() => _isLoadingAddress = false);
+      _reverseGeocode(_centerPoint);
+    }
   }
 
   @override

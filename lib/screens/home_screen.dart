@@ -3,7 +3,12 @@ import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:latlong2/latlong.dart';
+
+import '../features/auth/providers/auth_providers.dart';
+import '../features/auth/domain/user_model.dart';
 import 'green_tips_list_screen.dart';
 import 'pickup_address_map_screen.dart';
 import 'pickup_waste_screen.dart';
@@ -14,19 +19,14 @@ import 'waste_bank_directory_screen.dart';
 const Color _kBlue  = Color(0xFF5DA1D2);
 const Color _kGreen = Color(0xFF66B054);
 
-class HomeScreen extends StatefulWidget {
+class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
 
   @override
-  State<HomeScreen> createState() => _HomeScreenState();
+  ConsumerState<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends State<HomeScreen> {
-  Map<String, dynamic>? _userData;
-  bool _isFetching = true;
-
-  StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>? _userSub;
-
+class _HomeScreenState extends ConsumerState<HomeScreen> {
   static const double _searchBarHeight = 56.0;
 
   final PageController _bannerController = PageController();
@@ -38,7 +38,6 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void initState() {
     super.initState();
-    _startUserStream();
     _bannerController.addListener(() {
       final page = _bannerController.page?.round() ?? 0;
       if (page != _currentBannerPage) {
@@ -52,37 +51,9 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   void dispose() {
-    _userSub?.cancel();
     _bannerController.dispose();
     _searchController.dispose();
     super.dispose();
-  }
-
-  // Pantau profil pengguna dari database
-  void _startUserStream() {
-    final uid = FirebaseAuth.instance.currentUser?.uid;
-    if (uid == null) {
-      setState(() => _isFetching = false);
-      return;
-    }
-    _userSub = FirebaseFirestore.instance
-        .collection('users')
-        .doc(uid)
-        .snapshots()
-        .listen(
-          (doc) {
-            if (mounted) {
-              setState(() {
-                _userData   = doc.data();
-                _isFetching = false;
-              });
-            }
-          },
-          onError: (e) {
-            debugPrint('HomeScreen: user stream error — $e');
-            if (mounted) setState(() => _isFetching = false);
-          },
-        );
   }
 
   void _goToWasteBankDirectory() {
@@ -93,23 +64,26 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Future<void> _openAddressMapPicker() async {
+  Future<void> _openAddressMapPicker(UserModel? user) async {
+    LatLng? initialLatLng;
+    if (user?.locationGeopoint != null) {
+      initialLatLng = LatLng(
+        user!.locationGeopoint!.latitude,
+        user.locationGeopoint!.longitude,
+      );
+    }
+
     final result = await Navigator.of(context).push<Map<String, dynamic>>(
       MaterialPageRoute(
         builder: (_) => PickupAddressMapScreen(
-          initialAddress: (_userData?['home_address'] as String?)?.trim(),
+          initialAddress: user?.homeAddress.trim(),
+          initialLatLng: initialLatLng,
         ),
       ),
     );
     if (result != null && mounted) {
       final newAddress = result['address'] as String?;
       if (newAddress != null && newAddress.isNotEmpty) {
-        setState(() {
-          _userData ??= {};
-          _userData!['home_address'] = newAddress;
-        });
-
-        // Simpan alamat ke database
         final uid = FirebaseAuth.instance.currentUser?.uid;
         if (uid != null) {
           try {
@@ -125,10 +99,14 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-
   @override
   Widget build(BuildContext context) {
+    // Pantau profil user secara real-time via Riverpod StreamProvider
+    final userAsync = ref.watch(currentUserProvider);
     final bool isSearching = _searchQuery.isNotEmpty;
+    // Padding bawah dinamis agar konten tidak tertutup floating NavBar
+    final double bottomPadding = MediaQuery.of(context).padding.bottom + 100;
+
     return Scaffold(
       backgroundColor: Colors.white,
       body: SingleChildScrollView(
@@ -152,9 +130,9 @@ class _HomeScreenState extends State<HomeScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      _buildHeader(),
+                      _buildHeader(userAsync),
                       const SizedBox(height: 16),
-                      _buildAddressRow(),
+                      _buildAddressRow(userAsync),
                     ],
                   ),
                 ),
@@ -177,21 +155,21 @@ class _HomeScreenState extends State<HomeScreen> {
             const SizedBox(height: 20),
             _buildOurServicesSection(query: _searchQuery),
 
-            const SizedBox(height: 100),
+            SizedBox(height: bottomPadding),
           ],
         ),
       ),
     );
   }
 
-  Widget _buildHeader() {
+  Widget _buildHeader(AsyncValue<UserModel?> userAsync) {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
-        _buildAvatar(),
+        _buildAvatar(userAsync),
         const SizedBox(width: 12),
 
-        Expanded(child: _buildGreeting()),
+        Expanded(child: _buildGreeting(userAsync)),
 
         Container(
           width: 40,
@@ -233,8 +211,9 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _buildAvatar() {
-    if (_isFetching) {
+  Widget _buildAvatar(AsyncValue<UserModel?> userAsync) {
+    // Saat data masih dimuat, tampilkan indikator loading
+    if (userAsync.isLoading) {
       return const SizedBox(
         width: 56,
         height: 56,
@@ -252,7 +231,7 @@ class _HomeScreenState extends State<HomeScreen> {
       );
     }
 
-    final photoUrl = _userData?['profile_photo_url'] as String?;
+    final photoUrl = userAsync.valueOrNull?.profilePhotoUrl;
 
     return CircleAvatar(
       radius: 28,
@@ -266,8 +245,9 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _buildGreeting() {
-    if (_isFetching) {
+  Widget _buildGreeting(AsyncValue<UserModel?> userAsync) {
+    // Saat data masih dimuat, tampilkan skeleton placeholder
+    if (userAsync.isLoading) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -278,7 +258,8 @@ class _HomeScreenState extends State<HomeScreen> {
       );
     }
 
-    final fullName = (_userData?['full_name'] as String?)?.trim();
+    final user = userAsync.valueOrNull;
+    final fullName = user?.fullName.trim();
     final displayName =
         (fullName != null && fullName.isNotEmpty) ? fullName : 'User';
 
@@ -311,49 +292,63 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _buildAddressRow() {
+  Widget _buildAddressRow(AsyncValue<UserModel?> userAsync) {
     Widget content;
 
-    if (_isFetching) {
-      content = Row(
-        children: [
-          const Icon(Icons.location_on, color: Colors.white70, size: 16),
-          const SizedBox(width: 6),
-          _skeletonLine(width: 160, height: 10),
-          const Spacer(),
-          const Icon(Icons.keyboard_arrow_down, color: Colors.white70, size: 18),
-        ],
+    if (userAsync.isLoading) {
+      content = Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        decoration: BoxDecoration(
+          color: Colors.white.withValues(alpha: 0.15),
+          borderRadius: BorderRadius.circular(20),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.location_on_rounded, color: Colors.white70, size: 16),
+            const SizedBox(width: 8),
+            _skeletonLine(width: 140, height: 12),
+          ],
+        ),
       );
     } else {
-      final address = (_userData?['home_address'] as String?)?.trim();
+      final user = userAsync.valueOrNull;
+      final address = user?.homeAddress.trim();
       final displayAddress = (address != null && address.isNotEmpty)
           ? address
           : 'Tambahkan alamat Anda';
 
-      content = Row(
-        children: [
-          const Icon(Icons.location_on, color: Colors.white, size: 16),
-          const SizedBox(width: 6),
-          Expanded(
-            child: Text(
-              displayAddress,
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 13,
-                fontWeight: FontWeight.w500,
+      content = Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        decoration: BoxDecoration(
+          color: Colors.white.withValues(alpha: 0.15),
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: Colors.white.withValues(alpha: 0.2)),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.location_on_rounded, color: Colors.white, size: 16),
+            const SizedBox(width: 8),
+            Flexible(
+              child: Text(
+                displayAddress,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w500,
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
               ),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
             ),
-          ),
-          const SizedBox(width: 4),
-          const Icon(Icons.keyboard_arrow_down, color: Colors.white, size: 18),
-        ],
+          ],
+        ),
       );
     }
 
     return GestureDetector(
-      onTap: _isFetching ? null : _openAddressMapPicker,
+      onTap: userAsync.isLoading ? null : () => _openAddressMapPicker(userAsync.valueOrNull),
       child: content,
     );
   }

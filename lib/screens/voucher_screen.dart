@@ -3,23 +3,25 @@ import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../core/providers/repository_providers.dart';
+import '../features/voucher/providers/voucher_providers.dart';
+import '../widgets/loading_widgets.dart';
 import '../widgets/resika_page_header.dart';
 
 const Color _kBlue  = Color(0xFF5DA1D2);
 const Color _kGreen = Color(0xFF66B054);
 
-class VoucherScreen extends StatefulWidget {
+class VoucherScreen extends ConsumerStatefulWidget {
   const VoucherScreen({super.key});
 
   @override
-  State<VoucherScreen> createState() => _VoucherScreenState();
+  ConsumerState<VoucherScreen> createState() => _VoucherScreenState();
 }
 
-class _VoucherScreenState extends State<VoucherScreen> {
-  List<QueryDocumentSnapshot<Map<String, dynamic>>> _vouchers = [];
+class _VoucherScreenState extends ConsumerState<VoucherScreen> {
   int  _senderBalance = 0;
-  bool _isLoading     = true;
   bool _isRedeeming   = false;
   String? _redeemingId;
 
@@ -30,7 +32,6 @@ class _VoucherScreenState extends State<VoucherScreen> {
   void initState() {
     super.initState();
     _startBalanceStream();
-    _loadVouchers();
   }
 
   @override
@@ -63,22 +64,7 @@ class _VoucherScreenState extends State<VoucherScreen> {
   }
 
 
-  Future<void> _loadVouchers() async {
-    setState(() => _isLoading = true);
-    try {
-      final snap = await FirebaseFirestore.instance
-          .collection('vouchers')
-          .where('is_active', isEqualTo: true)
-          .orderBy('coin_cost')
-          .get();
-      if (!mounted) return;
-      setState(() => _vouchers = snap.docs);
-    } catch (e) {
-      debugPrint('VoucherScreen: voucher load error -- $e');
-    } finally {
-      if (mounted) setState(() => _isLoading = false);
-    }
-  }
+  // _loadVouchers dihapus karena digantikan oleh provider
 
 
   Future<void> _redeemVoucher(Map<String, dynamic> voucher, String voucherId) async {
@@ -97,50 +83,14 @@ class _VoucherScreenState extends State<VoucherScreen> {
       final uid = FirebaseAuth.instance.currentUser?.uid;
       if (uid == null) throw Exception('Sesi tidak valid.');
 
-      final db = FirebaseFirestore.instance;
+      final name = voucher['name'] as String? ?? 'Voucher';
 
-      await db.runTransaction((tx) async {
-        final userRef    = db.collection('users').doc(uid);
-        final voucherRef = db.collection('vouchers').doc(voucherId);
-
-        final userSnap    = await tx.get(userRef);
-        final voucherSnap = await tx.get(voucherRef);
-
-        final currentBalance = (userSnap.data()?['resicoin_balance'] as num?)?.toInt() ?? 0;
-        final stock          = (voucherSnap.data()?['stock'] as num?)?.toInt() ?? 0;
-
-        if (currentBalance < cost) throw Exception('Saldo tidak mencukupi.');
-        if (stock <= 0)            throw Exception('Stok voucher habis.');
-
-        tx.update(userRef, {
-          'resicoin_balance': currentBalance - cost,
-          'updated_at'      : FieldValue.serverTimestamp(),
-        });
-
-        tx.update(voucherRef, {
-          'stock'     : stock - 1,
-          'updated_at': FieldValue.serverTimestamp(),
-        });
-
-        final txRef = db.collection('resicoin_transactions').doc();
-        tx.set(txRef, {
-          'user_id'   : uid,
-          'type'      : 'redeem_voucher',
-          'amount'    : cost,
-          'voucher_id': voucherId,
-          'status'    : 'completed',
-          'created_at': FieldValue.serverTimestamp(),
-        });
-
-        final usedRef = db.collection('users').doc(uid).collection('used_vouchers').doc();
-        tx.set(usedRef, {
-          'voucher_id' : voucherId,
-          'voucher_name': voucher['name'],
-          'coin_cost'  : cost,
-          'redeemed_at': FieldValue.serverTimestamp(),
-          'code'       : voucher['code'] ?? '',
-        });
-      });
+      await ref.read(voucherRepositoryProvider).redeemVoucher(
+        userId: uid,
+        voucherId: voucherId,
+        coinCost: cost,
+        voucherName: name,
+      );
 
       if (!mounted) return;
       setState(() {
@@ -206,85 +156,88 @@ class _VoucherScreenState extends State<VoucherScreen> {
       shape          : const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      builder: (_) => Padding(
-        padding: const EdgeInsets.fromLTRB(24, 24, 24, 40),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width : 56, height: 56,
-              decoration: BoxDecoration(
-                gradient    : const LinearGradient(colors: [_kBlue, _kGreen]),
-                borderRadius: BorderRadius.circular(28),
-              ),
-              child: const Icon(Icons.card_giftcard, color: Colors.white, size: 30),
-            ),
-            const SizedBox(height: 20),
-            const Text(
-              'Voucher Berhasil Ditukar!',
-              style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Color(0xFF1A1A1A)),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              name,
-              style: const TextStyle(fontSize: 14, color: Color(0xFF555555)),
-            ),
-            if (code.isNotEmpty) ...[
-              const SizedBox(height: 16),
+      builder: (_) {
+        final double sheetBottom = MediaQuery.of(context).padding.bottom;
+        return Padding(
+          padding: EdgeInsets.fromLTRB(24, 24, 24, sheetBottom + 24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
               Container(
-                padding   : const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                width : 56, height: 56,
                 decoration: BoxDecoration(
-                  color       : const Color(0xFFF0F8FF),
-                  borderRadius: BorderRadius.circular(12),
-                  border      : Border.all(color: _kBlue.withValues(alpha: 0.30), width: 1.2),
+                  gradient    : const LinearGradient(colors: [_kBlue, _kGreen]),
+                  borderRadius: BorderRadius.circular(28),
                 ),
-                child: Column(
-                  children: [
-                    const Text(
-                      'Kode Voucher',
-                      style: TextStyle(fontSize: 12, color: Color(0xFF888888)),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      code,
-                      style: const TextStyle(
-                        fontSize  : 22,
-                        fontWeight: FontWeight.bold,
-                        color     : _kBlue,
-                        letterSpacing: 3,
+                child: const Icon(Icons.card_giftcard, color: Colors.white, size: 30),
+              ),
+              const SizedBox(height: 20),
+              const Text(
+                'Voucher Berhasil Ditukar!',
+                style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Color(0xFF1A1A1A)),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                name,
+                style: const TextStyle(fontSize: 14, color: Color(0xFF555555)),
+              ),
+              if (code.isNotEmpty) ...[
+                const SizedBox(height: 16),
+                Container(
+                  padding   : const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                  decoration: BoxDecoration(
+                    color       : const Color(0xFFF0F8FF),
+                    borderRadius: BorderRadius.circular(12),
+                    border      : Border.all(color: _kBlue.withValues(alpha: 0.30), width: 1.2),
+                  ),
+                  child: Column(
+                    children: [
+                      const Text(
+                        'Kode Voucher',
+                        style: TextStyle(fontSize: 12, color: Color(0xFF888888)),
                       ),
-                    ),
-                  ],
+                      const SizedBox(height: 4),
+                      Text(
+                        code,
+                        style: const TextStyle(
+                          fontSize  : 22,
+                          fontWeight: FontWeight.bold,
+                          color     : _kBlue,
+                          letterSpacing: 3,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+              const SizedBox(height: 10),
+              const Text(
+                'Kode voucher tersimpan di riwayat akun kamu.',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 12, color: Color(0xFF888888), height: 1.5),
+              ),
+              const SizedBox(height: 24),
+              SizedBox(
+                width: double.infinity,
+                height: 52,
+                child: ElevatedButton(
+                  onPressed: () {
+                    Navigator.of(context).pop();
+                     ref.invalidate(availableVouchersProvider); // refresh stok voucher
+                  },
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: _kBlue,
+                    foregroundColor: Colors.white,
+                    shape          : RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                    elevation      : 0,
+                  ),
+                  child: const Text('Selesai', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
                 ),
               ),
             ],
-            const SizedBox(height: 10),
-            const Text(
-              'Kode voucher tersimpan di riwayat akun kamu.',
-              textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 12, color: Color(0xFF888888), height: 1.5),
-            ),
-            const SizedBox(height: 24),
-            SizedBox(
-              width: double.infinity,
-              height: 52,
-              child: ElevatedButton(
-                onPressed: () {
-                  Navigator.of(context).pop();
-                   _loadVouchers(); // refresh stok voucher (saldo auto-update via stream)
-                },
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: _kBlue,
-                  foregroundColor: Colors.white,
-                  shape          : RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                  elevation      : 0,
-                ),
-                child: const Text('Selesai', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
-              ),
-            ),
-          ],
-        ),
-      ),
+          ),
+        );
+      },
     );
   }
 
@@ -304,15 +257,18 @@ class _VoucherScreenState extends State<VoucherScreen> {
               ),
             ),
 
-            if (_isLoading)
-              const Expanded(
-                child: Center(child: CircularProgressIndicator(strokeWidth: 2.5)),
-              )
-            else
-              Expanded(
-                child: RefreshIndicator(
-                  onRefresh: _loadVouchers,
-                  child    : CustomScrollView(
+            Expanded(
+              child: ref.watch(availableVouchersProvider).when(
+                loading: () => const SkeletonList(
+                  count: 4,
+                  cardType: SkeletonCardType.generic,
+                  padding: EdgeInsets.fromLTRB(24, 20, 24, 32),
+                ),
+                error: (e, _) => Center(child: Text('Gagal memuat voucher: $e')),
+                data: (vouchersData) {
+                  return RefreshIndicator(
+                    onRefresh: () async => ref.invalidate(availableVouchersProvider),
+                    child: CustomScrollView(
                     slivers: [
                       SliverToBoxAdapter(
                         child: Padding(
@@ -373,7 +329,7 @@ class _VoucherScreenState extends State<VoucherScreen> {
                         ),
                       ),
 
-                      if (_vouchers.isEmpty)
+                      if (vouchersData.isEmpty)
                         const SliverFillRemaining(
                           child: Center(
                             child: Column(
@@ -395,24 +351,25 @@ class _VoucherScreenState extends State<VoucherScreen> {
                           sliver : SliverList(
                             delegate: SliverChildBuilderDelegate(
                               (_, i) {
-                                final doc     = _vouchers[i];
-                                final voucher = doc.data();
+                                final voucher = vouchersData[i];
                                 return _VoucherCard(
-                                  voucher    : voucher,
-                                  voucherId  : doc.id,
+                                  voucher    : voucher.toMap(),
+                                  voucherId  : voucher.id,
                                   userBalance: _senderBalance,
-                                  isRedeeming: _isRedeeming && _redeemingId == doc.id,
-                                  onRedeem   : () => _redeemVoucher(voucher, doc.id),
+                                  isRedeeming: _isRedeeming && _redeemingId == voucher.id,
+                                  onRedeem   : () => _redeemVoucher(voucher.toMap(), voucher.id),
                                 );
                               },
-                              childCount: _vouchers.length,
+                              childCount: vouchersData.length,
                             ),
                           ),
                         ),
                     ],
                   ),
-                ),
-              ),
+                );
+              },
+            ),
+          ),
           ],
         ),
       ),

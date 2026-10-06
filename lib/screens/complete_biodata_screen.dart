@@ -1,8 +1,10 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:latlong2/latlong.dart';
 
 import '../widgets/gradient_continue_button.dart';
+import '../widgets/loading_widgets.dart';
 import '../widgets/resika_page_header.dart';
 import '../widgets/resika_text_field.dart';
 import 'pickup_address_map_screen.dart';
@@ -32,6 +34,7 @@ class _CompleteBiodataScreenState extends State<CompleteBiodataScreen> {
   bool _isFetching   = true;
   bool _submitted    = false;
   String? _errorMessage;
+  LatLng? _pickedLatLng;
 
   // Validasi kelengkapan formulir
   bool get _isFormValid =>
@@ -79,6 +82,11 @@ class _CompleteBiodataScreenState extends State<CompleteBiodataScreen> {
       if (data != null) {
         _phoneController.text = (data['phone_number'] as String? ?? '');
         _emailController.text = (data['email'] as String? ?? '');
+
+        if (data['location_geopoint'] is GeoPoint) {
+          final geo = data['location_geopoint'] as GeoPoint;
+          _pickedLatLng = LatLng(geo.latitude, geo.longitude);
+        }
       }
     } catch (e) {
       debugPrint('CompleteBiodataScreen: failed to fetch user data — $e');
@@ -139,12 +147,14 @@ class _CompleteBiodataScreenState extends State<CompleteBiodataScreen> {
       MaterialPageRoute(
         builder: (_) => PickupAddressMapScreen(
           initialAddress: _addressController.text,
+          initialLatLng: _pickedLatLng,
         ),
       ),
     );
     if (result != null && mounted) {
       setState(() {
         _addressController.text = result['address'] as String? ?? '';
+        _pickedLatLng           = result['latLng']  as LatLng?;
       });
     }
   }
@@ -173,6 +183,8 @@ class _CompleteBiodataScreenState extends State<CompleteBiodataScreen> {
             : null,
         'age'          : age,
         'home_address' : _addressController.text.trim(),
+        if (_pickedLatLng != null)
+          'location_geopoint': GeoPoint(_pickedLatLng!.latitude, _pickedLatLng!.longitude),
         'updated_at'   : FieldValue.serverTimestamp(),
       });
 
@@ -354,7 +366,11 @@ class _CompleteBiodataScreenState extends State<CompleteBiodataScreen> {
                             child: SizedBox(
                               width: 28,
                               height: 28,
-                              child: CircularProgressIndicator(strokeWidth: 2.5),
+                              child: InlineSpinner(
+                                size: 28,
+                                strokeWidth: 2.5,
+                                color: _kBlue,
+                              ),
                             ),
                           )
                         : GradientContinueButton(
@@ -373,29 +389,7 @@ class _CompleteBiodataScreenState extends State<CompleteBiodataScreen> {
   }
 
   Widget _buildSkeletonField(String label) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          label,
-          style: const TextStyle(
-            fontSize: 13,
-            fontWeight: FontWeight.w600,
-            color: Color(0xFF1A1A1A),
-          ),
-        ),
-        const SizedBox(height: 6),
-        Container(
-          height: 52,
-          width: double.infinity,
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: Colors.grey.shade300, width: 1.2),
-            color: Colors.grey.shade100,
-          ),
-        ),
-      ],
-    );
+    return SkeletonFormField(labelWidth: 100);
   }
 
   Widget _buildGenderField() {

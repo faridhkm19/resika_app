@@ -1,11 +1,14 @@
 import 'dart:io';
 
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../core/utils/app_enums.dart';
+import '../features/auth/providers/auth_providers.dart';
+import '../features/recycling/domain/recycling_report_model.dart';
+import '../features/recycling/providers/recycling_notifiers.dart';
 import 'recycling_pending_screen.dart';
 
 const Color _kBlue  = Color(0xFF5DA1D2);
@@ -24,15 +27,15 @@ class _KategoriDaurUlang {
   final String   keterangan;
 }
 
-class RecyclingReportScreen extends StatefulWidget {
+class RecyclingReportScreen extends ConsumerStatefulWidget {
   const RecyclingReportScreen({super.key, required this.initialPhoto});
   final XFile initialPhoto;
 
   @override
-  State<RecyclingReportScreen> createState() => _RecyclingReportScreenState();
+  ConsumerState<RecyclingReportScreen> createState() => _RecyclingReportScreenState();
 }
 
-class _RecyclingReportScreenState extends State<RecyclingReportScreen> {
+class _RecyclingReportScreenState extends ConsumerState<RecyclingReportScreen> {
   String?             _photoUrl;
   _KategoriDaurUlang? _selectedKategori;
   final TextEditingController _descController = TextEditingController();
@@ -66,7 +69,8 @@ class _RecyclingReportScreenState extends State<RecyclingReportScreen> {
 
   Future<void> _uploadFoto() async {
     try {
-      final uid       = FirebaseAuth.instance.currentUser?.uid ?? 'anonymous';
+      final user = ref.read(currentUserProvider).valueOrNull;
+      final uid = user?.id ?? 'anonymous';
       final timestamp = DateTime.now().millisecondsSinceEpoch;
       final fileName  = 'recycling_${uid}_$timestamp.jpg';
       final bytes     = await widget.initialPhoto.readAsBytes();
@@ -155,28 +159,32 @@ class _RecyclingReportScreenState extends State<RecyclingReportScreen> {
     setState(() => _isSubmitting = true);
 
     try {
-      final user = FirebaseAuth.instance.currentUser;
+      final user = ref.read(currentUserProvider).valueOrNull;
       if (user == null) throw Exception('Sesi pengguna tidak ditemukan.');
 
-      final userDoc  = await FirebaseFirestore.instance.collection('users').doc(user.uid).get();
-      final userName = userDoc.data()?['full_name'] as String? ?? '';
+      final userName = user.fullName;
 
-      final docRef = await FirebaseFirestore.instance.collection('recycling_reports').add({
-        'user_id'            : user.uid,
-        'user_name'          : userName,
-        'item_category'      : _selectedKategori!.id,
-        'photo_url'          : _photoUrl,
-        'description'        : _descController.text.trim(),
-        'verification_status': 'pending',
-        'verified_by'        : null,
-        'coin_awarded'       : 0,
-        'submitted_at'       : FieldValue.serverTimestamp(),
-        'verified_at'        : null,
-      });
+      final report = RecyclingReportModel(
+        id: '',
+        userId: user.id,
+        userName: userName,
+        itemCategory: WasteCategory.fromString(_selectedKategori!.id),
+        photoUrl: _photoUrl!,
+        description: _descController.text.trim(),
+        verificationStatus: RecyclingVerificationStatus.pending,
+        verifiedBy: null,
+        coinAwarded: 0,
+        submittedAt: DateTime.now(),
+        verifiedAt: null,
+      );
+
+      final docId = await ref
+          .read(recyclingActionsProvider.notifier)
+          .submitReport(report);
 
       if (!mounted) return;
       Navigator.of(context).pushReplacement(
-        MaterialPageRoute(builder: (_) => RecyclingPendingScreen(reportId: docRef.id)),
+        MaterialPageRoute(builder: (_) => RecyclingPendingScreen(reportId: docId)),
       );
     } catch (e) {
       debugPrint('RecyclingReportScreen: gagal kirim laporan -- $e');

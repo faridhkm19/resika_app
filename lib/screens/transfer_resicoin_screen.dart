@@ -1,7 +1,10 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../core/providers/repository_providers.dart';
+import '../features/auth/domain/user_model.dart';
+import '../features/auth/providers/auth_providers.dart';
 
 import '../widgets/gradient_continue_button.dart';
 import '../widgets/resika_page_header.dart';
@@ -11,30 +14,22 @@ import 'transfer_detail_screen.dart';
 const Color _kBlue  = Color(0xFF5DA1D2);
 const Color _kGreen = Color(0xFF66B054);
 
-class TransferResiCoinScreen extends StatefulWidget {
+class TransferResiCoinScreen extends ConsumerStatefulWidget {
   const TransferResiCoinScreen({super.key});
 
   @override
-  State<TransferResiCoinScreen> createState() => _TransferResiCoinScreenState();
+  ConsumerState<TransferResiCoinScreen> createState() => _TransferResiCoinScreenState();
 }
 
-class _TransferResiCoinScreenState extends State<TransferResiCoinScreen> {
+class _TransferResiCoinScreenState extends ConsumerState<TransferResiCoinScreen> {
   final TextEditingController _phoneController = TextEditingController();
 
-  Map<String, dynamic>? _recipientData;
-  String?               _recipientUid;
-
-  int _senderBalance = 0;
+  UserModel? _recipientData;
+  String?    _recipientUid;
 
   bool _isSearching = false;
   bool _searchDone  = false;
   String _searchError = '';
-
-  @override
-  void initState() {
-    super.initState();
-    _loadSenderBalance();
-  }
 
   @override
   void dispose() {
@@ -42,26 +37,11 @@ class _TransferResiCoinScreenState extends State<TransferResiCoinScreen> {
     super.dispose();
   }
 
-  Future<void> _loadSenderBalance() async {
-    final uid = FirebaseAuth.instance.currentUser?.uid;
-    if (uid == null) return;
-    try {
-      final doc = await FirebaseFirestore.instance.collection('users').doc(uid).get();
-      if (mounted) {
-        setState(() {
-          _senderBalance = (doc.data()?['resicoin_balance'] as num?)?.toInt() ?? 0;
-        });
-      }
-    } catch (e) {
-      debugPrint('TransferResiCoinScreen: gagal load saldo -- $e');
-    }
-  }
-
   Future<void> _searchRecipient() async {
     final phone = _phoneController.text.trim();
     if (phone.isEmpty) return;
 
-    final myUid = FirebaseAuth.instance.currentUser?.uid;
+    final myUid = ref.read(currentUserProvider).valueOrNull?.id;
 
     setState(() {
       _isSearching   = true;
@@ -72,56 +52,7 @@ class _TransferResiCoinScreenState extends State<TransferResiCoinScreen> {
     });
 
     try {
-      final digits = phone.replaceAll(RegExp(r'\D'), '');
-
-      // Buat variasi format nomor HP yang mungkin tersimpan di Firestore
-      final Set<String> variants = {phone, digits};
-      if (digits.isNotEmpty) {
-        if (digits.startsWith('62')) {
-          final national = digits.substring(2);
-          variants.add('+$digits');
-          variants.add('0$national');
-          variants.add(digits);
-        } else if (digits.startsWith('0')) {
-          final national = digits.substring(1);
-          variants.add('+62$national');
-          variants.add('62$national');
-          variants.add(digits);
-        } else {
-          variants.add('+62$digits');
-          variants.add('0$digits');
-          variants.add('62$digits');
-        }
-      }
-
-      final variantList = variants.where((s) => s.isNotEmpty).toList();
-
-      QuerySnapshot<Map<String, dynamic>> snap = await FirebaseFirestore.instance
-          .collection('users')
-          .where('phone_number', whereIn: variantList)
-          .limit(1)
-          .get();
-
-      DocumentSnapshot<Map<String, dynamic>>? foundDoc;
-      if (snap.docs.isNotEmpty) {
-        foundDoc = snap.docs.first;
-      } else if (digits.length >= 8) {
-        final allUsersSnap = await FirebaseFirestore.instance
-            .collection('users')
-            .limit(50)
-            .get();
-        for (final doc in allUsersSnap.docs) {
-          final dbPhone = doc.data()['phone_number'] as String? ?? '';
-          final dbDigits = dbPhone.replaceAll(RegExp(r'\D'), '');
-          if (dbDigits.isNotEmpty &&
-              (dbDigits == digits ||
-                  dbDigits.endsWith(digits) ||
-                  digits.endsWith(dbDigits))) {
-            foundDoc = doc;
-            break;
-          }
-        }
-      }
+      final foundDoc = await ref.read(authRepositoryProvider).searchUserByPhone(phone);
 
       if (!mounted) return;
 
@@ -146,7 +77,7 @@ class _TransferResiCoinScreenState extends State<TransferResiCoinScreen> {
       setState(() {
         _isSearching   = false;
         _searchDone    = true;
-        _recipientData = foundDoc!.data();
+        _recipientData = foundDoc;
         _recipientUid  = foundDoc.id;
       });
     } catch (e) {
@@ -165,9 +96,7 @@ class _TransferResiCoinScreenState extends State<TransferResiCoinScreen> {
     Navigator.of(context).push(
       MaterialPageRoute(
         builder: (_) => TransferDetailScreen(
-          recipientUid  : _recipientUid!,
           recipientData : _recipientData!,
-          senderBalance : _senderBalance,
         ),
       ),
     );
@@ -175,6 +104,8 @@ class _TransferResiCoinScreenState extends State<TransferResiCoinScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final senderBalance = ref.watch(currentUserProvider).valueOrNull?.resicoinBalance ?? 0;
+
     return Scaffold(
       backgroundColor: Colors.white,
       body: SafeArea(
@@ -212,7 +143,7 @@ class _TransferResiCoinScreenState extends State<TransferResiCoinScreen> {
                                 style: TextStyle(fontSize: 12, color: Colors.white70),
                               ),
                               Text(
-                                '$_senderBalance koin',
+                                '$senderBalance koin',
                                 style: const TextStyle(
                                   fontSize  : 18,
                                   fontWeight: FontWeight.bold,
@@ -309,12 +240,12 @@ class _TransferResiCoinScreenState extends State<TransferResiCoinScreen> {
 
 class _RecipientCard extends StatelessWidget {
   const _RecipientCard({required this.data});
-  final Map<String, dynamic> data;
+  final UserModel data;
 
   @override
   Widget build(BuildContext context) {
-    final name    = data['full_name'] as String? ?? 'Pengguna';
-    final phone   = data['phone_number'] as String? ?? '-';
+    final name    = data.fullName.isNotEmpty ? data.fullName : 'Pengguna';
+    final phone   = data.phoneNumber.isNotEmpty ? data.phoneNumber : '-';
     final initial = name.isNotEmpty ? name[0].toUpperCase() : 'U';
 
     return Container(

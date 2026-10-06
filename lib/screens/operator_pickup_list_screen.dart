@@ -1,18 +1,22 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../core/utils/app_enums.dart';
+import '../features/pickup/domain/pickup_request_model.dart';
+import '../features/pickup/providers/pickup_providers.dart';
+import '../widgets/loading_widgets.dart';
 import 'operator_pickup_detail_screen.dart';
 
 const Color _kBlue = Color(0xFF5DA1D2);
 
-class OperatorPickupListScreen extends StatefulWidget {
+class OperatorPickupListScreen extends ConsumerStatefulWidget {
   const OperatorPickupListScreen({super.key});
 
   @override
-  State<OperatorPickupListScreen> createState() => _OperatorPickupListScreenState();
+  ConsumerState<OperatorPickupListScreen> createState() => _OperatorPickupListScreenState();
 }
 
-class _OperatorPickupListScreenState extends State<OperatorPickupListScreen> {
+class _OperatorPickupListScreenState extends ConsumerState<OperatorPickupListScreen> {
   String _selectedFilter = 'Semua';
 
   final List<String> _filters = ['Semua', 'Menunggu', 'Berjalan', 'Selesai'];
@@ -109,87 +113,88 @@ class _OperatorPickupListScreenState extends State<OperatorPickupListScreen> {
   }
 
   Widget _buildPickupList() {
-    return StreamBuilder<QuerySnapshot>(
-      stream: FirebaseFirestore.instance
-          .collection('pickup_requests')
-          .orderBy('created_at', descending: true)
-          .snapshots(),
-      builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting) {
-          return const Center(child: CircularProgressIndicator(color: _kBlue));
-        }
+    return Consumer(builder: (context, ref, child) {
+      final AsyncValue<List<PickupRequestModel>> asyncPickups;
 
-        if (snapshot.hasError) {
-          return Center(child: Text('Terjadi kesalahan: ${snapshot.error}'));
-        }
+      if (_selectedFilter == 'Semua') {
+        asyncPickups = ref.watch(allPickupsProvider);
+      } else if (_selectedFilter == 'Menunggu') {
+        asyncPickups = ref.watch(pickupsByStatusProvider(PickupStatus.pendingAcceptance));
+      } else if (_selectedFilter == 'Berjalan') {
+        asyncPickups = ref.watch(pickupsByStatusProvider(PickupStatus.inProcess));
+      } else if (_selectedFilter == 'Selesai') {
+        // Hanya finished (tidak ada status 'success' di PickupStatus)
+        asyncPickups = ref.watch(pickupsByStatusProvider(PickupStatus.finished));
+      } else {
+        asyncPickups = const AsyncData([]);
+      }
 
-        var docs = snapshot.data?.docs ?? [];
+      if (asyncPickups.isLoading) {
+        final double bottomPad = MediaQuery.of(context).padding.bottom + 100;
+        return SingleChildScrollView(
+          physics: const NeverScrollableScrollPhysics(),
+          child: SkeletonList(
+            count: 6,
+            cardType: SkeletonCardType.operator,
+            padding: EdgeInsets.fromLTRB(24, 0, 24, bottomPad),
+          ),
+        );
+      }
 
-        if (_selectedFilter != 'Semua') {
-          docs = docs.where((doc) {
-            final data = doc.data() as Map<String, dynamic>;
-            final status = data['status'] as String? ?? '';
-            if (_selectedFilter == 'Menunggu') return status == 'pending_acceptance';
-            if (_selectedFilter == 'Berjalan') return status == 'in_process';
-            if (_selectedFilter == 'Selesai') return status == 'finished' || status == 'success';
-            return true;
-          }).toList();
-        }
+      if (asyncPickups.hasError) {
+        return Center(child: Text('Terjadi kesalahan: ${asyncPickups.error}'));
+      }
 
-        if (docs.isEmpty) {
-          return const Center(
-            child: Text(
-              'Tidak ada data penjemputan.',
-              style: TextStyle(color: Colors.black54),
-            ),
-          );
-        }
+      final docs = asyncPickups.valueOrNull ?? [];
 
-        return ListView.separated(
-          padding: const EdgeInsets.fromLTRB(24, 0, 24, 100),
-          itemCount: docs.length,
-          separatorBuilder: (context, index) => const SizedBox(height: 12),
-          itemBuilder: (context, index) {
-            final doc = docs[index];
-            final data = doc.data() as Map<String, dynamic>;
+      if (docs.isEmpty) {
+        return const Center(
+          child: Text(
+            'Tidak ada data penjemputan.',
+            style: TextStyle(color: Colors.black54),
+          ),
+        );
+      }
 
-            final userName = data['user_name'] ?? 'Warga';
-            final userPhone = data['user_phone'] ?? '-';
-            final address = data['pickup_address'] ?? '-';
-            
-            String timeSlot = data['scheduled_time_slot'] ?? '-';
-            if (timeSlot == '-' || timeSlot.isEmpty) {
-              final Timestamp? ts = data['scheduled_date'] as Timestamp?;
-              if (ts != null) {
-                final date = ts.toDate();
-                timeSlot = '${date.hour.toString().padLeft(2, '0')}:${date.minute.toString().padLeft(2, '0')}';
-              }
-            }
+      final double bottomPad = MediaQuery.of(context).padding.bottom + 100;
+      return ListView.separated(
+        padding: EdgeInsets.fromLTRB(24, 0, 24, bottomPad),
+        itemCount: docs.length,
+        separatorBuilder: (context, index) => const SizedBox(height: 12),
+        itemBuilder: (context, index) {
+          final pickup = docs[index];
 
-            final vehicleType = data['vehicle_type'] ?? '-';
-            final status = data['status'] ?? 'pending_acceptance';
+          final userName = pickup.userName.isNotEmpty ? pickup.userName : 'Warga';
+          final userPhone = pickup.userPhone.isNotEmpty ? pickup.userPhone : '-';
+          final address = pickup.pickupAddress.isNotEmpty ? pickup.pickupAddress : '-';
+          
+          final date = pickup.scheduledDate;
+          String timeSlot = '${date.hour.toString().padLeft(2, '0')}:${date.minute.toString().padLeft(2, '0')}';
 
-            Color statusColor = Colors.blue;
-            String statusText = 'Menunggu';
-            if (status == 'in_process') {
-              statusColor = Colors.orange;
-              statusText = 'Berjalan';
-            } else if (status == 'finished' || status == 'success') {
-              statusColor = Colors.green;
-              statusText = 'Selesai';
-            } else if (status == 'cancelled' || status == 'delayed') {
-              statusColor = Colors.red;
-              statusText = status == 'cancelled' ? 'Dibatalkan' : 'Tertunda';
-            }
+          final vehicleType = pickup.vehicleType.isNotEmpty ? pickup.vehicleType : '-';
+          final status = pickup.status;
 
-            return Material(
+          Color statusColor = Colors.blue;
+          String statusText = 'Menunggu';
+          if (status == PickupStatus.inProcess) {
+            statusColor = Colors.orange;
+            statusText = 'Berjalan';
+          } else if (status == PickupStatus.finished) {
+            statusColor = Colors.green;
+            statusText = 'Selesai';
+          } else if (status == PickupStatus.cancelled || status == PickupStatus.delayed) {
+            statusColor = Colors.red;
+            statusText = status == PickupStatus.cancelled ? 'Dibatalkan' : 'Tertunda';
+          }
+
+          return Material(
               color: Colors.transparent,
               child: InkWell(
                 borderRadius: BorderRadius.circular(16),
                 onTap: () {
                   Navigator.of(context).push(
                     MaterialPageRoute(
-                      builder: (_) => OperatorPickupDetailScreen(requestId: doc.id),
+                      builder: (_) => OperatorPickupDetailScreen(requestId: pickup.id),
                     ),
                   );
                 },

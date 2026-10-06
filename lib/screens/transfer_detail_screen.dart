@@ -1,49 +1,47 @@
 import 'dart:ui' as ui;
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../core/error/app_exception.dart';
+import '../core/providers/repository_providers.dart';
+import '../features/auth/domain/user_model.dart';
+import '../features/auth/providers/auth_providers.dart';
+import '../features/resicoin/providers/resicoin_notifiers.dart';
 
 import '../widgets/gradient_continue_button.dart';
+import '../widgets/loading_widgets.dart';
 import '../widgets/resika_page_header.dart';
 import '../widgets/resika_text_field.dart';
 
 const Color _kBlue  = Color(0xFF5DA1D2);
 const Color _kGreen = Color(0xFF66B054);
 
-class TransferDetailScreen extends StatefulWidget {
+class TransferDetailScreen extends ConsumerStatefulWidget {
   const TransferDetailScreen({
     super.key,
-    required this.recipientUid,
     required this.recipientData,
-    required this.senderBalance,
   });
 
-  final String recipientUid;
-  final Map<String, dynamic> recipientData;
-  final int senderBalance;
+  final UserModel recipientData;
 
   @override
-  State<TransferDetailScreen> createState() => _TransferDetailScreenState();
+  ConsumerState<TransferDetailScreen> createState() => _TransferDetailScreenState();
 }
 
-class _TransferDetailScreenState extends State<TransferDetailScreen> {
+class _TransferDetailScreenState extends ConsumerState<TransferDetailScreen> {
   final TextEditingController _amountController = TextEditingController();
   final TextEditingController _noteController   = TextEditingController();
 
-  late int _currentSenderBalance;
-  String _senderName   = 'Pengguna';
   bool _isFavorite     = false;
+  bool _favoriteChecked = false;
   bool _isTransferring = false;
   bool _submitted      = false;
 
   @override
   void initState() {
     super.initState();
-    _currentSenderBalance = widget.senderBalance;
-    _loadSenderProfile();
-    _checkIfFavorite();
   }
 
   @override
@@ -53,43 +51,14 @@ class _TransferDetailScreenState extends State<TransferDetailScreen> {
     super.dispose();
   }
 
-  Future<void> _loadSenderProfile() async {
-    final uid = FirebaseAuth.instance.currentUser?.uid;
-    if (uid == null) return;
-    try {
-      final doc = await FirebaseFirestore.instance.collection('users').doc(uid).get();
-      if (doc.exists && mounted) {
-        final data = doc.data();
-        final name = (data?['full_name'] as String?)?.isNotEmpty == true
-            ? data!['full_name'] as String
-            : (data?['username'] as String?)?.isNotEmpty == true
-                ? data!['username'] as String
-                : (FirebaseAuth.instance.currentUser?.displayName ?? 'Pengguna');
-        setState(() => _senderName = name);
-      }
-    } catch (_) {}
-  }
-
-  Future<void> _checkIfFavorite() async {
-    final uid = FirebaseAuth.instance.currentUser?.uid;
-    if (uid == null) return;
-    try {
-      final doc = await FirebaseFirestore.instance.collection('users').doc(uid).get();
-      final favs = List<String>.from(doc.data()?['favorite_contacts'] as List? ?? []);
-      if (favs.contains(widget.recipientUid) && mounted) {
-        setState(() => _isFavorite = true);
-      }
-    } catch (_) {}
-  }
-
-  bool get _isFormValid {
+  bool _isFormValid(int currentSenderBalance) {
     final amount = int.tryParse(_amountController.text.trim()) ?? 0;
-    return amount > 0 && amount <= _currentSenderBalance && !_isTransferring;
+    return amount > 0 && amount <= currentSenderBalance && !_isTransferring;
   }
 
-  Future<void> _executeTransfer() async {
+  Future<void> _executeTransfer(UserModel currentUser, int currentSenderBalance) async {
     setState(() => _submitted = true);
-    if (!_isFormValid || _isTransferring) return;
+    if (!_isFormValid(currentSenderBalance) || _isTransferring) return;
 
     final amount = int.parse(_amountController.text.trim());
     final note   = _noteController.text.trim();
@@ -99,98 +68,59 @@ class _TransferDetailScreenState extends State<TransferDetailScreen> {
 
     setState(() => _isTransferring = true);
 
-    String actualSenderName = _senderName;
+    String actualSenderName = currentUser.fullName.isNotEmpty ? currentUser.fullName : 'Pengguna';
 
     try {
-      final senderUid = FirebaseAuth.instance.currentUser?.uid;
-      if (senderUid == null) throw Exception('Sesi pengguna tidak valid.');
-
-      final db = FirebaseFirestore.instance;
-      await db.runTransaction((tx) async {
-        final senderRef    = db.collection('users').doc(senderUid);
-        final recipientRef = db.collection('users').doc(widget.recipientUid);
-
-        final senderSnap    = await tx.get(senderRef);
-        final recipientSnap = await tx.get(recipientRef);
-
-        final senderData = senderSnap.data();
-        if (senderData != null) {
-          final fullName = senderData['full_name'] as String?;
-          final userName = senderData['username'] as String?;
-          if (fullName != null && fullName.isNotEmpty) {
-            actualSenderName = fullName;
-          } else if (userName != null && userName.isNotEmpty) {
-            actualSenderName = userName;
-          }
-        }
-
-        final senderBal    = (senderData?['resicoin_balance'] as num?)?.toInt() ?? 0;
-        final recipientBal = (recipientSnap.data()?['resicoin_balance'] as num?)?.toInt() ?? 0;
-
-        if (senderBal < amount) {
-          throw Exception('Saldo tidak mencukupi.');
-        }
-
-        tx.update(senderRef, {
-          'resicoin_balance': senderBal - amount,
-          'updated_at'      : FieldValue.serverTimestamp(),
-          if (_isFavorite)
-            'favorite_contacts': FieldValue.arrayUnion([widget.recipientUid]),
+      if (_isFavorite && !currentUser.favoriteContacts.contains(widget.recipientData.id)) {
+        final newFavs = List<String>.from(currentUser.favoriteContacts)..add(widget.recipientData.id);
+        await ref.read(authRepositoryProvider).updateProfile(currentUser.id, {
+          'favorite_contacts': newFavs,
         });
+      }
 
-        tx.update(recipientRef, {
-          'resicoin_balance': recipientBal + amount,
-          'updated_at'      : FieldValue.serverTimestamp(),
-        });
-
-        final txOutRef = db.collection('resicoin_transactions').doc();
-        tx.set(txOutRef, {
-          'user_id'    : senderUid,
-          'type'       : 'transfer_out',
-          'amount'     : amount,
-          'note'       : note,
-          'ref_user_id': widget.recipientUid,
-          'status'     : 'completed',
-          'created_at' : FieldValue.serverTimestamp(),
-        });
-
-        final txInRef = db.collection('resicoin_transactions').doc();
-        tx.set(txInRef, {
-          'user_id'    : widget.recipientUid,
-          'type'       : 'transfer_in',
-          'amount'     : amount,
-          'note'       : note,
-          'ref_user_id': senderUid,
-          'status'     : 'completed',
-          'created_at' : FieldValue.serverTimestamp(),
-        });
-      });
+      await ref.read(resiCoinActionsProvider.notifier).transfer(
+        fromUserId: currentUser.id,
+        toUserId: widget.recipientData.id,
+        fromUserName: actualSenderName,
+        toUserName: widget.recipientData.fullName.isNotEmpty ? widget.recipientData.fullName : 'Pengguna',
+        amount: amount,
+      );
 
       if (!mounted) return;
       setState(() {
         _isTransferring        = false;
-        _currentSenderBalance -= amount;
-        _senderName            = actualSenderName;
       });
 
       _showInvoiceSheet(amount: amount, note: note, senderName: actualSenderName);
+    } on InsufficientBalanceException catch (e) {
+      if (!mounted) return;
+      setState(() => _isTransferring = false);
+      _showErrorSnackBar(e.message);
+    } on AppException catch (e) {
+      if (!mounted) return;
+      setState(() => _isTransferring = false);
+      _showErrorSnackBar(e.message);
     } catch (e) {
       if (!mounted) return;
       debugPrint('TransferDetailScreen: transfer error -- $e');
       setState(() => _isTransferring = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content        : Text('Transfer gagal: ${e.toString().replaceAll('Exception: ', '')}'),
-          backgroundColor: Colors.red.shade600,
-          behavior       : SnackBarBehavior.floating,
-          shape          : RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-        ),
-      );
+      _showErrorSnackBar('Transfer gagal: ${e.toString().replaceAll('Exception: ', '')}');
     }
   }
 
+  void _showErrorSnackBar(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content        : Text(message),
+        backgroundColor: Colors.red.shade600,
+        behavior       : SnackBarBehavior.floating,
+        shape          : RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+      ),
+    );
+  }
+
   Future<bool> _showConfirmDialog(int amount) async {
-    final name = widget.recipientData['full_name'] as String? ?? 'Pengguna';
+    final name = widget.recipientData.fullName.isNotEmpty ? widget.recipientData.fullName : 'Pengguna';
     return await showDialog<bool>(
           context: context,
           builder: (_) => AlertDialog(
@@ -222,8 +152,8 @@ class _TransferDetailScreenState extends State<TransferDetailScreen> {
     required String note,
     required String senderName,
   }) {
-    final recipientName  = widget.recipientData['full_name'] as String? ?? 'Pengguna';
-    final recipientPhone = widget.recipientData['phone_number'] as String? ?? '-';
+    final recipientName  = widget.recipientData.fullName.isNotEmpty ? widget.recipientData.fullName : 'Pengguna';
+    final recipientPhone = widget.recipientData.phoneNumber.isNotEmpty ? widget.recipientData.phoneNumber : '-';
 
     final GlobalKey repaintKey = GlobalKey();
 
@@ -413,6 +343,14 @@ class _TransferDetailScreenState extends State<TransferDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final currentUser = ref.watch(currentUserProvider).valueOrNull;
+    final currentSenderBalance = currentUser?.resicoinBalance ?? 0;
+
+    if (!_favoriteChecked && currentUser != null) {
+      _favoriteChecked = true;
+      _isFavorite = currentUser.favoriteContacts.contains(widget.recipientData.id);
+    }
+
     return Scaffold(
       backgroundColor: Colors.white,
       body: SafeArea(
@@ -450,7 +388,7 @@ class _TransferDetailScreenState extends State<TransferDetailScreen> {
                                 style: TextStyle(fontSize: 12, color: Colors.white70),
                               ),
                               Text(
-                                '$_currentSenderBalance koin',
+                                '$currentSenderBalance koin',
                                 style: const TextStyle(
                                   fontSize  : 18,
                                   fontWeight: FontWeight.bold,
@@ -514,11 +452,11 @@ class _TransferDetailScreenState extends State<TransferDetailScreen> {
                             style: TextStyle(fontSize: 12, color: Colors.red),
                           ),
                         );
-                      } else if ((_submitted || amountText.isNotEmpty) && amount > _currentSenderBalance && amount > 0) {
+                      } else if ((_submitted || amountText.isNotEmpty) && amount > currentSenderBalance && amount > 0) {
                         return Padding(
                           padding: const EdgeInsets.only(top: 8),
                           child: Text(
-                            'Jumlah melebihi saldo ($_currentSenderBalance koin).',
+                            'Jumlah melebihi saldo ($currentSenderBalance koin).',
                             style: const TextStyle(fontSize: 12, color: Colors.red),
                           ),
                         );
@@ -571,16 +509,16 @@ class _TransferDetailScreenState extends State<TransferDetailScreen> {
 
                     _isTransferring
                         ? const Center(
-                            child: SizedBox(
-                              width : 28,
-                              height: 28,
-                              child : CircularProgressIndicator(strokeWidth: 2.5, color: _kBlue),
+                            child: InlineSpinner(
+                              size: 28,
+                              strokeWidth: 2.5,
+                              color: _kBlue,
                             ),
                           )
                         : GradientContinueButton(
                             label    : 'Transfer Sekarang',
-                            isEnabled: true,
-                            onPressed: _executeTransfer,
+                            isEnabled: currentUser != null,
+                            onPressed: () => _executeTransfer(currentUser!, currentSenderBalance),
                           ),
                   ],
                 ),
@@ -595,12 +533,12 @@ class _TransferDetailScreenState extends State<TransferDetailScreen> {
 
 class _RecipientCard extends StatelessWidget {
   const _RecipientCard({required this.data});
-  final Map<String, dynamic> data;
+  final UserModel data;
 
   @override
   Widget build(BuildContext context) {
-    final name    = data['full_name'] as String? ?? 'Pengguna';
-    final phone   = data['phone_number'] as String? ?? '-';
+    final name    = data.fullName.isNotEmpty ? data.fullName : 'Pengguna';
+    final phone   = data.phoneNumber.isNotEmpty ? data.phoneNumber : '-';
     final initial = name.isNotEmpty ? name[0].toUpperCase() : 'U';
 
     return Container(

@@ -1,6 +1,7 @@
 import 'dart:ui' as ui;
 
-import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../features/waste_bank/providers/waste_bank_providers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:geolocator/geolocator.dart';
@@ -50,20 +51,20 @@ class _WasteBank {
   }
 }
 
-class WasteBankFullMapScreen extends StatefulWidget {
+class WasteBankFullMapScreen extends ConsumerStatefulWidget {
   const WasteBankFullMapScreen({super.key, this.focusedWasteBankId});
 
   final String? focusedWasteBankId;
 
   @override
-  State<WasteBankFullMapScreen> createState() => _WasteBankFullMapScreenState();
+  ConsumerState<WasteBankFullMapScreen> createState() => _WasteBankFullMapScreenState();
 }
 
-class _WasteBankFullMapScreenState extends State<WasteBankFullMapScreen> {
-  bool _isLoading = true;
+class _WasteBankFullMapScreenState extends ConsumerState<WasteBankFullMapScreen> {
+  bool _isLoadingLoc = true;
 
   Position? _userPosition;
-  List<_WasteBank> _banks = [];
+  bool _hasJumped = false;
 
   final MapController _mapController = MapController();
   late final PageController _pageController;
@@ -89,54 +90,12 @@ class _WasteBankFullMapScreenState extends State<WasteBankFullMapScreen> {
 
   Future<void> _init() async {
     final position = await _getLocation();
-    final banks = await _fetchWasteBanks();
 
     if (!mounted) return;
-
-    List<_WasteBank> sorted = banks;
-
-    if (position != null) {
-      sorted = banks
-          .map((b) {
-            final distanceM = Geolocator.distanceBetween(
-              position.latitude,
-              position.longitude,
-              b.lat,
-              b.lng,
-            );
-            return b.copyWith(distanceKm: distanceM / 1000.0);
-          })
-          .toList()
-        ..sort((a, b) => (a.distanceKm ?? double.infinity)
-            .compareTo(b.distanceKm ?? double.infinity));
-    }
-
-    int initialPage = 0;
-    if (widget.focusedWasteBankId != null) {
-      final idx = sorted.indexWhere((b) => b.id == widget.focusedWasteBankId);
-      if (idx != -1) initialPage = idx;
-    }
-
+    
     setState(() {
       _userPosition = position;
-      _banks = sorted;
-      _activePage = initialPage;
-      _isLoading = false;
-    });
-
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (_banks.isEmpty) return;
-
-      _pageController.jumpToPage(initialPage);
-
-      final target = _banks[initialPage];
-      final center = (target.lat != 0.0 || target.lng != 0.0)
-          ? LatLng(target.lat, target.lng)
-          : (position != null
-              ? LatLng(position.latitude, position.longitude)
-              : _defaultCenter);
-
-      _mapController.move(center, 15.0);
+      _isLoadingLoc = false;
     });
   }
 
@@ -161,30 +120,7 @@ class _WasteBankFullMapScreenState extends State<WasteBankFullMapScreen> {
     }
   }
 
-  Future<List<_WasteBank>> _fetchWasteBanks() async {
-    try {
-      final snapshot = await FirebaseFirestore.instance
-          .collection('waste_banks')
-          .where('is_active', isEqualTo: true)
-          .get();
-
-      return snapshot.docs.map((doc) {
-        final data = doc.data();
-        final geoPoint = data['location_geopoint'] as GeoPoint?;
-        return _WasteBank(
-          id: doc.id,
-          name: (data['name'] as String?) ?? 'Bank Sampah',
-          address: (data['address'] as String?) ?? '',
-          operatingHours: (data['operating_hours'] as String?) ?? '',
-          lat: geoPoint?.latitude ?? 0.0,
-          lng: geoPoint?.longitude ?? 0.0,
-        );
-      }).toList();
-    } catch (e) {
-      debugPrint('WasteBankFullMapScreen: Firestore error — $e');
-      return [];
-    }
-  }
+  // Fetch dihapus karena digantikan oleh provider
 
   void _centerOnUser() {
     if (_userPosition != null) {
@@ -195,18 +131,11 @@ class _WasteBankFullMapScreenState extends State<WasteBankFullMapScreen> {
     }
   }
 
-  void _onPageChanged(int page) {
-    setState(() => _activePage = page);
-    if (_banks.isEmpty) return;
-    final bank = _banks[page];
-    if (bank.lat != 0.0 || bank.lng != 0.0) {
-      _mapController.move(LatLng(bank.lat, bank.lng), 15.5);
-    }
-  }
+  // dihapus
 
-  LatLng get _initialMapCenter {
-    if (_banks.isNotEmpty && _activePage < _banks.length) {
-      final b = _banks[_activePage];
+  LatLng _getInitialMapCenter(List<_WasteBank> banks) {
+    if (banks.isNotEmpty && _activePage < banks.length) {
+      final b = banks[_activePage];
       if (b.lat != 0.0 || b.lng != 0.0) return LatLng(b.lat, b.lng);
     }
     if (_userPosition != null) {
@@ -217,9 +146,7 @@ class _WasteBankFullMapScreenState extends State<WasteBankFullMapScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final topPadding = MediaQuery.of(context).padding.top;
-
-    if (_isLoading) {
+    if (_isLoadingLoc) {
       return const Scaffold(
         backgroundColor: Colors.white,
         body: Center(
@@ -230,12 +157,66 @@ class _WasteBankFullMapScreenState extends State<WasteBankFullMapScreen> {
         ),
       );
     }
+    
+    final banksAsync = ref.watch(activeBanksProvider);
+    return banksAsync.when(
+      loading: () => const Scaffold(body: Center(child: CircularProgressIndicator())),
+      error: (e, _) => Scaffold(body: Center(child: Text('Error: $e'))),
+      data: (banksData) {
+        // Map dan sort banks
+        List<_WasteBank> mappedBanks = banksData.map((b) {
+          double? dist;
+          if (_userPosition != null) {
+            dist = Geolocator.distanceBetween(_userPosition!.latitude, _userPosition!.longitude, b.locationGeopoint?.latitude ?? 0.0, b.locationGeopoint?.longitude ?? 0.0) / 1000.0;
+          }
+          return _WasteBank(id: b.id, name: b.name, address: b.address, operatingHours: b.operatingHours, lat: b.locationGeopoint?.latitude ?? 0.0, lng: b.locationGeopoint?.longitude ?? 0.0, distanceKm: dist);
+        }).toList();
+
+        if (_userPosition != null) {
+          mappedBanks.sort((a, b) => (a.distanceKm ?? double.infinity).compareTo(b.distanceKm ?? double.infinity));
+        }
+
+        if (!_hasJumped && mappedBanks.isNotEmpty) {
+          int initialPage = 0;
+          if (widget.focusedWasteBankId != null) {
+            final idx = mappedBanks.indexWhere((b) => b.id == widget.focusedWasteBankId);
+            if (idx != -1) initialPage = idx;
+          }
+          
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (!mounted) return;
+            setState(() {
+              _activePage = initialPage;
+              _hasJumped = true;
+            });
+            if (_pageController.hasClients) {
+               _pageController.jumpToPage(initialPage);
+            }
+            
+            final target = mappedBanks[initialPage];
+            final center = (target.lat != 0.0 || target.lng != 0.0)
+                ? LatLng(target.lat, target.lng)
+                : (_userPosition != null
+                    ? LatLng(_userPosition!.latitude, _userPosition!.longitude)
+                    : _defaultCenter);
+
+            _mapController.move(center, 15.0);
+          });
+        }
+
+        return _buildContent(mappedBanks);
+      },
+    );
+  }
+
+  Widget _buildContent(List<_WasteBank> banks) {
+    final topPadding = MediaQuery.of(context).padding.top;
 
     return Scaffold(
       backgroundColor: Colors.black,
       body: Stack(
         children: [
-          _buildFullMap(),
+          _buildFullMap(banks),
 
           Positioned(
             top: topPadding + 8,
@@ -254,14 +235,14 @@ class _WasteBankFullMapScreenState extends State<WasteBankFullMapScreen> {
             left: 0,
             right: 0,
             bottom: 24,
-            child: _buildCardCarousel(),
+            child: _buildCardCarousel(banks),
           ),
         ],
       ),
     );
   }
 
-  Widget _buildFullMap() {
+  Widget _buildFullMap(List<_WasteBank> banks) {
     final userCenter = _userPosition != null
         ? LatLng(_userPosition!.latitude, _userPosition!.longitude)
         : null;
@@ -275,7 +256,7 @@ class _WasteBankFullMapScreenState extends State<WasteBankFullMapScreen> {
           child: _UserLocationDot(),
         ),
 
-      ..._banks.asMap().entries.map((entry) {
+      ...banks.asMap().entries.map((entry) {
         final idx = entry.key;
         final bank = entry.value;
         return Marker(
@@ -290,7 +271,7 @@ class _WasteBankFullMapScreenState extends State<WasteBankFullMapScreen> {
     return FlutterMap(
       mapController: _mapController,
       options: MapOptions(
-        initialCenter: _initialMapCenter,
+        initialCenter: _getInitialMapCenter(banks),
         initialZoom: 14.5,
         interactionOptions: const InteractionOptions(
           flags: InteractiveFlag.all,
@@ -405,19 +386,25 @@ class _WasteBankFullMapScreenState extends State<WasteBankFullMapScreen> {
     );
   }
 
-  Widget _buildCardCarousel() {
-    if (_banks.isEmpty) return const SizedBox.shrink();
+  Widget _buildCardCarousel(List<_WasteBank> banks) {
+    if (banks.isEmpty) return const SizedBox.shrink();
 
     return SizedBox(
       height: 240,
       child: PageView.builder(
         controller: _pageController,
-        itemCount: _banks.length,
-        onPageChanged: _onPageChanged,
+        itemCount: banks.length,
+        onPageChanged: (page) {
+          setState(() => _activePage = page);
+          final bank = banks[page];
+          if (bank.lat != 0.0 || bank.lng != 0.0) {
+            _mapController.move(LatLng(bank.lat, bank.lng), 15.5);
+          }
+        },
         itemBuilder: (context, index) {
           return Padding(
             padding: const EdgeInsets.symmetric(horizontal: 8),
-            child: _buildBankCard(_banks[index]),
+            child: _buildBankCard(banks[index]),
           );
         },
       ),

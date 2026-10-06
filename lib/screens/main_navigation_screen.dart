@@ -3,7 +3,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
-import '../services/tracking_simulator.dart';
+import '../features/pickup/services/tracking_simulator.dart';
 import 'activity_screen.dart';
 import 'home_screen.dart';
 import 'profile_screen.dart';
@@ -78,8 +78,9 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
         if (change.type == DocumentChangeType.modified) {
           final data = change.doc.data();
           final status = data?['verification_status'] ?? '';
-          final coins = data?['coin_awarded'] ?? 0;
-          if (status == 'approved') {
+          final coins = (data?['coin_awarded'] as num?)?.toInt() ?? 0;
+          if (status == 'approved' && coins > 0) {
+            // Hanya tampil saat coin_awarded sudah terisi (setelah earnRecyclingReward selesai)
             _showNotification('Laporan disetujui! Kamu mendapat +$coins ResiCoin 🎉');
           } else if (status == 'rejected') {
             _showNotification('Laporan daur ulang ditolak oleh operator.');

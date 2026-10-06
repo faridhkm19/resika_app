@@ -1,29 +1,32 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../core/utils/app_enums.dart';
+import '../features/auth/providers/auth_providers.dart';
+import '../features/pickup/providers/pickup_providers.dart';
+import '../features/pickup/domain/pickup_request_model.dart';
+import '../features/recycling/providers/recycling_providers.dart';
+import '../widgets/loading_widgets.dart';
 
 const Color _kBlue = Color(0xFF5DA1D2);
 const Color _kGreen = Color(0xFF66B054);
 
-class OperatorHomeScreen extends StatefulWidget {
+class OperatorHomeScreen extends ConsumerStatefulWidget {
   const OperatorHomeScreen({super.key});
 
   @override
-  State<OperatorHomeScreen> createState() => _OperatorHomeScreenState();
+  ConsumerState<OperatorHomeScreen> createState() => _OperatorHomeScreenState();
 }
 
-class _OperatorHomeScreenState extends State<OperatorHomeScreen> {
-  String? _uid;
-
+class _OperatorHomeScreenState extends ConsumerState<OperatorHomeScreen> {
   @override
   void initState() {
     super.initState();
-    _uid = FirebaseAuth.instance.currentUser?.uid;
   }
 
   @override
   Widget build(BuildContext context) {
+    final double bottomPadding = MediaQuery.of(context).padding.bottom + 100;
     return Scaffold(
       backgroundColor: Colors.white,
       body: SingleChildScrollView(
@@ -41,7 +44,7 @@ class _OperatorHomeScreenState extends State<OperatorHomeScreen> {
             const SizedBox(height: 32),
 
             _buildScheduleSection(),
-            const SizedBox(height: 100), // padding bawah untuk NavBar
+            SizedBox(height: bottomPadding), // padding bawah untuk NavBar
           ],
         ),
       ),
@@ -62,45 +65,21 @@ class _OperatorHomeScreenState extends State<OperatorHomeScreen> {
         bottom: false,
         child: Padding(
           padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
-          child: StreamBuilder<DocumentSnapshot>(
-            stream: _uid == null
-                ? const Stream<DocumentSnapshot>.empty()
-                : FirebaseFirestore.instance.collection('users').doc(_uid).snapshots(),
-            builder: (context, snapshot) {
-              String name = 'Operator';
-              String? photoUrl;
-              bool isFetching = snapshot.connectionState == ConnectionState.waiting;
+          child: Consumer(
+            builder: (context, ref, child) {
+              final userAsync = ref.watch(currentUserProvider);
+              final isFetching = userAsync.isLoading;
+              final user = userAsync.valueOrNull;
 
-              if (snapshot.hasData && snapshot.data!.exists) {
-                final data = snapshot.data!.data() as Map<String, dynamic>?;
-                if (data != null) {
-                  if (data.containsKey('full_name')) {
-                    name = data['full_name'];
-                  }
-                  if (data.containsKey('profile_photo_url')) {
-                    photoUrl = data['profile_photo_url'];
-                  }
-                }
-              }
+              String name = user?.fullName ?? 'Operator';
+              String? photoUrl = user?.profilePhotoUrl;
 
               return Row(
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
                   if (isFetching)
-                    const SizedBox(
-                      width: 56,
-                      height: 56,
-                      child: CircleAvatar(
-                        backgroundColor: Colors.white24,
-                        child: SizedBox(
-                          width: 26,
-                          height: 26,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2.5,
-                            valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
-                          ),
-                        ),
-                      ),
+                    const SkeletonBox(
+                      width: 56, height: 56, borderRadius: 28,
                     )
                   else
                     CircleAvatar(
@@ -117,26 +96,12 @@ class _OperatorHomeScreenState extends State<OperatorHomeScreen> {
 
                   Expanded(
                     child: isFetching
-                        ? Column(
+                        ? const Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Container(
-                                width: 60,
-                                height: 12,
-                                decoration: BoxDecoration(
-                                  color: Colors.white24,
-                                  borderRadius: BorderRadius.circular(6),
-                                ),
-                              ),
-                              const SizedBox(height: 5),
-                              Container(
-                                width: 140,
-                                height: 18,
-                                decoration: BoxDecoration(
-                                  color: Colors.white24,
-                                  borderRadius: BorderRadius.circular(6),
-                                ),
-                              ),
+                              SkeletonLine(width: 60, height: 12),
+                              SizedBox(height: 5),
+                              SkeletonLine(width: 140, height: 18),
                             ],
                           )
                         : Column(
@@ -223,32 +188,50 @@ class _OperatorHomeScreenState extends State<OperatorHomeScreen> {
       childAspectRatio: 1.05,
       padding: EdgeInsets.zero,
       children: [
-        _buildMetricCard(
-          title: 'Pengajuan Baru',
-          stream: FirebaseFirestore.instance.collection('pickup_requests').where('status', isEqualTo: 'pending_acceptance').snapshots(),
-          color: _kBlue,
-          icon: Icons.inbox_outlined,
-        ),
-        _buildMetricCard(
-          title: 'Sedang Berjalan',
-          stream: FirebaseFirestore.instance.collection('pickup_requests').where('status', isEqualTo: 'in_process').snapshots(),
-          color: _kBlue,
-          icon: Icons.local_shipping_outlined,
-        ),
-        _buildMetricCard(
-          title: 'Menunggu Verifikasi',
-          stream: FirebaseFirestore.instance.collection('recycling_reports').where('verification_status', isEqualTo: 'pending').snapshots(),
-          color: _kBlue,
-          icon: Icons.pending_actions_rounded,
-        ),
-        _buildTodayFinishedMetricCard(),
+        Consumer(builder: (context, ref, child) {
+          final count = ref.watch(pickupsByStatusProvider(PickupStatus.pendingAcceptance)).valueOrNull?.length ?? 0;
+          return _buildMetricCardStatic(
+            title: 'Pengajuan Baru',
+            count: count,
+            color: _kBlue,
+            icon: Icons.inbox_outlined,
+          );
+        }),
+        Consumer(builder: (context, ref, child) {
+          final count = ref.watch(pickupsByStatusProvider(PickupStatus.inProcess)).valueOrNull?.length ?? 0;
+          return _buildMetricCardStatic(
+            title: 'Sedang Berjalan',
+            count: count,
+            color: _kBlue,
+            icon: Icons.local_shipping_outlined,
+          );
+        }),
+        Consumer(builder: (context, ref, child) {
+          final count = ref.watch(pendingRecyclingReportsProvider).valueOrNull?.length ?? 0;
+          return _buildMetricCardStatic(
+            title: 'Menunggu Verifikasi',
+            count: count,
+            color: _kBlue,
+            icon: Icons.pending_actions_rounded,
+          );
+        }),
+        Consumer(builder: (context, ref, child) {
+          final todayList = ref.watch(todayPickupsProvider).valueOrNull ?? [];
+          final count = todayList.where((p) => p.status == PickupStatus.finished).length;
+          return _buildMetricCardStatic(
+            title: 'Selesai Hari Ini',
+            count: count,
+            color: _kGreen,
+            icon: Icons.task_alt_rounded,
+          );
+        }),
       ],
     );
   }
 
-  Widget _buildMetricCard({
+  Widget _buildMetricCardStatic({
     required String title,
-    required Stream<QuerySnapshot> stream,
+    required int count,
     required Color color,
     required IconData icon,
   }) {
@@ -294,136 +277,19 @@ class _OperatorHomeScreenState extends State<OperatorHomeScreen> {
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    StreamBuilder<QuerySnapshot>(
-                      stream: stream,
-                      builder: (context, snapshot) {
-                        if (snapshot.connectionState == ConnectionState.waiting) {
-                          return const SizedBox(
-                            height: 32,
-                            width: 32,
-                            child: CircularProgressIndicator(strokeWidth: 2.5),
-                          );
-                        }
-                        final count = snapshot.data?.docs.length ?? 0;
-                        return Text(
-                          count.toString(),
-                          style: const TextStyle(
-                            fontSize: 34,
-                            fontWeight: FontWeight.w800,
-                            color: Color(0xFF1A1A1A),
-                            height: 1.1,
-                          ),
-                        );
-                      },
+                    Text(
+                      count.toString(),
+                      style: const TextStyle(
+                        fontSize: 34,
+                        fontWeight: FontWeight.w800,
+                        color: Color(0xFF1A1A1A),
+                        height: 1.1,
+                      ),
                     ),
                     const SizedBox(height: 6),
                     Text(
                       title,
                       style: const TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                        color: Color(0xFF888888),
-                        height: 1.2,
-                      ),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildTodayFinishedMetricCard() {
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: [
-          BoxShadow(
-            color: _kGreen.withValues(alpha: 0.12),
-            blurRadius: 16,
-            offset: const Offset(0, 6),
-          ),
-        ],
-      ),
-      child: Stack(
-        children: [
-          Positioned(
-            right: -12,
-            bottom: -12,
-            child: Icon(
-              Icons.task_alt_rounded,
-              size: 80,
-              color: _kGreen.withValues(alpha: 0.06),
-            ),
-          ),
-          
-          Padding(
-            padding: const EdgeInsets.all(16.0),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(
-                    color: _kGreen.withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: const Icon(Icons.task_alt_rounded, color: _kGreen, size: 24),
-                ),
-                
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    StreamBuilder<QuerySnapshot>(
-                      stream: FirebaseFirestore.instance.collection('pickup_requests').where('status', isEqualTo: 'finished').snapshots(),
-                      builder: (context, snapshot) {
-                        if (snapshot.connectionState == ConnectionState.waiting) {
-                          return const SizedBox(
-                            height: 32,
-                            width: 32,
-                            child: CircularProgressIndicator(strokeWidth: 2.5),
-                          );
-                        }
-                        
-                        int count = 0;
-                        final now = DateTime.now();
-                        final todayStart = DateTime(now.year, now.month, now.day);
-                        final todayEnd = todayStart.add(const Duration(days: 1));
-
-                        if (snapshot.hasData) {
-                          for (var doc in snapshot.data!.docs) {
-                            final data = doc.data() as Map<String, dynamic>;
-                            if (data.containsKey('updated_at')) {
-                              final updatedAt = (data['updated_at'] as Timestamp).toDate();
-                              if (updatedAt.isAfter(todayStart) && updatedAt.isBefore(todayEnd)) {
-                                count++;
-                              }
-                            }
-                          }
-                        }
-
-                        return Text(
-                          count.toString(),
-                          style: const TextStyle(
-                            fontSize: 34,
-                            fontWeight: FontWeight.w800,
-                            color: Color(0xFF1A1A1A),
-                            height: 1.1,
-                          ),
-                        );
-                      },
-                    ),
-                    const SizedBox(height: 6),
-                    const Text(
-                      'Selesai Hari Ini',
-                      style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
                         color: Color(0xFF888888),
@@ -460,7 +326,6 @@ class _OperatorHomeScreenState extends State<OperatorHomeScreen> {
                 ),
               ),
               /* 
-              // TODO: implement logic
               TextButton(
                 onPressed: () {
                 },
@@ -471,28 +336,21 @@ class _OperatorHomeScreenState extends State<OperatorHomeScreen> {
           ),
         ),
         const SizedBox(height: 12),
-        StreamBuilder<QuerySnapshot>(
-          stream: FirebaseFirestore.instance.collection('pickup_requests').snapshots(),
-          builder: (context, snapshot) {
-            if (snapshot.connectionState == ConnectionState.waiting) {
-              return const Center(child: CircularProgressIndicator());
-            }
-            if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
-              return const Center(child: Text('Tidak ada jadwal hari ini.'));
+        Consumer(
+          builder: (context, ref, child) {
+            final todayAsync = ref.watch(todayPickupsProvider);
+            if (todayAsync.isLoading) {
+              return const SkeletonList(
+                count: 4,
+                cardType: SkeletonCardType.pickup,
+                padding: EdgeInsets.symmetric(horizontal: 24),
+              );
             }
 
-            final now = DateTime.now();
-            final todayStart = DateTime(now.year, now.month, now.day);
-            final todayEnd = todayStart.add(const Duration(days: 1));
-
-            final todayDocs = snapshot.data!.docs.where((doc) {
-              final data = doc.data() as Map<String, dynamic>;
-              if (data.containsKey('scheduled_date')) {
-                final date = (data['scheduled_date'] as Timestamp).toDate();
-                return date.isAfter(todayStart) && date.isBefore(todayEnd);
-              }
-              return false;
-            }).toList();
+            final rawDocs = todayAsync.valueOrNull ?? [];
+            final todayDocs = List<PickupRequestModel>.from(rawDocs);
+            // Urutkan jadwal agar yang terbaru (berdasarkan waktu pembuatan/jadwal) berada paling atas
+            todayDocs.sort((a, b) => b.createdAt.compareTo(a.createdAt));
 
             if (todayDocs.isEmpty) {
               return const Center(
@@ -510,27 +368,23 @@ class _OperatorHomeScreenState extends State<OperatorHomeScreen> {
               itemCount: todayDocs.length,
               separatorBuilder: (context, index) => const SizedBox(height: 12),
               itemBuilder: (context, index) {
-                final data = todayDocs[index].data() as Map<String, dynamic>;
+                final pickup = todayDocs[index];
                 
-                final userName = data['user_name'] ?? 'Warga';
-                final address = data['pickup_address'] ?? '';
-                String timeSlot = data['scheduled_time_slot'] ?? '';
-                if (timeSlot.isEmpty || timeSlot == '-') {
-                  final Timestamp? ts = data['scheduled_date'] as Timestamp?;
-                  if (ts != null) {
-                    final date = ts.toDate();
-                    timeSlot = '${date.hour.toString().padLeft(2, '0')}:${date.minute.toString().padLeft(2, '0')}';
-                  }
-                }
+                final userName = pickup.userName;
+                final address = pickup.pickupAddress;
                 
-                final status = data['status'] ?? 'pending_acceptance';
+                // Construct a time slot from scheduledDate if not provided explicitly
+                final date = pickup.scheduledDate;
+                String timeSlot = '${date.hour.toString().padLeft(2, '0')}:${date.minute.toString().padLeft(2, '0')}';
+                
+                final status = pickup.status;
 
                 Color statusColor = Colors.blue;
                 String statusText = 'Menunggu';
-                if (status == 'in_process') {
+                if (status == PickupStatus.inProcess) {
                   statusColor = Colors.orange;
                   statusText = 'Berjalan';
-                } else if (status == 'finished') {
+                } else if (status == PickupStatus.finished) {
                   statusColor = Colors.green;
                   statusText = 'Selesai';
                 }

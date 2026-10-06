@@ -1,18 +1,22 @@
 import 'package:cached_network_image/cached_network_image.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../features/auth/domain/user_model.dart';
+import '../features/auth/providers/auth_providers.dart';
+import '../widgets/loading_widgets.dart';
 
 const Color _kBlue = Color(0xFF5DA1D2);
 const Color _kGreen = Color(0xFF66B054);
 
-class OperatorUsersScreen extends StatefulWidget {
+class OperatorUsersScreen extends ConsumerStatefulWidget {
   const OperatorUsersScreen({super.key});
 
   @override
-  State<OperatorUsersScreen> createState() => _OperatorUsersScreenState();
+  ConsumerState<OperatorUsersScreen> createState() => _OperatorUsersScreenState();
 }
 
-class _OperatorUsersScreenState extends State<OperatorUsersScreen>
+class _OperatorUsersScreenState extends ConsumerState<OperatorUsersScreen>
     with SingleTickerProviderStateMixin {
   late final TabController _tabController;
   final TextEditingController _searchController = TextEditingController();
@@ -122,7 +126,7 @@ class _OperatorUsersScreenState extends State<OperatorUsersScreen>
 }
 
 
-class _UsersTab extends StatelessWidget {
+class _UsersTab extends ConsumerWidget {
   const _UsersTab({
     required this.role,
     required this.searchQuery,
@@ -134,43 +138,43 @@ class _UsersTab extends StatelessWidget {
   final TextEditingController searchController;
 
   @override
-  Widget build(BuildContext context) {
-    return StreamBuilder<QuerySnapshot>(
-      stream: FirebaseFirestore.instance
-          .collection('users')
-          .where('role', isEqualTo: role)
-          .snapshots(),
-      builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting) {
-          return const Center(child: CircularProgressIndicator());
-        }
+  Widget build(BuildContext context, WidgetRef ref) {
+    final asyncUsers = ref.watch(allUsersProvider);
 
-        final allDocs = snapshot.data?.docs ?? [];
+    if (asyncUsers.isLoading) {
+      final double bottomPad = MediaQuery.of(context).padding.bottom + 100;
+      return SingleChildScrollView(
+        physics: const NeverScrollableScrollPhysics(),
+        child: SkeletonList(
+          count: 8,
+          cardType: SkeletonCardType.generic,
+          padding: EdgeInsets.fromLTRB(24, 16, 24, bottomPad),
+        ),
+      );
+    }
 
-        // Urutkan lokal berdasarkan nama (hindari kebutuhan Composite Index Firestore)
-        final sortedDocs = List.of(allDocs)
-          ..sort((a, b) {
-            final aName =
-                ((a.data() as Map<String, dynamic>)['full_name'] as String? ??
-                        '')
-                    .toLowerCase();
-            final bName =
-                ((b.data() as Map<String, dynamic>)['full_name'] as String? ??
-                        '')
-                    .toLowerCase();
-            return aName.compareTo(bName);
-          });
+    if (asyncUsers.hasError) {
+      return Center(child: Text('Error: ${asyncUsers.error}'));
+    }
 
-        final filtered = searchQuery.isEmpty
-            ? sortedDocs
-            : sortedDocs.where((doc) {
-                final data = doc.data() as Map<String, dynamic>;
-                final name = ((data['full_name'] as String?) ?? '')
-                    .toLowerCase();
-                final phone = (data['phone_number'] as String?) ?? '';
-                final q = searchQuery.toLowerCase();
-                return name.contains(q) || phone.contains(q);
-              }).toList();
+    final allDocs = asyncUsers.valueOrNull ?? [];
+    final filteredByRole = allDocs.where((u) => u.role.value == role).toList();
+
+    // Urutkan lokal berdasarkan nama
+    filteredByRole.sort((a, b) {
+      final aName = a.fullName.toLowerCase();
+      final bName = b.fullName.toLowerCase();
+      return aName.compareTo(bName);
+    });
+
+    final filtered = searchQuery.isEmpty
+        ? filteredByRole
+        : filteredByRole.where((user) {
+            final name = user.fullName.toLowerCase();
+            final phone = user.phoneNumber;
+            final q = searchQuery.toLowerCase();
+            return name.contains(q) || phone.contains(q);
+          }).toList();
 
         return Column(
           children: [
@@ -242,20 +246,17 @@ class _UsersTab extends StatelessWidget {
               child: filtered.isEmpty
                   ? _buildEmptyState(allDocs.isEmpty)
                   : ListView.separated(
-                      padding: const EdgeInsets.fromLTRB(24, 8, 24, 100),
+                      padding: EdgeInsets.fromLTRB(24, 8, 24, MediaQuery.of(context).padding.bottom + 100),
                       itemCount: filtered.length,
                       separatorBuilder: (_, _) => const SizedBox(height: 10),
                       itemBuilder: (context, index) {
-                        final doc = filtered[index];
-                        final data = doc.data() as Map<String, dynamic>;
-                        return _UserCard(data: data, role: role);
+                        final user = filtered[index];
+                        return _UserCard(user: user, role: role);
                       },
                     ),
             ),
           ],
         );
-      },
-    );
   }
 
   Widget _buildEmptyState(bool noData) {
@@ -299,18 +300,18 @@ class _UsersTab extends StatelessWidget {
 
 
 class _UserCard extends StatelessWidget {
-  const _UserCard({required this.data, required this.role});
+  const _UserCard({required this.user, required this.role});
 
-  final Map<String, dynamic> data;
+  final UserModel user;
   final String role;
 
   @override
   Widget build(BuildContext context) {
-    final name = (data['full_name'] as String?) ?? 'Pengguna';
-    final phone = (data['phone_number'] as String?) ?? '-';
-    final email = (data['email'] as String?) ?? '-';
-    final photo = (data['profile_photo_url'] as String?) ?? '';
-    final isActive = (data['is_active'] as bool?) ?? true;
+    final name = user.fullName.isNotEmpty ? user.fullName : 'Pengguna';
+    final phone = user.phoneNumber.isNotEmpty ? user.phoneNumber : '-';
+    final email = user.email.isNotEmpty ? user.email : '-';
+    final photo = user.profilePhotoUrl;
+    final isActive = user.operatorStatus == 'active';
 
     return Container(
       padding: const EdgeInsets.all(14),

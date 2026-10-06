@@ -4,14 +4,19 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_map/flutter_map.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:resika_app/widgets/resika_page_header.dart';
 
-import '../services/tracking_simulator.dart';
+import '../features/pickup/providers/pickup_notifiers.dart';
+import '../features/auth/providers/auth_providers.dart';
+import '../features/resicoin/providers/resicoin_notifiers.dart';
+import '../features/pickup/services/tracking_simulator.dart';
+import '../core/utils/app_enums.dart';
 
 const Color _kBlue = Color(0xFF5DA1D2);
 
-class LiveTrackingScreen extends StatefulWidget {
+class LiveTrackingScreen extends ConsumerStatefulWidget {
   const LiveTrackingScreen({
     super.key,
     required this.requestId,
@@ -22,10 +27,10 @@ class LiveTrackingScreen extends StatefulWidget {
   final Map<String, dynamic> requestData;
 
   @override
-  State<LiveTrackingScreen> createState() => _LiveTrackingScreenState();
+  ConsumerState<LiveTrackingScreen> createState() => _LiveTrackingScreenState();
 }
 
-class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
+class _LiveTrackingScreenState extends ConsumerState<LiveTrackingScreen> {
   final MapController _mapController = MapController();
 
   LatLng? _destination;
@@ -155,7 +160,27 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
             TrackingSimulator.instance.stop(requestId: widget.requestId);
           }
 
-          // status diubah ke finished — tidak perlu diproses di sini.
+          // Berikan reward koin ke user saat status baru berubah menjadi finished
+          if (newStatus == 'finished' && oldStatus != 'finished') {
+            final uid = ref.read(currentUserProvider).valueOrNull?.id ?? '';
+            if (uid.isNotEmpty) {
+              final coinsAwarded = await ref
+                  .read(resiCoinActionsProvider.notifier)
+                  .earnPickupReward(
+                    requestId: widget.requestId,
+                    userId: uid,
+                  );
+              if (coinsAwarded > 0 && mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text('Penjemputan selesai! +$coinsAwarded ResiCoins ditambahkan.'),
+                    backgroundColor: const Color(0xFF66B054),
+                    behavior: SnackBarBehavior.floating,
+                  ),
+                );
+              }
+            }
+          }
 
           // Mulai pelacakan jika pesanan diproses
           if (newStatus == 'in_process' && oldStatus != 'in_process') {
@@ -229,8 +254,8 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
     final address = (data['pickup_address'] as String?) ?? '-';
     final rawVehicle = (data['vehicle_type'] as String?) ?? '-';
     String vehicleType = rawVehicle;
-    if (rawVehicle == 'motor_tiga_roda') vehicleType = 'Motor Roda Tiga';
-    if (rawVehicle == 'mobil_pickup') vehicleType = 'Mobil Pick Up';
+    if (rawVehicle == 'motor_roda_tiga' || rawVehicle == 'motor_tiga_roda') vehicleType = 'Motor Roda Tiga';
+    if (rawVehicle == 'mobil_pick_up' || rawVehicle == 'mobil_pickup') vehicleType = 'Mobil Pick Up';
     if (rawVehicle == 'truk_kontainer') vehicleType = 'Truk Kontainer';
 
     final paymentMethod = (data['payment_method'] as String?) ?? 'Cash';
@@ -350,7 +375,7 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
 
     IconData vehicleIcon;
     switch (vehicleType) {
-      case 'mobil_pickup':
+      case 'mobil_pick_up':
       case 'Mobil Pick Up':
         vehicleIcon = Icons.local_shipping;
         break;
@@ -358,10 +383,10 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
       case 'Truk Kontainer':
         vehicleIcon = Icons.fire_truck;
         break;
-      case 'motor_tiga_roda':
+      case 'motor_roda_tiga':
       case 'Motor Roda Tiga':
       default:
-        vehicleIcon = Icons.pedal_bike;
+        vehicleIcon = Icons.two_wheeler;
         break;
     }
 
@@ -847,8 +872,13 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
               )
             else
               ...items.map((item) {
-                final cat = (item['category'] as String?) ?? '-';
-                final size = (item['size'] as String?) ?? '';
+                final catRaw  = (item['category'] as String?) ?? '-';
+                final sizeRaw = (item['size'] as String?) ?? '';
+                // Tampilkan kategori dan ukuran dalam label Indonesia
+                final wasteSize = WasteSize.fromString(sizeRaw);
+                final wasteCategory = WasteCategory.fromString(catRaw);
+                final categoryLabel = wasteCategory.label; // Bahasa Indonesia: 'Plastik', 'Kertas', dll.
+                final sizeLabel = wasteSize.label;         // Bahasa Indonesia: 'Kecil', 'Sedang', 'Besar'
                 return Padding(
                   padding: const EdgeInsets.only(bottom: 4),
                   child: Row(
@@ -858,7 +888,7 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
                         const SizedBox(width: 8),
                       ],
                       Text(
-                        '$cat ($size)',
+                        '$categoryLabel ($sizeLabel)',
                         style: const TextStyle(
                           fontSize: 13,
                           color: Color(0xFF3A3A3A),
@@ -900,16 +930,11 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
   }
 
   Widget _buildRewardCard(List<Map<String, dynamic>> items) {
+    // Gunakan WasteSize enum sebagai sumber kebenaran tunggal untuk kalkulasi koin
     int totalRewardCoins = 0;
-    for (var item in items) {
-      final size = item['size'] as String?;
-      if (size == 'Kecil' || size == 'Ringan') {
-        totalRewardCoins += 10;
-      } else if (size == 'Sedang') {
-        totalRewardCoins += 20;
-      } else if (size == 'Besar' || size == 'Berat') {
-        totalRewardCoins += 30;
-      }
+    for (final item in items) {
+      final sizeStr = (item['size'] as String?) ?? '';
+      totalRewardCoins += WasteSize.fromString(sizeStr).coins;
     }
 
     return _buildCard(
@@ -1105,10 +1130,8 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
       try {
         TrackingSimulator.instance.stop(requestId: widget.requestId);
 
-        await FirebaseFirestore.instance
-            .collection('pickup_requests')
-            .doc(widget.requestId)
-            .update({'status': 'cancelled'});
+        await ref.read(pickupActionsProvider.notifier)
+            .cancelPickup(widget.requestId);
 
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
@@ -1117,9 +1140,9 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
         }
       } catch (e) {
         if (mounted) {
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(SnackBar(content: Text('Gagal membatalkan: $e')));
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Gagal membatalkan: $e')),
+          );
         }
       }
     }

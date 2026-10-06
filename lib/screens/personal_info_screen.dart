@@ -2,7 +2,10 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
+import 'package:latlong2/latlong.dart';
+
 import '../widgets/gradient_continue_button.dart';
+import '../widgets/loading_widgets.dart';
 import '../widgets/resika_page_header.dart';
 import '../widgets/resika_text_field.dart';
 import 'pickup_address_map_screen.dart';
@@ -32,6 +35,7 @@ class _PersonalInfoScreenState extends State<PersonalInfoScreen> {
   bool _submitted  = false;
   String? _errorMessage;
   String? _successMessage;
+  LatLng? _pickedLatLng;
 
   // Validasi masukan pengguna
   bool get _isFormValid =>
@@ -78,6 +82,11 @@ class _PersonalInfoScreenState extends State<PersonalInfoScreen> {
         _addressController.text   = (data['home_address'] as String? ?? '');
         _emailController.text     = (data['email']        as String? ?? '');
         _ageController.text       = (data['age']?.toString() ?? '');
+
+        if (data['location_geopoint'] is GeoPoint) {
+          final geo = data['location_geopoint'] as GeoPoint;
+          _pickedLatLng = LatLng(geo.latitude, geo.longitude);
+        }
 
         // Olah tanggal lahir dari database
         final rawDob = data['date_of_birth'];
@@ -151,12 +160,14 @@ class _PersonalInfoScreenState extends State<PersonalInfoScreen> {
       MaterialPageRoute(
         builder: (_) => PickupAddressMapScreen(
           initialAddress: _addressController.text,
+          initialLatLng: _pickedLatLng,
         ),
       ),
     );
     if (result != null && mounted) {
       setState(() {
         _addressController.text = result['address'] as String? ?? '';
+        _pickedLatLng           = result['latLng']  as LatLng?;
       });
     }
   }
@@ -186,6 +197,8 @@ class _PersonalInfoScreenState extends State<PersonalInfoScreen> {
             : null,
         'age'           : age,
         'home_address'  : _addressController.text.trim(),
+        if (_pickedLatLng != null)
+          'location_geopoint': GeoPoint(_pickedLatLng!.latitude, _pickedLatLng!.longitude),
         'updated_at'    : FieldValue.serverTimestamp(),
       });
 
@@ -360,13 +373,10 @@ class _PersonalInfoScreenState extends State<PersonalInfoScreen> {
 
                           _isLoading
                               ? const Center(
-                                  child: SizedBox(
-                                    width: 28,
-                                    height: 28,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2.5,
-                                      valueColor: AlwaysStoppedAnimation<Color>(_kBlue),
-                                    ),
+                                  child: InlineSpinner(
+                                    size: 28,
+                                    strokeWidth: 2.5,
+                                    color: _kBlue,
                                   ),
                                 )
                               : GradientContinueButton(
@@ -392,31 +402,9 @@ class _PersonalInfoScreenState extends State<PersonalInfoScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: List.generate(6, (i) {
-          return Padding(
-            padding: const EdgeInsets.only(bottom: 16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Container(
-                  width: 100,
-                  height: 13,
-                  decoration: BoxDecoration(
-                    color: Colors.grey.shade200,
-                    borderRadius: BorderRadius.circular(6),
-                  ),
-                ),
-                const SizedBox(height: 6),
-                Container(
-                  height: 52,
-                  width: double.infinity,
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: Colors.grey.shade200, width: 1.2),
-                    color: Colors.grey.shade100,
-                  ),
-                ),
-              ],
-            ),
+          return const Padding(
+            padding: EdgeInsets.only(bottom: 16),
+            child: SkeletonFormField(labelWidth: 100),
           );
         }),
       ),

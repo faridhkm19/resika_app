@@ -1,23 +1,27 @@
 import 'package:cached_network_image/cached_network_image.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../core/utils/app_enums.dart';
+import '../features/recycling/domain/recycling_report_model.dart';
+import '../features/recycling/providers/recycling_providers.dart';
+import '../widgets/loading_widgets.dart';
 import 'operator_recycling_detail_screen.dart';
 
 const Color _kBlue  = Color(0xFF5DA1D2);
 const Color _kGreen = Color(0xFF66B054);
 const Color _kError = Color(0xFFE57373);
 
-class OperatorRecyclingListScreen extends StatefulWidget {
+class OperatorRecyclingListScreen extends ConsumerStatefulWidget {
   const OperatorRecyclingListScreen({super.key});
 
   @override
-  State<OperatorRecyclingListScreen> createState() =>
+  ConsumerState<OperatorRecyclingListScreen> createState() =>
       _OperatorRecyclingListScreenState();
 }
 
 class _OperatorRecyclingListScreenState
-    extends State<OperatorRecyclingListScreen>
+    extends ConsumerState<OperatorRecyclingListScreen>
     with SingleTickerProviderStateMixin {
   late final TabController _tabController;
 
@@ -108,46 +112,52 @@ class _OperatorRecyclingListScreenState
 }
 
 
-class _RecyclingTab extends StatelessWidget {
+class _RecyclingTab extends ConsumerWidget {
   const _RecyclingTab({required this.statusFilter});
 
   final String statusFilter;
 
   @override
-  Widget build(BuildContext context) {
-    return StreamBuilder<QuerySnapshot>(
-      stream: FirebaseFirestore.instance
-          .collection('recycling_reports')
-          .orderBy('submitted_at', descending: true)
-          .snapshots(),
-      builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting) {
-          return const Center(child: CircularProgressIndicator());
-        }
-        if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
-          return _buildEmptyState();
-        }
+  Widget build(BuildContext context, WidgetRef ref) {
+    final asyncReports = statusFilter == 'pending'
+        ? ref.watch(pendingRecyclingReportsProvider)
+        : ref.watch(allRecyclingReportsProvider);
 
-        final allDocs = snapshot.data!.docs;
-        final filtered = allDocs.where((doc) {
-          final data = doc.data() as Map<String, dynamic>;
-          final status = (data['verification_status'] as String?) ?? 'pending';
-          if (statusFilter == 'pending') return status == 'pending';
-          return status == 'approved' || status == 'rejected';
-        }).toList();
+    if (asyncReports.isLoading) {
+      final double bottomPad = MediaQuery.of(context).padding.bottom + 100;
+      return SingleChildScrollView(
+        physics: const NeverScrollableScrollPhysics(),
+        child: SkeletonList(
+          count: 6,
+          cardType: SkeletonCardType.operator,
+          padding: EdgeInsets.fromLTRB(24, 16, 24, bottomPad),
+        ),
+      );
+    }
 
-        if (filtered.isEmpty) return _buildEmptyState();
+    if (asyncReports.hasError) {
+      return Center(child: Text('Terjadi kesalahan: ${asyncReports.error}'));
+    }
 
-        return ListView.separated(
-          padding: const EdgeInsets.fromLTRB(24, 16, 24, 100),
-          itemCount: filtered.length,
-          separatorBuilder: (_, _) => const SizedBox(height: 12),
-          itemBuilder: (context, index) {
-            final doc  = filtered[index];
-            final data = doc.data() as Map<String, dynamic>;
-            return _RecyclingCard(reportId: doc.id, data: data);
-          },
-        );
+    final reports = asyncReports.valueOrNull ?? [];
+
+    // Filter riwayat: semua yang bukan pending
+    final displayReports = statusFilter == 'pending'
+        ? reports
+        : reports.where((r) => r.verificationStatus != RecyclingVerificationStatus.pending).toList();
+
+    if (displayReports.isEmpty) {
+      return _buildEmptyState();
+    }
+
+    final double bottomPad = MediaQuery.of(context).padding.bottom + 100;
+    return ListView.separated(
+      padding: EdgeInsets.fromLTRB(24, 16, 24, bottomPad),
+      itemCount: displayReports.length,
+      separatorBuilder: (_, _) => const SizedBox(height: 12),
+      itemBuilder: (context, index) {
+        final report = displayReports[index];
+        return _RecyclingCard(report: report);
       },
     );
   }
@@ -182,37 +192,35 @@ class _RecyclingTab extends StatelessWidget {
 
 
 class _RecyclingCard extends StatelessWidget {
-  const _RecyclingCard({required this.reportId, required this.data});
+  const _RecyclingCard({required this.report});
 
-  final String reportId;
-  final Map<String, dynamic> data;
+  final RecyclingReportModel report;
 
-  String _formatDate(Timestamp? ts) {
-    if (ts == null) return '-';
+  String _formatDate(DateTime? d) {
+    if (d == null) return '-';
     const months = [
       'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun',
       'Jul', 'Agt', 'Sep', 'Okt', 'Nov', 'Des',
     ];
-    final d = ts.toDate();
     return '${d.day} ${months[d.month - 1]} ${d.year}';
   }
 
   @override
   Widget build(BuildContext context) {
-    final userName   = (data['user_name']            as String?) ?? 'Warga';
-    final category   = (data['item_category']         as String?) ?? '-';
-    final photoUrl   = (data['photo_url']             as String?) ?? '';
-    final status     = (data['verification_status']   as String?) ?? 'pending';
-    final submittedAt = data['submitted_at'] as Timestamp?;
+    final userName   = report.userName.isNotEmpty ? report.userName : 'Warga';
+    final category   = report.itemCategory.value;
+    final photoUrl   = report.photoUrl;
+    final status     = report.verificationStatus;
+    final submittedAt = report.submittedAt;
 
     Color chipColor;
     String chipLabel;
     switch (status) {
-      case 'approved':
+      case RecyclingVerificationStatus.approved:
         chipColor = _kGreen;
         chipLabel = 'Disetujui';
         break;
-      case 'rejected':
+      case RecyclingVerificationStatus.rejected:
         chipColor = _kError;
         chipLabel = 'Ditolak';
         break;
@@ -227,7 +235,7 @@ class _RecyclingCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(12),
         onTap: () => Navigator.of(context).push(
           MaterialPageRoute(
-            builder: (_) => OperatorRecyclingDetailScreen(reportId: reportId),
+            builder: (_) => OperatorRecyclingDetailScreen(reportId: report.id),
           ),
         ),
         child: Container(
@@ -255,12 +263,10 @@ class _RecyclingCard extends StatelessWidget {
                       ? CachedNetworkImage(
                           imageUrl: photoUrl,
                           fit: BoxFit.cover,
-                          placeholder: (_, _) => Container(
-                            color: Colors.grey.shade100,
-                            child: const Icon(
-                              Icons.image_outlined,
-                              color: Colors.black26,
-                            ),
+                          placeholder: (_, _) => const SkeletonBox(
+                            width: 64,
+                            height: 64,
+                            borderRadius: 10,
                           ),
                           errorWidget: (_, _, _) => Container(
                             color: Colors.grey.shade100,

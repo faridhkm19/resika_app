@@ -1,14 +1,18 @@
-import 'dart:async';
 import 'dart:typed_data';
 
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../features/auth/domain/user_model.dart';
+import '../features/auth/providers/auth_providers.dart';
+import '../features/auth/providers/auth_notifiers.dart';
+import '../widgets/loading_widgets.dart';
 import 'help_center_screen.dart';
 import 'my_vouchers_screen.dart';
+import 'onboarding_screen.dart';
 import 'personal_info_screen.dart';
 import 'recycling_screen.dart';
 
@@ -43,58 +47,16 @@ String _getPlantStage(int level) {
 const Color _kBlue  = Color(0xFF5DA1D2);
 const Color _kGreen = Color(0xFF66B054);
 
-class ProfileScreen extends StatefulWidget {
+class ProfileScreen extends ConsumerStatefulWidget {
   const ProfileScreen({super.key});
 
   @override
-  State<ProfileScreen> createState() => _ProfileScreenState();
+  ConsumerState<ProfileScreen> createState() => _ProfileScreenState();
 }
 
-class _ProfileScreenState extends State<ProfileScreen> {
-  Map<String, dynamic>? _userData;
-  bool _isFetching        = true;
-  bool _isUploadingPhoto  = false;
-
-  StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>? _userSub;
-
-  @override
-  void initState() {
-    super.initState();
-    _startUserStream();
-  }
-
-  // Pantau profil pengguna dari database
-  void _startUserStream() {
-    final uid = FirebaseAuth.instance.currentUser?.uid;
-    if (uid == null) {
-      setState(() => _isFetching = false);
-      return;
-    }
-    _userSub = FirebaseFirestore.instance
-        .collection('users')
-        .doc(uid)
-        .snapshots()
-        .listen(
-          (doc) {
-            if (mounted) {
-              setState(() {
-                _userData   = doc.data();
-                _isFetching = false;
-              });
-            }
-          },
-          onError: (e) {
-            debugPrint('ProfileScreen: user stream error — $e');
-            if (mounted) setState(() => _isFetching = false);
-          },
-        );
-  }
-
-  @override
-  void dispose() {
-    _userSub?.cancel();
-    super.dispose();
-  }
+class _ProfileScreenState extends ConsumerState<ProfileScreen> {
+  // State lokal hanya untuk status upload foto — tidak ada hubungannya dengan data user
+  bool _isUploadingPhoto = false;
 
   void _showPhotoSourceSheet() {
     showModalBottomSheet<void>(
@@ -198,7 +160,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
-  // Mengambil foto lalu upload ke Supabase Storage dan update Firestore
+  // Ambil foto dari sumber yang dipilih, upload ke Supabase, lalu simpan URL ke Firestore via profileActionsProvider
   Future<void> _pickAndUploadPhoto(ImageSource source) async {
     final XFile? file = await ImagePicker().pickImage(
       source: source,
@@ -229,13 +191,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
           .from('resika-photo')
           .getPublicUrl(fileName);
 
-      // Simpan URL foto ke Firestore users/{uid}
-      await FirebaseFirestore.instance
-          .collection('users')
-          .doc(uid)
-          .set({'profile_photo_url': publicUrl}, SetOptions(merge: true));
+      // Simpan URL foto ke Firestore via profileActionsProvider
+      await ref
+          .read(profileActionsProvider.notifier)
+          .updateProfile(uid, {'profile_photo_url': publicUrl});
 
-      // Realtime stream otomatis memperbarui tampilan — tidak perlu setState manual
+      // currentUserProvider otomatis memperbarui tampilan karena berbasis stream
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -415,6 +376,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     onPressed: () async {
                       Navigator.of(ctx).pop();
                       await FirebaseAuth.instance.signOut();
+                      if (mounted) {
+                        Navigator.of(context).pushAndRemoveUntil(
+                          MaterialPageRoute(
+                            builder: (_) => const OnboardingScreen(),
+                          ),
+                          (route) => false,
+                        );
+                      }
                     },
                     style: ElevatedButton.styleFrom(
                       backgroundColor: const Color(0xFFE53935),
@@ -444,6 +413,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // Pantau profil user secara real-time via Riverpod StreamProvider
+    final userAsync = ref.watch(currentUserProvider);
+
     return Scaffold(
       backgroundColor: const Color(0xFFF5F5F5),
       body: Column(
@@ -452,12 +424,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
           Expanded(
             child: SingleChildScrollView(
-              padding: const EdgeInsets.only(bottom: 100),
+              padding: EdgeInsets.only(
+                bottom: MediaQuery.of(context).padding.bottom + 100,
+              ),
               child: Column(
                 children: [
                   const SizedBox(height: 24),
 
-                  _buildProfilePhotoSection(),
+                  _buildProfilePhotoSection(userAsync),
 
                   const SizedBox(height: 28),
 
@@ -505,17 +479,20 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
-  Widget _buildProfilePhotoSection() {
-    final photoUrl = _userData?['profile_photo_url'] as String?;
-    final fullName = (_userData?['full_name'] as String?)?.trim();
+  Widget _buildProfilePhotoSection(AsyncValue<UserModel?> userAsync) {
+    // Ekstrak data dari provider — null jika masih loading atau error
+    final user = userAsync.valueOrNull;
+    final isLoading = userAsync.isLoading;
+
+    final photoUrl = user?.profilePhotoUrl;
+    final fullName = user?.fullName.trim();
     final displayName =
         (fullName != null && fullName.isNotEmpty) ? fullName : 'Pengguna';
 
-    // Kalkulasi Level
-    final breakdown = (_userData?['recycling_breakdown'] as Map<String, dynamic>?) ?? {};
-    final total = breakdown.values.fold<int>(
-      0, (previousValue, v) => previousValue + ((v as num?)?.toInt() ?? 0),
-    );
+    // Hitung level dari recyclingBreakdown yang tersimpan di UserModel
+    final total = user?.recyclingBreakdown.values
+            .fold<int>(0, (prev, v) => prev + v) ??
+        0;
     final level = _getLevel(total);
 
     return Column(
@@ -530,19 +507,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 border: Border.all(color: Colors.white, width: 3)
               ),
               child: ClipOval(
-                child: _isFetching
-                    ? Container(
-                        color: const Color(0xFFD0E8F5),
-                        child: const Center(
-                          child: SizedBox(
-                            width: 28,
-                            height: 28,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2.5,
-                              valueColor: AlwaysStoppedAnimation<Color>(_kBlue),
-                            ),
-                          ),
-                        ),
+                child: isLoading
+                    ? const SkeletonBox(
+                        width: 100, height: 100, borderRadius: 50,
                       )
                     : (photoUrl != null && photoUrl.isNotEmpty)
                         ? Image.network(
@@ -573,10 +540,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   child: _isUploadingPhoto
                       ? const Padding(
                           padding: EdgeInsets.all(6),
-                          child: CircularProgressIndicator(
+                          child: InlineSpinner(
+                            size: 16,
                             strokeWidth: 2,
-                            valueColor:
-                                AlwaysStoppedAnimation<Color>(Colors.white),
+                            color: Colors.white,
                           ),
                         )
                       : const Icon(Icons.edit_rounded,
@@ -589,7 +556,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
         const SizedBox(height: 14),
 
-        _isFetching
+        // Skeleton nama saat loading, teks nama saat data tersedia
+        isLoading
             ? Container(
                 width: 140,
                 height: 20,
@@ -610,7 +578,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
         const SizedBox(height: 20),
 
-        if (!_isFetching)
+        // Kartu level hanya ditampilkan setelah data tersedia
+        if (!isLoading)
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 20),
             child: GestureDetector(
@@ -812,8 +781,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
       ],
     );
   }
-
-
 }
 
 class _ProfileMenuItem {

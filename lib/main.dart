@@ -1,5 +1,6 @@
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' hide User;
 
 import 'firebase_options.dart';
@@ -20,7 +21,14 @@ void main() async {
           'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImV6bnJ2a2tmbGRlZWlwc2Rsa29oIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODM4Njc5MzMsImV4cCI6MjA5OTQ0MzkzM30.DsdhY9gExRoCK-NyXD2TstABdH1n95xFqvsp9StgjV8',
     ),
   ]);
-  runApp(const MyApp());
+
+  // Aktifkan cache offline Firestore agar data tetap bisa dibaca saat koneksi terputus
+  FirebaseFirestore.instance.settings = const Settings(
+    persistenceEnabled: true,
+    cacheSizeBytes: Settings.CACHE_SIZE_UNLIMITED,
+  );
+
+  runApp(const ProviderScope(child: MyApp()));
 }
 
 class MyApp extends StatelessWidget {
@@ -44,8 +52,17 @@ class MyApp extends StatelessWidget {
           }
           // Arahkan tampilan sesuai status login dan role pengguna (operator atau resident)
           if (snapshot.hasData && snapshot.data != null) {
-            return FutureBuilder<DocumentSnapshot>(
-              future: FirebaseFirestore.instance.collection('users').doc(snapshot.data!.uid).get(),
+            final uid = snapshot.data!.uid;
+
+            // StreamBuilder (bukan FutureBuilder) agar:
+            // 1. Re-login selalu mendapat dokumen user terbaru dari Firestore
+            // 2. ValueKey berbasis UID memastikan widget tree & semua Riverpod
+            //    StreamProvider di-rebuild fresh saat user berganti akun.
+            return StreamBuilder<DocumentSnapshot>(
+              stream: FirebaseFirestore.instance
+                  .collection('users')
+                  .doc(uid)
+                  .snapshots(),
               builder: (context, userSnapshot) {
                 if (userSnapshot.connectionState == ConnectionState.waiting) {
                   return const Scaffold(
@@ -53,19 +70,21 @@ class MyApp extends StatelessWidget {
                     body: Center(child: CircularProgressIndicator()),
                   );
                 }
-                
+
                 String role = 'resident';
                 if (userSnapshot.hasData && userSnapshot.data!.exists) {
-                  final data = userSnapshot.data!.data() as Map<String, dynamic>?;
+                  final data =
+                      userSnapshot.data!.data() as Map<String, dynamic>?;
                   if (data != null && data.containsKey('role')) {
                     role = (data['role'] as String).trim().toLowerCase();
                   }
                 }
-                
+
                 if (role == 'operator') {
-                  return const OperatorNavigationScreen();
+                  return OperatorNavigationScreen(
+                      key: ValueKey('operator_$uid'));
                 }
-                return const MainNavigationScreen();
+                return MainNavigationScreen(key: ValueKey('resident_$uid'));
               },
             );
           }

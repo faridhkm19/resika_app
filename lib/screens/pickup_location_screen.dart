@@ -1,17 +1,19 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:latlong2/latlong.dart';
 
+import '../features/auth/providers/auth_providers.dart';
+
 import '../widgets/gradient_continue_button.dart';
-import '../widgets/pickup_summary_sheet.dart';
+import '../widgets/loading_widgets.dart';
+import '../features/pickup/widgets/pickup_summary_sheet.dart';
 import '../widgets/resika_page_header.dart';
 import '../widgets/resika_text_field.dart';
 import 'pickup_address_map_screen.dart';
 
 const Color _kBlue  = Color(0xFF5DA1D2);
 
-class PickupLocationScreen extends StatefulWidget {
+class PickupLocationScreen extends ConsumerStatefulWidget {
   const PickupLocationScreen({
     super.key,
     required this.selectedWasteItems,
@@ -24,10 +26,10 @@ class PickupLocationScreen extends StatefulWidget {
   final List<String> wastePhotoUrls;
 
   @override
-  State<PickupLocationScreen> createState() => _PickupLocationScreenState();
+  ConsumerState<PickupLocationScreen> createState() => _PickupLocationScreenState();
 }
 
-class _PickupLocationScreenState extends State<PickupLocationScreen> {
+class _PickupLocationScreenState extends ConsumerState<PickupLocationScreen> {
   final TextEditingController _addressController = TextEditingController();
   final TextEditingController _phoneController   = TextEditingController();
   final TextEditingController _dateController    = TextEditingController();
@@ -80,27 +82,19 @@ class _PickupLocationScreenState extends State<PickupLocationScreen> {
 
   Future<void> _fetchUserData() async {
     try {
-      final uid = FirebaseAuth.instance.currentUser?.uid;
-      if (uid == null) return;
-
-      final doc = await FirebaseFirestore.instance
-          .collection('users')
-          .doc(uid)
-          .get();
+      final user = ref.read(currentUserProvider).valueOrNull;
+      if (user == null) return;
 
       if (!mounted) return;
 
-      final data = doc.data();
-      if (data != null) {
-        final address = data['home_address'] as String? ?? '';
-        final phone   = data['phone_number']  as String? ?? '';
+      final address = user.homeAddress;
+      final phone   = user.phoneNumber;
 
-        if (_addressController.text.isEmpty && address.isNotEmpty) {
-          _addressController.text = address;
-        }
-        if (_phoneController.text.isEmpty && phone.isNotEmpty) {
-          _phoneController.text = phone;
-        }
+      if (_addressController.text.isEmpty && address.isNotEmpty) {
+        _addressController.text = address;
+      }
+      if (_phoneController.text.isEmpty && phone.isNotEmpty) {
+        _phoneController.text = phone;
       }
     } catch (e) {
       debugPrint('PickupLocationScreen: gagal fetch user data — $e');
@@ -602,29 +596,6 @@ class _PickupLocationScreenState extends State<PickupLocationScreen> {
   }
 
   Widget _buildSkeletonField({required double height}) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Container(
-          width: 80,
-          height: 13,
-          decoration: BoxDecoration(
-            color: Colors.grey.shade200,
-            borderRadius: BorderRadius.circular(6),
-          ),
-        ),
-        const SizedBox(height: 6),
-        Container(
-          width: double.infinity,
-          height: height,
-          decoration: BoxDecoration(
-            color: Colors.grey.shade100,
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: Colors.grey.shade300, width: 1.2),
-          ),
-        ),
-      ],
-    );
+    return SkeletonFormField(labelWidth: 80);
   }
 }

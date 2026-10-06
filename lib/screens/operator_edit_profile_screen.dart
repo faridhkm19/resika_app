@@ -1,25 +1,27 @@
 import 'package:cached_network_image/cached_network_image.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../features/auth/providers/auth_notifiers.dart';
+import '../features/auth/providers/auth_providers.dart';
 import '../widgets/gradient_continue_button.dart';
+import '../widgets/loading_widgets.dart';
 import '../widgets/resika_page_header.dart';
 import '../widgets/resika_text_field.dart';
 
 const Color _kBlue  = Color(0xFF5DA1D2);
 const Color _kGreen = Color(0xFF66B054);
 
-class OperatorEditProfileScreen extends StatefulWidget {
+class OperatorEditProfileScreen extends ConsumerStatefulWidget {
   const OperatorEditProfileScreen({super.key});
 
   @override
-  State<OperatorEditProfileScreen> createState() =>
+  ConsumerState<OperatorEditProfileScreen> createState() =>
       _OperatorEditProfileScreenState();
 }
 
 class _OperatorEditProfileScreenState
-    extends State<OperatorEditProfileScreen> {
+    extends ConsumerState<OperatorEditProfileScreen> {
   final _fullNameController = TextEditingController();
   final _phoneController    = TextEditingController();
 
@@ -36,7 +38,32 @@ class _OperatorEditProfileScreenState
     super.initState();
     _fullNameController.addListener(() => setState(() {}));
     _phoneController.addListener(() => setState(() {}));
-    _fetchData();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Pre-populate form dengan data user yang sudah dimuat oleh currentUserProvider
+    if (_isFetching) {
+      final user = ref.read(currentUserProvider).valueOrNull;
+      if (user != null) {
+        _fullNameController.text = user.fullName;
+        _phoneController.text    = user.phoneNumber;
+        setState(() => _isFetching = false);
+      } else {
+        // Jika provider belum ada nilainya, pasang listener lewat addPostFrameCallback
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          final u = ref.read(currentUserProvider).valueOrNull;
+          if (mounted && u != null) {
+            _fullNameController.text = u.fullName;
+            _phoneController.text    = u.phoneNumber;
+            setState(() => _isFetching = false);
+          } else if (mounted) {
+            setState(() => _isFetching = false);
+          }
+        });
+      }
+    }
   }
 
   @override
@@ -46,37 +73,18 @@ class _OperatorEditProfileScreenState
     super.dispose();
   }
 
-  Future<void> _fetchData() async {
-    try {
-      final uid = FirebaseAuth.instance.currentUser?.uid;
-      if (uid == null) { setState(() => _isFetching = false); return; }
-
-      final doc = await FirebaseFirestore.instance
-          .collection('users')
-          .doc(uid)
-          .get();
-
-      if (!mounted) return;
-      final data = doc.data() ?? {};
-      _fullNameController.text = (data['full_name'] as String?) ?? '';
-      _phoneController.text    = (data['phone_number'] as String?) ?? '';
-    } catch (_) {}
-    if (mounted) setState(() => _isFetching = false);
-  }
-
   Future<void> _saveProfile() async {
     setState(() => _submitted = true);
     if (!_isFormValid || _isLoading) return;
     setState(() { _isLoading = true; _errorMessage = null; });
     try {
-      final uid = FirebaseAuth.instance.currentUser?.uid;
+      final uid = ref.read(currentUserProvider).valueOrNull?.id;
       if (uid == null) throw Exception('Pengguna tidak ditemukan');
 
-      await FirebaseFirestore.instance.collection('users').doc(uid).set({
-        'full_name'    : _fullNameController.text.trim(),
-        'phone_number' : _phoneController.text.trim(),
-        'updated_at'   : FieldValue.serverTimestamp(),
-      }, SetOptions(merge: true));
+      await ref.read(profileActionsProvider.notifier).updateProfile(uid, {
+        'full_name'   : _fullNameController.text.trim(),
+        'phone_number': _phoneController.text.trim(),
+      });
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -113,7 +121,26 @@ class _OperatorEditProfileScreenState
 
             Expanded(
               child: _isFetching
-                  ? const Center(child: CircularProgressIndicator())
+                  ? SingleChildScrollView(
+                      physics: const NeverScrollableScrollPhysics(),
+                      padding: const EdgeInsets.fromLTRB(24, 20, 24, 24),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          // Skeleton avatar
+                          const Center(
+                            child: SkeletonBox(
+                              width: 90, height: 90, borderRadius: 45,
+                            ),
+                          ),
+                          const SizedBox(height: 28),
+                          // Skeleton 2 form fields
+                          const SkeletonFormField(labelWidth: 100),
+                          const SizedBox(height: 16),
+                          const SkeletonFormField(labelWidth: 120),
+                        ],
+                      ),
+                    )
                   : SingleChildScrollView(
                       padding: const EdgeInsets.fromLTRB(24, 20, 24, 24),
                       child: Column(
@@ -185,7 +212,7 @@ class _OperatorEditProfileScreenState
                               borderRadius: BorderRadius.circular(12),
                             ),
                             child: Text(
-                              FirebaseAuth.instance.currentUser?.email ?? '-',
+                              ref.watch(currentUserProvider).valueOrNull?.email ?? '-',
                               style: const TextStyle(
                                 fontSize: 14,
                                 color: Colors.black45,
@@ -229,82 +256,75 @@ class _OperatorEditProfileScreenState
   }
 
   Widget _buildAvatarSection() {
-    return FutureBuilder<DocumentSnapshot>(
-      future: FirebaseFirestore.instance
-          .collection('users')
-          .doc(FirebaseAuth.instance.currentUser?.uid)
-          .get(),
-      builder: (context, snapshot) {
-        final data = snapshot.data?.data() as Map<String, dynamic>? ?? {};
-        final photoUrl = (data['profile_photo_url'] as String?) ?? '';
-        final fullName = (data['full_name'] as String?) ?? 'Operator';
+    final userAsync = ref.watch(currentUserProvider);
+    final user = userAsync.valueOrNull;
+    final photoUrl = user?.profilePhotoUrl ?? '';
+    final fullName = user?.fullName.isNotEmpty == true ? user!.fullName : 'Operator';
 
-        return Center(
-          child: Column(
-            children: [
-              Container(
-                width: 80,
-                height: 80,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  border: Border.all(
-                    color: _kBlue.withValues(alpha: 0.4),
-                    width: 3,
-                  ),
-                ),
-                child: ClipOval(
-                  child: photoUrl.isNotEmpty
-                      ? CachedNetworkImage(
-                          imageUrl: photoUrl,
-                          fit: BoxFit.cover,
-                          placeholder: (_, _) => Container(
-                            color: Colors.grey.shade100,
-                            child: const Icon(Icons.person,
-                                color: Colors.black38, size: 36),
-                          ),
-                          errorWidget: (_, _, _) => Container(
-                            color: Colors.grey.shade100,
-                            child: const Icon(Icons.person,
-                                color: Colors.black38, size: 36),
-                          ),
-                        )
-                      : Container(
-                          color: Colors.grey.shade100,
-                          child: const Icon(Icons.person,
-                              color: Colors.black38, size: 36),
-                        ),
-                ),
+    return Center(
+      child: Column(
+        children: [
+          Container(
+            width: 80,
+            height: 80,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              border: Border.all(
+                color: _kBlue.withValues(alpha: 0.4),
+                width: 3,
               ),
-              const SizedBox(height: 10),
-              Text(
-                fullName,
-                style: const TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
-                  color: Color(0xFF1A1A1A),
-                ),
-              ),
-              const SizedBox(height: 2),
-              Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-                decoration: BoxDecoration(
-                  color: _kBlue.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: const Text(
-                  'Operator',
-                  style: TextStyle(
-                    fontSize: 11,
-                    color: _kBlue,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ),
-            ],
+            ),
+            child: ClipOval(
+              child: photoUrl.isNotEmpty
+                  ? CachedNetworkImage(
+                      imageUrl: photoUrl,
+                      fit: BoxFit.cover,
+                      placeholder: (_, _) => Container(
+                        color: Colors.grey.shade100,
+                        child: const Icon(Icons.person,
+                            color: Colors.black38, size: 36),
+                      ),
+                      errorWidget: (_, _, _) => Container(
+                        color: Colors.grey.shade100,
+                        child: const Icon(Icons.person,
+                            color: Colors.black38, size: 36),
+                      ),
+                    )
+                  : Container(
+                      color: Colors.grey.shade100,
+                      child: const Icon(Icons.person,
+                          color: Colors.black38, size: 36),
+                    ),
+            ),
           ),
-        );
-      },
+          const SizedBox(height: 10),
+          Text(
+            fullName,
+            style: const TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.bold,
+              color: Color(0xFF1A1A1A),
+            ),
+          ),
+          const SizedBox(height: 2),
+          Container(
+            padding:
+                const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+            decoration: BoxDecoration(
+              color: _kBlue.withValues(alpha: 0.1),
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: const Text(
+              'Operator',
+              style: TextStyle(
+                fontSize: 11,
+                color: _kBlue,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

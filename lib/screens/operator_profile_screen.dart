@@ -1,54 +1,32 @@
 import 'package:cached_network_image/cached_network_image.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../features/auth/providers/auth_providers.dart';
+import '../features/auth/domain/user_model.dart';
+import '../widgets/loading_widgets.dart';
 import 'help_center_screen.dart';
 import 'onboarding_screen.dart';
 import 'operator_edit_profile_screen.dart';
 
-const Color _kBlue  = Color(0xFF5DA1D2);
+const Color _kBlue = Color(0xFF5DA1D2);
 const Color _kGreen = Color(0xFF66B054);
 const Color _kError = Color(0xFFE57373);
 
-class OperatorProfileScreen extends StatefulWidget {
+class OperatorProfileScreen extends ConsumerStatefulWidget {
   const OperatorProfileScreen({super.key});
 
   @override
-  State<OperatorProfileScreen> createState() => _OperatorProfileScreenState();
+  ConsumerState<OperatorProfileScreen> createState() =>
+      _OperatorProfileScreenState();
 }
 
-class _OperatorProfileScreenState extends State<OperatorProfileScreen> {
-  Map<String, dynamic>? _userData;
-  bool _isFetching = true;
-
+class _OperatorProfileScreenState extends ConsumerState<OperatorProfileScreen> {
   @override
   void initState() {
     super.initState();
-    _loadProfile();
   }
-
-  Future<void> _loadProfile() async {
-    final uid = FirebaseAuth.instance.currentUser?.uid;
-    if (uid == null) { setState(() => _isFetching = false); return; }
-    try {
-      FirebaseFirestore.instance
-          .collection('users')
-          .doc(uid)
-          .snapshots()
-          .listen((doc) {
-        if (mounted) {
-          setState(() {
-            _userData   = doc.data();
-            _isFetching = false;
-          });
-        }
-      });
-    } catch (_) {
-      if (mounted) setState(() => _isFetching = false);
-    }
-  }
-
 
   void _confirmLogout() {
     showDialog<void>(
@@ -82,7 +60,11 @@ class _OperatorProfileScreenState extends State<OperatorProfileScreen> {
             const Text(
               'Anda akan keluar dari akun operator Resika Anda.',
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 13, color: Color(0xFF888888), height: 1.5),
+              style: TextStyle(
+                fontSize: 13,
+                color: Color(0xFF888888),
+                height: 1.5,
+              ),
             ),
             const SizedBox(height: 20),
             Row(
@@ -93,13 +75,16 @@ class _OperatorProfileScreenState extends State<OperatorProfileScreen> {
                     style: OutlinedButton.styleFrom(
                       side: const BorderSide(color: Color(0xFFDDDDDD)),
                       shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(30)),
+                        borderRadius: BorderRadius.circular(30),
+                      ),
                       padding: const EdgeInsets.symmetric(vertical: 12),
                     ),
                     child: const Text(
                       'Batal',
                       style: TextStyle(
-                          color: Color(0xFF555555), fontWeight: FontWeight.w600),
+                        color: Color(0xFF555555),
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ),
                 ),
@@ -112,7 +97,8 @@ class _OperatorProfileScreenState extends State<OperatorProfileScreen> {
                       if (mounted) {
                         Navigator.of(context).pushAndRemoveUntil(
                           MaterialPageRoute(
-                              builder: (_) => const OnboardingScreen()),
+                            builder: (_) => const OnboardingScreen(),
+                          ),
                           (route) => false,
                         );
                       }
@@ -120,14 +106,17 @@ class _OperatorProfileScreenState extends State<OperatorProfileScreen> {
                     style: ElevatedButton.styleFrom(
                       backgroundColor: _kError,
                       shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(30)),
+                        borderRadius: BorderRadius.circular(30),
+                      ),
                       padding: const EdgeInsets.symmetric(vertical: 12),
                       elevation: 0,
                     ),
                     child: const Text(
                       'Keluar',
                       style: TextStyle(
-                          color: Colors.white, fontWeight: FontWeight.w600),
+                        color: Colors.white,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ),
                 ),
@@ -138,7 +127,6 @@ class _OperatorProfileScreenState extends State<OperatorProfileScreen> {
       ),
     );
   }
-
 
   void _showNotificationInfo() {
     showDialog<void>(
@@ -160,23 +148,30 @@ class _OperatorProfileScreenState extends State<OperatorProfileScreen> {
                   end: Alignment.bottomRight,
                 ),
               ),
-              child: const Icon(Icons.notifications_outlined,
-                  color: Colors.white, size: 28),
+              child: const Icon(
+                Icons.notifications_outlined,
+                color: Colors.white,
+                size: 28,
+              ),
             ),
             const SizedBox(height: 14),
             const Text(
               'Pengaturan Notifikasi',
               style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
-                  color: Color(0xFF1A1A1A)),
+                fontSize: 16,
+                fontWeight: FontWeight.bold,
+                color: Color(0xFF1A1A1A),
+              ),
             ),
             const SizedBox(height: 8),
             const Text(
               'Notifikasi otomatis dikirim saat ada permintaan\npenjemputan atau laporan daur ulang baru.',
               textAlign: TextAlign.center,
               style: TextStyle(
-                  fontSize: 13, color: Color(0xFF888888), height: 1.5),
+                fontSize: 13,
+                color: Color(0xFF888888),
+                height: 1.5,
+              ),
             ),
             const SizedBox(height: 20),
             SizedBox(
@@ -191,12 +186,15 @@ class _OperatorProfileScreenState extends State<OperatorProfileScreen> {
                   style: TextButton.styleFrom(
                     padding: const EdgeInsets.symmetric(vertical: 12),
                     shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(30)),
+                      borderRadius: BorderRadius.circular(30),
+                    ),
                   ),
                   child: const Text(
                     'Mengerti',
                     style: TextStyle(
-                        color: Colors.white, fontWeight: FontWeight.w600),
+                      color: Colors.white,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ),
               ),
@@ -207,9 +205,12 @@ class _OperatorProfileScreenState extends State<OperatorProfileScreen> {
     );
   }
 
-
   @override
   Widget build(BuildContext context) {
+    final userAsync = ref.watch(currentUserProvider);
+    final isFetching = userAsync.isLoading;
+    final user = userAsync.valueOrNull;
+
     return Scaffold(
       backgroundColor: const Color(0xFFF5F5F5),
       body: Column(
@@ -217,11 +218,13 @@ class _OperatorProfileScreenState extends State<OperatorProfileScreen> {
           _buildHeader(),
           Expanded(
             child: SingleChildScrollView(
-              padding: const EdgeInsets.only(bottom: 100),
+              padding: EdgeInsets.only(
+                bottom: MediaQuery.of(context).padding.bottom + 100,
+              ),
               child: Column(
                 children: [
                   const SizedBox(height: 24),
-                  _buildProfilePhotoSection(),
+                  _buildProfilePhotoSection(user, isFetching),
                   const SizedBox(height: 28),
                   _buildMenuSection(),
                 ],
@@ -232,7 +235,6 @@ class _OperatorProfileScreenState extends State<OperatorProfileScreen> {
       ),
     );
   }
-
 
   Widget _buildHeader() {
     return Container(
@@ -268,12 +270,12 @@ class _OperatorProfileScreenState extends State<OperatorProfileScreen> {
     );
   }
 
-  Widget _buildProfilePhotoSection() {
-    final photoUrl = (_userData?['profile_photo_url'] as String?) ?? '';
-    final fullName = ((_userData?['full_name'] as String?)?.trim().isEmpty ?? true)
-        ? 'Operator'
-        : (_userData!['full_name'] as String).trim();
-    final email = FirebaseAuth.instance.currentUser?.email ?? '-';
+  Widget _buildProfilePhotoSection(UserModel? user, bool isFetching) {
+    final photoUrl = user?.profilePhotoUrl ?? '';
+    final fullName = user?.fullName.isNotEmpty == true
+        ? user!.fullName
+        : 'Operator';
+    final email = user?.email.isNotEmpty == true ? user!.email : '-';
 
     return Column(
       children: [
@@ -285,53 +287,33 @@ class _OperatorProfileScreenState extends State<OperatorProfileScreen> {
             border: Border.all(color: Colors.white, width: 3),
           ),
           child: ClipOval(
-            child: _isFetching
-                ? Container(
-                    color: const Color(0xFFD0E8F5),
-                    child: const Center(
-                      child: SizedBox(
-                        width: 28,
-                        height: 28,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2.5,
-                          valueColor: AlwaysStoppedAnimation<Color>(_kBlue),
-                        ),
-                      ),
-                    ),
+            child: isFetching
+                ? const SkeletonBox(
+                    width: 100, height: 100, borderRadius: 50,
                   )
                 : (photoUrl.isNotEmpty)
-                    ? CachedNetworkImage(
-                        imageUrl: photoUrl,
-                        fit: BoxFit.cover,
-                        placeholder: (_, _) => Container(
-                          color: const Color(0xFFD0E8F5),
-                          child: const Icon(Icons.person,
-                              color: _kBlue, size: 52),
-                        ),
-                        errorWidget: (_, _, _) => Container(
-                          color: const Color(0xFFD0E8F5),
-                          child: const Icon(Icons.person,
-                              color: _kBlue, size: 52),
-                        ),
-                      )
-                    : Container(
-                        color: const Color(0xFFD0E8F5),
-                        child: const Icon(Icons.person,
-                            color: _kBlue, size: 52),
-                      ),
+                ? CachedNetworkImage(
+                    imageUrl: photoUrl,
+                    fit: BoxFit.cover,
+                    placeholder: (_, _) => Container(
+                      color: const Color(0xFFD0E8F5),
+                      child: const Icon(Icons.person, color: _kBlue, size: 52),
+                    ),
+                    errorWidget: (_, _, _) => Container(
+                      color: const Color(0xFFD0E8F5),
+                      child: const Icon(Icons.person, color: _kBlue, size: 52),
+                    ),
+                  )
+                : Container(
+                    color: const Color(0xFFD0E8F5),
+                    child: const Icon(Icons.person, color: _kBlue, size: 52),
+                  ),
           ),
         ),
         const SizedBox(height: 14),
 
-        _isFetching
-            ? Container(
-                width: 140,
-                height: 20,
-                decoration: BoxDecoration(
-                  color: const Color(0xFFDDDDDD),
-                  borderRadius: BorderRadius.circular(6),
-                ),
-              )
+        isFetching
+            ? const SkeletonLine(width: 140, height: 20)
             : Text(
                 fullName,
                 style: const TextStyle(
@@ -344,22 +326,14 @@ class _OperatorProfileScreenState extends State<OperatorProfileScreen> {
               ),
         const SizedBox(height: 4),
 
-        _isFetching
-            ? Container(
-                width: 100,
-                height: 14,
-                margin: const EdgeInsets.only(top: 4),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFEEEEEE),
-                  borderRadius: BorderRadius.circular(6),
-                ),
+        isFetching
+            ? const Padding(
+                padding: EdgeInsets.only(top: 4),
+                child: SkeletonLine(width: 100, height: 14),
               )
             : Text(
                 email,
-                style: const TextStyle(
-                  fontSize: 13,
-                  color: Color(0xFF888888),
-                ),
+                style: const TextStyle(fontSize: 13, color: Color(0xFF888888)),
                 textAlign: TextAlign.center,
               ),
         const SizedBox(height: 14),
@@ -385,7 +359,6 @@ class _OperatorProfileScreenState extends State<OperatorProfileScreen> {
     );
   }
 
-
   Widget _buildMenuSection() {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -409,7 +382,8 @@ class _OperatorProfileScreenState extends State<OperatorProfileScreen> {
               subtitle: 'Ubah nama dan nomor HP',
               onTap: () => Navigator.of(context).push(
                 MaterialPageRoute(
-                    builder: (_) => const OperatorEditProfileScreen()),
+                  builder: (_) => const OperatorEditProfileScreen(),
+                ),
               ),
               isLast: false,
             ),
@@ -455,10 +429,12 @@ class _OperatorProfileScreenState extends State<OperatorProfileScreen> {
     bool isLast = false,
   }) {
     final iconColor = isDestructive ? const Color(0xFFE53935) : _kBlue;
-    final iconBgColor =
-        isDestructive ? const Color(0xFFFFEDED) : const Color(0xFFEEF6FF);
-    final textColor =
-        isDestructive ? const Color(0xFFE53935) : const Color(0xFF1A1A1A);
+    final iconBgColor = isDestructive
+        ? const Color(0xFFFFEDED)
+        : const Color(0xFFEEF6FF);
+    final textColor = isDestructive
+        ? const Color(0xFFE53935)
+        : const Color(0xFF1A1A1A);
 
     return Column(
       children: [
@@ -502,16 +478,21 @@ class _OperatorProfileScreenState extends State<OperatorProfileScreen> {
                         Text(
                           subtitle,
                           style: const TextStyle(
-                              fontSize: 12, color: Color(0xFF888888)),
+                            fontSize: 12,
+                            color: Color(0xFF888888),
+                          ),
                         ),
-                      ]
+                      ],
                     ],
                   ),
                 ),
 
                 if (!isDestructive)
-                  const Icon(Icons.chevron_right_rounded,
-                      color: Color(0xFFBBBBBB), size: 22),
+                  const Icon(
+                    Icons.chevron_right_rounded,
+                    color: Color(0xFFBBBBBB),
+                    size: 22,
+                  ),
               ],
             ),
           ),

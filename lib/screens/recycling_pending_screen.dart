@@ -1,62 +1,53 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../services/recycling_reward_service.dart';
+import '../features/recycling/providers/recycling_providers.dart';
+
 import '../widgets/gradient_continue_button.dart';
+import '../widgets/loading_widgets.dart';
 import '../widgets/resika_page_header.dart';
 import 'main_navigation_screen.dart';
 
 const Color _kBlue  = Color(0xFF5DA1D2);
 const Color _kGreen = Color(0xFF66B054);
 
-class RecyclingPendingScreen extends StatefulWidget {
+class RecyclingPendingScreen extends ConsumerStatefulWidget {
   const RecyclingPendingScreen({super.key, required this.reportId});
 
   final String reportId;
 
   @override
-  State<RecyclingPendingScreen> createState() => _RecyclingPendingScreenState();
+  ConsumerState<RecyclingPendingScreen> createState() => _RecyclingPendingScreenState();
 }
 
-class _RecyclingPendingScreenState extends State<RecyclingPendingScreen> {
-  bool _rewardProcessed = false;
+class _RecyclingPendingScreenState extends ConsumerState<RecyclingPendingScreen> {
+
 
   @override
   Widget build(BuildContext context) {
+    final reportsAsync = ref.watch(userRecyclingReportsProvider);
+
     return PopScope(
       canPop: true,
       child: Scaffold(
         backgroundColor: Colors.white,
-        body: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
-          stream: FirebaseFirestore.instance
-              .collection('recycling_reports')
-              .doc(widget.reportId)
-              .snapshots(),
-          builder: (context, snapshot) {
-            final data = snapshot.hasData && snapshot.data!.exists
-                ? snapshot.data!.data()
-                : null;
+        body: reportsAsync.when(
+          loading: () => const SafeArea(
+            child: Center(child: FullScreenLoader()),
+          ),
+          error: (e, _) => Center(
+            child: Text('Error: $e', style: const TextStyle(color: Color(0xFF888888))),
+          ),
+          data: (reports) {
+            final report = reports.where((r) => r.id == widget.reportId).firstOrNull;
 
-            final status      = data?['verification_status'] as String? ?? 'pending';
-            final coinAwarded = (data?['coin_awarded']       as num?)?.toInt() ?? 0;
-            final userId      = data?['user_id']             as String? ?? '';
-            final category    = data?['item_category']       as String? ?? '';
+            final status      = report?.verificationStatus.value ?? 'pending';
+            final coinAwarded = report?.coinAwarded ?? 0;
 
             final isPending  = status == 'pending';
             final isApproved = status == 'approved';
 
-            // Proses pemberian koin saat disetujui
-            if (isApproved && coinAwarded == 0 && !_rewardProcessed) {
-              _rewardProcessed = true;
-              WidgetsBinding.instance.addPostFrameCallback((_) {
-                if (!mounted) return;
-                RecyclingRewardService.processApproval(
-                  reportId : widget.reportId,
-                  userId   : userId,
-                  category : category,
-                );
-              });
-            }
+
 
             final judulHeader = 'Daur Ulang';
 

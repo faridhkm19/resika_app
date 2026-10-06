@@ -1,9 +1,10 @@
-import 'dart:async';
-
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../core/error/app_exception.dart';
+import '../features/auth/providers/auth_providers.dart';
+import '../features/resicoin/providers/resicoin_providers.dart';
+import '../widgets/loading_widgets.dart';
 import '../widgets/resika_page_header.dart';
 import 'transfer_resicoin_screen.dart';
 import 'voucher_screen.dart';
@@ -11,133 +12,43 @@ import 'voucher_screen.dart';
 const Color _kBlue  = Color(0xFF5DA1D2);
 const Color _kGreen = Color(0xFF66B054);
 
-class ResiCoinScreen extends StatefulWidget {
+class ResiCoinScreen extends ConsumerWidget {
   const ResiCoinScreen({super.key});
-
-  @override
-  State<ResiCoinScreen> createState() => _ResiCoinScreenState();
-}
-
-class _ResiCoinScreenState extends State<ResiCoinScreen> {
-  Map<String, dynamic>? _userData;
-  List<Map<String, dynamic>> _transactions = [];
-  bool _isFetchingUser    = true;
-  bool _isFetchingHistory = true;
-
-  StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>? _userSub;
-  StreamSubscription<QuerySnapshot<Map<String, dynamic>>>?    _txSub;
-
-  @override
-  void initState() {
-    super.initState();
-    _startUserStream();
-    _startTxStream();
-  }
-
-  @override
-  void dispose() {
-    _userSub?.cancel();
-    _txSub?.cancel();
-    super.dispose();
-  }
-
-  void _startUserStream() {
-    final uid = FirebaseAuth.instance.currentUser?.uid;
-    if (uid == null) {
-      setState(() => _isFetchingUser = false);
-      return;
-    }
-    _userSub = FirebaseFirestore.instance
-        .collection('users')
-        .doc(uid)
-        .snapshots()
-        .listen(
-          (doc) {
-            if (mounted) {
-              setState(() {
-                _userData       = doc.data();
-                _isFetchingUser = false;
-              });
-            }
-          },
-          onError: (e) {
-            debugPrint('ResiCoinScreen: user stream error -- $e');
-            if (mounted) setState(() => _isFetchingUser = false);
-          },
-        );
-  }
-
-  void _startTxStream() {
-    final uid = FirebaseAuth.instance.currentUser?.uid;
-    if (uid == null) {
-      setState(() => _isFetchingHistory = false);
-      return;
-    }
-
-    _txSub = FirebaseFirestore.instance
-        .collection('resicoin_transactions')
-        .where('user_id', isEqualTo: uid)
-        .limit(50)
-        .snapshots()
-        .listen(
-          (snap) {
-            if (mounted) {
-              final docs = snap.docs.map((d) => d.data()).toList()
-                ..sort((a, b) {
-                  final aTs = a['created_at'] as Timestamp?;
-                  final bTs = b['created_at'] as Timestamp?;
-                  if (aTs == null && bTs == null) return 0;
-                  if (aTs == null) return 1;   // null ke bawah
-                  if (bTs == null) return -1;
-                  return bTs.compareTo(aTs);   // terbaru di atas
-                });
-              setState(() {
-                _transactions      = docs;
-                _isFetchingHistory = false;
-              });
-            }
-          },
-          onError: (e) {
-            debugPrint('ResiCoinScreen: tx stream error -- $e');
-            if (mounted) setState(() => _isFetchingHistory = false);
-          },
-        );
-  }
-
-  int get _balance =>
-      (_userData?['resicoin_balance'] as num?)?.toInt() ?? 0;
 
   ({String label, IconData icon, bool isCredit}) _txMeta(String type) {
     switch (type) {
       case 'earn_recycling':
-        return (label: 'Daur Ulang',     icon: Icons.recycling,              isCredit: true);
+        return (label: 'Daur Ulang',              icon: Icons.recycling,              isCredit: true);
       case 'transfer_in':
-        return (label: 'Transfer Masuk',         icon: Icons.move_to_inbox,          isCredit: true);
+        return (label: 'Transfer Masuk',          icon: Icons.move_to_inbox,          isCredit: true);
       case 'earn_pickup':
-        return (label: 'Penjemputan',     icon: Icons.local_shipping_rounded, isCredit: true);
+        return (label: 'Penjemputan',             icon: Icons.local_shipping_rounded, isCredit: true);
       case 'spend_pickup':
-        return (label: 'Pembayaran Penjemputan', icon: Icons.shopping_bag_rounded,   isCredit: false);
+        return (label: 'Pembayaran Penjemputan',  icon: Icons.shopping_bag_rounded,   isCredit: false);
       case 'redeem_voucher':
-        return (label: 'Tukar Voucher',          icon: Icons.card_giftcard,          isCredit: false);
+        return (label: 'Tukar Voucher',           icon: Icons.card_giftcard,          isCredit: false);
       case 'transfer_out':
-        return (label: 'Transfer Keluar',        icon: Icons.send,                   isCredit: false);
+        return (label: 'Transfer Keluar',         icon: Icons.send,                   isCredit: false);
       default:
         return (label: type, icon: Icons.toll_rounded, isCredit: true);
     }
   }
 
-  String _formatDate(dynamic ts) {
-    if (ts == null) return '';
-    if (ts is Timestamp) {
-      final dt     = ts.toDate();
-      final months = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
-      return '${dt.day} ${months[dt.month - 1]} ${dt.year}';
-    }
-    return '';
+  String _formatDate(DateTime dt) {
+    const months = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
+    return '${dt.day} ${months[dt.month - 1]} ${dt.year}';
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    // Ambil saldo dari stream profil user yang sama dengan HomeScreen dan ProfileScreen
+    final userAsync = ref.watch(currentUserProvider);
+    // Ambil riwayat transaksi secara real-time
+    final txAsync = ref.watch(userTransactionsProvider);
+
+    final balance = userAsync.valueOrNull?.resicoinBalance ?? 0;
+    final isLoadingUser = userAsync.isLoading;
+
     return Scaffold(
       backgroundColor: Colors.white,
       body: SafeArea(
@@ -152,10 +63,43 @@ class _ResiCoinScreenState extends State<ResiCoinScreen> {
             ),
 
             Expanded(
-              child: _isFetchingUser
-                  ? const Center(child: CircularProgressIndicator(strokeWidth: 2.5))
+              child: isLoadingUser
+                  ? SingleChildScrollView(
+                      physics: const NeverScrollableScrollPhysics(),
+                      padding: const EdgeInsets.fromLTRB(24, 20, 24, 32),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          // Skeleton balance card
+                          const SkeletonBox(
+                            width: double.infinity,
+                            height: 140,
+                            borderRadius: 20,
+                          ),
+                          const SizedBox(height: 16),
+                          // Skeleton action buttons
+                          Row(
+                            children: const [
+                              Expanded(child: SkeletonBox(width: double.infinity, height: 68, borderRadius: 14)),
+                              SizedBox(width: 12),
+                              Expanded(child: SkeletonBox(width: double.infinity, height: 68, borderRadius: 14)),
+                            ],
+                          ),
+                          const SizedBox(height: 28),
+                          const SkeletonLine(width: 120, height: 15),
+                          const SizedBox(height: 12),
+                          // Skeleton transaction list
+                          SkeletonList(
+                            count: 5,
+                            cardType: SkeletonCardType.generic,
+                            padding: EdgeInsets.zero,
+                          ),
+                        ],
+                      ),
+                    )
                   : RefreshIndicator(
                       onRefresh: () async {
+                        // Riverpod StreamProvider otomatis memperbarui — tidak perlu aksi manual
                       },
                       child: SingleChildScrollView(
                         physics: const AlwaysScrollableScrollPhysics(),
@@ -163,7 +107,7 @@ class _ResiCoinScreenState extends State<ResiCoinScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            _BalanceCard(balance: _balance),
+                            _BalanceCard(balance: balance),
 
                             const SizedBox(height: 16),
 
@@ -203,34 +147,47 @@ class _ResiCoinScreenState extends State<ResiCoinScreen> {
                             ),
                             const SizedBox(height: 12),
 
-                            if (_isFetchingHistory)
-                              const Center(
-                                child: Padding(
-                                  padding: EdgeInsets.only(top: 24),
-                                  child: CircularProgressIndicator(strokeWidth: 2.5),
-                                ),
-                              )
-                            else if (_transactions.isEmpty)
-                              const _EmptyTransactions()
-                            else
-                              ListView.separated(
-                                shrinkWrap    : true,
-                                physics       : const NeverScrollableScrollPhysics(),
-                                itemCount     : _transactions.length,
-                                separatorBuilder: (_, index) => const Divider(height: 1, color: Color(0xFFE8E8E8)),
-                                itemBuilder   : (_, i) {
-                                  final tx   = _transactions[i];
-                                  final meta = _txMeta(tx['type'] as String? ?? '');
-                                  return _TransactionTile(
-                                    icon    : meta.icon,
-                                    label   : meta.label,
-                                    amount  : (tx['amount'] as num?)?.toInt() ?? 0,
-                                    isCredit: meta.isCredit,
-                                    date    : _formatDate(tx['created_at']),
-                                    status  : tx['status'] as String? ?? '',
-                                  );
-                                },
+                            // Tampilkan daftar transaksi dengan penanganan loading dan error
+                            txAsync.when(
+                              loading: () => const SkeletonList(
+                                count: 5,
+                                cardType: SkeletonCardType.generic,
+                                padding: EdgeInsets.zero,
                               ),
+                              error: (e, _) => Center(
+                                child: Padding(
+                                  padding: const EdgeInsets.only(top: 24),
+                                  child: Text(
+                                    e is AppException ? e.message : 'Gagal memuat riwayat transaksi.',
+                                    style: const TextStyle(fontSize: 13, color: Color(0xFF888888)),
+                                    textAlign: TextAlign.center,
+                                  ),
+                                ),
+                              ),
+                              data: (transactions) {
+                                if (transactions.isEmpty) {
+                                  return const _EmptyTransactions();
+                                }
+                                return ListView.separated(
+                                  shrinkWrap    : true,
+                                  physics       : const NeverScrollableScrollPhysics(),
+                                  itemCount     : transactions.length,
+                                  separatorBuilder: (_, index) => const Divider(height: 1, color: Color(0xFFE8E8E8)),
+                                  itemBuilder   : (_, i) {
+                                    final tx   = transactions[i];
+                                    final meta = _txMeta(tx.type.value);
+                                    return _TransactionTile(
+                                      icon    : meta.icon,
+                                      label   : meta.label,
+                                      amount  : tx.amount,
+                                      isCredit: meta.isCredit,
+                                      date    : _formatDate(tx.createdAt),
+                                      status  : tx.status.value,
+                                    );
+                                  },
+                                );
+                              },
+                            ),
                           ],
                         ),
                       ),
@@ -448,4 +405,3 @@ class _EmptyTransactions extends StatelessWidget {
     );
   }
 }
-
