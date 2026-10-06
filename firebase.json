@@ -1,1 +1,25 @@
-{"flutter":{"platforms":{"android":{"default":{"projectId":"resika-app","appId":"1:760520574929:android:a0971d0f3851e4a16e82f0","fileOutput":"android/app/google-services.json"}},"dart":{"lib/firebase_options.dart":{"projectId":"resika-app","configurations":{"android":"1:760520574929:android:a0971d0f3851e4a16e82f0"}}}}}}
+{
+  "firestore": {
+    "rules": "firestore.rules",
+    "indexes": "firestore.indexes.json"
+  },
+  "flutter": {
+    "platforms": {
+      "android": {
+        "default": {
+          "projectId": "resika-app",
+          "appId": "1:760520574929:android:a0971d0f3851e4a16e82f0",
+          "fileOutput": "android/app/google-services.json"
+        }
+      },
+      "dart": {
+        "lib/firebase_options.dart": {
+          "projectId": "resika-app",
+          "configurations": {
+            "android": "1:760520574929:android:a0971d0f3851e4a16e82f0"
+          }
+        }
+      }
+    }
+  }
+}
