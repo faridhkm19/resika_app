@@ -1,16 +1,24 @@
  import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:latlong2/latlong.dart';
 
-import '../screens/login_screen.dart';
-import '../screens/pickup_booking_success_screen.dart';
-import 'gradient_continue_button.dart';
+import '../../../core/error/app_exception.dart';
+import '../../../core/providers/repository_providers.dart';
+import '../../../core/utils/app_enums.dart';
+import '../../auth/providers/auth_providers.dart';
+import '../domain/pickup_request_model.dart';
+import '../domain/waste_item_model.dart';
+import '../providers/pickup_notifiers.dart';
+import '../../resicoin/domain/resicoin_transaction_model.dart';
+import '../../../screens/login_screen.dart';
+import '../../../screens/pickup_booking_success_screen.dart';
+import '../../../widgets/gradient_continue_button.dart';
 
 const Color _kBlue  = Color(0xFF5DA1D2);
 const Color _kGreen = Color(0xFF66B054);
 
-class PickupSummarySheet extends StatefulWidget {
+class PickupSummarySheet extends ConsumerStatefulWidget {
   const PickupSummarySheet({
     super.key,
     required this.selectedWasteItems,
@@ -35,10 +43,10 @@ class PickupSummarySheet extends StatefulWidget {
   final LatLng?             pickedLatLng;
 
   @override
-  State<PickupSummarySheet> createState() => _PickupSummarySheetState();
+  ConsumerState<PickupSummarySheet> createState() => _PickupSummarySheetState();
 }
 
-class _PickupSummarySheetState extends State<PickupSummarySheet> {
+class _PickupSummarySheetState extends ConsumerState<PickupSummarySheet> {
   String  selectedPaymentMethod = 'Cash';
   int     _resicoinsUsed = 0;
   bool    _isLoading = false;
@@ -60,7 +68,7 @@ class _PickupSummarySheetState extends State<PickupSummarySheet> {
   Future<void> _onBook() async {
     if (!_isBookEnabled) return;
 
-    final User? currentUser = FirebaseAuth.instance.currentUser;
+    final currentUser = ref.read(currentUserProvider).valueOrNull;
     if (currentUser == null) {
       if (mounted) {
         showDialog<void>(
@@ -100,21 +108,6 @@ class _PickupSummarySheetState extends State<PickupSummarySheet> {
     setState(() => _isLoading = true);
 
     try {
-      final uid = currentUser.uid;
-
-      String userName = '';
-      try {
-        final userDoc = await FirebaseFirestore.instance
-            .collection('users')
-            .doc(currentUser.uid)
-            .get();
-        if (userDoc.exists) {
-          userName = (userDoc.data()?['full_name'] as String?) ?? '';
-        }
-      } catch (e) {
-        debugPrint('Error fetching user full_name from Firestore: $e');
-      }
-
       String paymentStatus;
       bool   isPaymentSimulated;
 
@@ -148,9 +141,14 @@ class _PickupSummarySheetState extends State<PickupSummarySheet> {
         isPaymentSimulated = false;
       }
 
-      final wasteItemsList = widget.selectedWasteItems.entries
-          .map((e) => {'category': e.key, 'size': e.value})
-          .toList();
+      // Konversi Map<String,String> ke List<WasteItemModel>
+      // Key = WasteCategory.value (English e.g. 'Plastic'), Value = WasteSize.label (Indonesia e.g. 'Kecil')
+      final wasteItemsList = widget.selectedWasteItems.entries.map((e) {
+        return WasteItemModel(
+          category: WasteCategory.fromString(e.key),   // Key sudah English — konversi tepat
+          size    : WasteSize.fromString(e.value),     // Value bisa 'Kecil' atau 'Small' — keduanya didukung
+        );
+      }).toList();
 
       final scheduledDateTime = DateTime(
         widget.selectedDate.year,
@@ -164,49 +162,47 @@ class _PickupSummarySheetState extends State<PickupSummarySheet> {
           ? GeoPoint(widget.pickedLatLng!.latitude, widget.pickedLatLng!.longitude)
           : null;
 
-      final requestData = {
-        'user_id':                   uid,
-        'user_name':                 userName,
-        'user_phone':                widget.phoneNumber,
-        'waste_items':               wasteItemsList,
-        'waste_photo_urls':          widget.wastePhotoUrls,
-        'pickup_address':            widget.address,
-        'pickup_location_geopoint':  pickupGeoPoint,
-        'scheduled_date':            Timestamp.fromDate(scheduledDateTime),
-        'additional_notes':          widget.message,
-        'vehicle_type':              '',
-        'price_estimate':            widget.priceTotal,
-        'payment_method':            selectedPaymentMethod,
-        'resicoin_used':             _resicoinsUsed,
-        'payment_status':            paymentStatus,
-        'is_payment_simulated':      isPaymentSimulated,
-        'status':                    'pending_acceptance',
-        'rewards_credited':          false,
-        'assigned_operator_id':      null,
-        'created_at':                FieldValue.serverTimestamp(),
-        'updated_at':                FieldValue.serverTimestamp(),
-      };
+      final request = PickupRequestModel(
+        id: '',
+        userId: currentUser.id,
+        userName: currentUser.fullName.isNotEmpty ? currentUser.fullName : 'Pengguna',
+        userPhone: widget.phoneNumber,
+        wasteItems: wasteItemsList,
+        vehicleType: '',
+        pickupAddress: widget.address,
+        pickupLocationGeopoint: pickupGeoPoint,
+        scheduledDate: scheduledDateTime,
+        additionalNotes: widget.message,
+        wastePhotoUrls: widget.wastePhotoUrls,
+        priceEstimate: widget.priceTotal,
+        paymentMethod: PaymentMethod.fromString(selectedPaymentMethod),
+        paymentStatus: PaymentStatus.fromString(paymentStatus),
+        isPaymentSimulated: isPaymentSimulated,
+        status: PickupStatus.pendingAcceptance,
+        resicoinUsed: _resicoinsUsed,
+        rewardsCredited: false,
+        createdAt: DateTime.now(),
+        updatedAt: DateTime.now(),
+      );
 
-      final docRef = await FirebaseFirestore.instance
-          .collection('pickup_requests')
-          .add(requestData);
+      final docId = await ref
+          .read(pickupActionsProvider.notifier)
+          .submitPickup(request);
 
+      // Potong saldo ResiCoin jika digunakan
       if (_resicoinsUsed > 0) {
         try {
-          await FirebaseFirestore.instance
-              .collection('users')
-              .doc(uid)
-              .update({'resicoin_balance': FieldValue.increment(-_resicoinsUsed)});
-          await FirebaseFirestore.instance
-              .collection('resicoin_transactions')
-              .add({
-            'user_id':    uid,
-            'type':       'spend_pickup',
-            'amount':     _resicoinsUsed,
-            'status':     'completed',
-            'request_id': docRef.id,
-            'created_at': FieldValue.serverTimestamp(),
-          });
+          await ref.read(resiCoinRepositoryProvider).createTransaction(
+            ResicoinTransactionModel(
+              id: '',
+              userId: currentUser.id,
+              type: TransactionType.spendPickup,
+              amount: _resicoinsUsed,
+              status: TransactionStatus.completed,
+              relatedReportId: docId,
+              createdAt: DateTime.now(),
+            ),
+          );
         } catch (e) {
           debugPrint('Error memotong saldo ResiCoins: $e');
         }
@@ -216,26 +212,38 @@ class _PickupSummarySheetState extends State<PickupSummarySheet> {
         Navigator.of(context).pop();
         Navigator.of(context).push(
           MaterialPageRoute(
-            builder: (_) => PickupBookingSuccessScreen(bookingId: docRef.id),
+            builder: (_) => PickupBookingSuccessScreen(bookingId: docId),
           ),
         );
       }
-    } catch (e, stackTrace) {
-      debugPrint('Error in _onBook saving to Firestore: $e\n$stackTrace');
+    } on AppException catch (e) {
       if (mounted) {
         showDialog<void>(
           context: context,
           builder: (dialogCtx) => AlertDialog(
             backgroundColor: Colors.white,
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-            title: const Text(
-              'Booking Gagal',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Color(0xFF1A1A1A)),
-            ),
-            content: Text(
-              'Terjadi kesalahan saat menyimpan ke Firestore:\n\n$e',
-              style: const TextStyle(fontSize: 13, color: Color(0xFF3A3A3A)),
-            ),
+            title: const Text('Booking Gagal', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Color(0xFF1A1A1A))),
+            content: Text(e.message, style: const TextStyle(fontSize: 13, color: Color(0xFF3A3A3A))),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(dialogCtx).pop(),
+                child: const Text('OK', style: TextStyle(color: Color(0xFF5DA1D2), fontWeight: FontWeight.bold)),
+              ),
+            ],
+          ),
+        );
+      }
+    } catch (e, stackTrace) {
+      debugPrint('Error in _onBook: $e\n$stackTrace');
+      if (mounted) {
+        showDialog<void>(
+          context: context,
+          builder: (dialogCtx) => AlertDialog(
+            backgroundColor: Colors.white,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            title: const Text('Booking Gagal', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Color(0xFF1A1A1A))),
+            content: Text('Terjadi kesalahan: $e', style: const TextStyle(fontSize: 13, color: Color(0xFF3A3A3A))),
             actions: [
               TextButton(
                 onPressed: () => Navigator.of(dialogCtx).pop(),
@@ -274,7 +282,8 @@ class _PickupSummarySheetState extends State<PickupSummarySheet> {
   Widget build(BuildContext context) {
     return Padding(
       padding: EdgeInsets.only(
-        bottom: MediaQuery.of(context).viewInsets.bottom,
+        bottom: MediaQuery.of(context).viewInsets.bottom +
+                MediaQuery.of(context).padding.bottom,
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -474,7 +483,7 @@ class _PickupSummarySheetState extends State<PickupSummarySheet> {
   }
 }
 
-class _PaymentSelectorSheet extends StatefulWidget {
+class _PaymentSelectorSheet extends ConsumerStatefulWidget {
   const _PaymentSelectorSheet({
     required this.currentMethod,
     required this.currentResicoinsUsed,
@@ -488,10 +497,10 @@ class _PaymentSelectorSheet extends StatefulWidget {
   final void Function(String, int) onSelect;
 
   @override
-  State<_PaymentSelectorSheet> createState() => _PaymentSelectorSheetState();
+  ConsumerState<_PaymentSelectorSheet> createState() => _PaymentSelectorSheetState();
 }
 
-class _PaymentSelectorSheetState extends State<_PaymentSelectorSheet> {
+class _PaymentSelectorSheetState extends ConsumerState<_PaymentSelectorSheet> {
   bool    _useResicoins = false;
   String? _primaryMethod;
   int     _resicoinsBalance = 0;
@@ -524,18 +533,8 @@ class _PaymentSelectorSheetState extends State<_PaymentSelectorSheet> {
   }
 
   Future<void> _fetchBalance() async {
-    final uid = FirebaseAuth.instance.currentUser?.uid;
-    if (uid == null) {
-      if (mounted) setState(() { _resicoinsBalance = 0; _isLoadingBalance = false; });
-      return;
-    }
-    try {
-      final doc = await FirebaseFirestore.instance.collection('users').doc(uid).get();
-      final balance = (doc.data()?['resicoin_balance'] as num?)?.toInt() ?? 0;
-      if (mounted) setState(() { _resicoinsBalance = balance; _isLoadingBalance = false; });
-    } catch (_) {
-      if (mounted) setState(() { _resicoinsBalance = 0; _isLoadingBalance = false; });
-    }
+    final balance = ref.read(currentUserProvider).valueOrNull?.resicoinBalance ?? 0;
+    if (mounted) setState(() { _resicoinsBalance = balance; _isLoadingBalance = false; });
   }
 
   int get _remainingAfterCoins =>
@@ -568,7 +567,10 @@ class _PaymentSelectorSheetState extends State<_PaymentSelectorSheet> {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+      padding: EdgeInsets.only(
+        bottom: MediaQuery.of(context).viewInsets.bottom +
+                MediaQuery.of(context).padding.bottom,
+      ),
       child: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,

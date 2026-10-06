@@ -19,116 +19,6 @@ class TrackingSimulator {
   bool get isRunning => _activeTimers.isNotEmpty;
   bool isRunningFor(String reqId) => _activeTimers.containsKey(reqId);
 
-  // Kalkulasi total reward koin berdasarkan ukuran dan kategori sampah yang dijemput
-  static int calculatePickupCoins(Map<String, dynamic> pickupData) {
-    int totalCoins = 0;
-    final items = pickupData['waste_items'] as List<dynamic>? ?? [];
-    for (final item in items) {
-      if (item is Map) {
-        final size = item['size'] as String?;
-        if (size == 'Kecil' || size == 'Ringan') {
-          totalCoins += 10;
-        } else if (size == 'Sedang') {
-          totalCoins += 20;
-        } else if (size == 'Besar' || size == 'Berat') {
-          totalCoins += 30;
-        }
-      }
-    }
-    if (totalCoins == 0) totalCoins = 20;
-    return totalCoins;
-  }
-
-  // Kreditkan reward ResiCoin hanya jika penjemputan sudah selesai dan sempat masuk status pelacakan
-  static Future<int> processPickupReward(
-    String requestId, [
-    Map<String, dynamic>? data,
-  ]) async {
-    final db = FirebaseFirestore.instance;
-    final docRef = db.collection('pickup_requests').doc(requestId);
-
-    Map<String, dynamic>? pickupData = data;
-    pickupData ??= (await docRef.get()).data();
-    if (pickupData == null) return 0;
-
-    final status = pickupData['status'] as String? ?? '';
-    final rewardsCredited = pickupData['rewards_credited'] == true;
-    final wasInProcessDoc = pickupData['was_in_process'] == true ||
-        instance._inProcessRequestIds.contains(requestId);
-    final uid = pickupData['user_id'] as String?;
-
-    final isDoneStatus =
-        (status == 'finished' || status == 'success' || status == 'completed');
-
-    if (isDoneStatus && !rewardsCredited && uid != null && uid.isNotEmpty) {
-      bool verifiedInProcess = wasInProcessDoc;
-      if (!verifiedInProcess) {
-        try {
-          final logs = await docRef.collection('tracking_logs').limit(1).get();
-          if (logs.docs.isNotEmpty) verifiedInProcess = true;
-        } catch (_) {}
-      }
-
-      if (!verifiedInProcess) {
-        debugPrint(
-          '[TrackingSimulator] Skip reward req=$requestId — tidak pernah masuk kondisi in_process',
-        );
-        return 0;
-      }
-
-      final totalCoins = calculatePickupCoins(pickupData);
-
-      int awarded = 0;
-      try {
-        await db.runTransaction((tx) async {
-          final freshSnap = await tx.get(docRef);
-          if (!freshSnap.exists) return;
-          final freshData = freshSnap.data()!;
-          if (freshData['rewards_credited'] == true) return;
-
-          final userRef = db.collection('users').doc(uid);
-          final userSnap = await tx.get(userRef);
-
-          final Map<String, Object> pickupUpdates = {
-            'rewards_credited': true,
-            'updated_at': FieldValue.serverTimestamp(),
-          };
-
-          if (userSnap.exists && totalCoins > 0) {
-            final currentBalance =
-                (userSnap.data()?['resicoin_balance'] as num?)?.toInt() ?? 0;
-
-            tx.update(userRef, {
-              'resicoin_balance': currentBalance + totalCoins,
-              'updated_at': FieldValue.serverTimestamp(),
-            });
-
-            tx.set(db.collection('resicoin_transactions').doc(), {
-              'user_id': uid,
-              'type': 'earn_pickup',
-              'amount': totalCoins,
-              'status': 'completed',
-              'request_id': requestId,
-              'created_at': FieldValue.serverTimestamp(),
-            });
-
-            awarded = totalCoins;
-            debugPrint(
-              '[TrackingSimulator] ✓ Reward $totalCoins koin dikreditkan ke $uid (req=$requestId)',
-            );
-          }
-
-          tx.update(docRef, pickupUpdates);
-        });
-      } catch (e) {
-        debugPrint(
-          '[TrackingSimulator] Gagal memproses reward pickup $requestId: $e',
-        );
-      }
-      return awarded;
-    }
-    return 0;
-  }
 
   // Mendengarkan perubahan status penjemputan secara realtime untuk menjalankan simulasi kurir
   void initGlobalListener() {
@@ -153,7 +43,6 @@ class TrackingSimulator {
         final reqId = doc.id;
         final data = doc.data();
         final status = data['status'] as String? ?? '';
-        final rewardsCredited = data['rewards_credited'] == true;
         final wasInProcessDoc = data['was_in_process'] == true;
 
         if (status == 'in_process') {
@@ -220,9 +109,7 @@ class TrackingSimulator {
             } catch (_) {}
           }
 
-          if (wasInProcess && !rewardsCredited) {
-            await processPickupReward(reqId, data);
-          }
+          // Reward diproses terpisah oleh UI menggunakan ResiCoinActionsNotifier (resicoin_notifiers.dart)
         } else {
           if (_activeTimers.containsKey(reqId)) {
             stop(requestId: reqId);
@@ -314,68 +201,13 @@ class TrackingSimulator {
 
           if (currentStatus != 'in_process') return;
 
-          final rewardsCredited = pickupData['rewards_credited'];
-          final uid = pickupData['user_id'] as String?;
-
-          int totalCoins = 0;
-          if (uid != null && rewardsCredited != true) {
-            final items = pickupData['waste_items'] as List<dynamic>? ?? [];
-            for (final item in items) {
-              if (item is Map) {
-                final size = item['size'] as String?;
-                if (size == 'Kecil' || size == 'Ringan') {
-                  totalCoins += 10;
-                } else if (size == 'Sedang') {
-                  totalCoins += 20;
-                } else if (size == 'Besar' || size == 'Berat') {
-                  totalCoins += 30;
-                }
-              }
-            }
-          }
-
-          debugPrint(
-            '[TrackingSimulator] Finishing $requestId — uid=$uid coins=$totalCoins',
-          );
+          debugPrint('[TrackingSimulator] Finishing $requestId');
 
           await db.runTransaction((tx) async {
             final Map<String, Object> pickupUpdates = {
               'status': 'finished',
               'updated_at': FieldValue.serverTimestamp(),
             };
-
-            if (uid != null && totalCoins > 0 && rewardsCredited != true) {
-              final userRef = db.collection('users').doc(uid);
-              final userSnap = await tx.get(userRef);
-
-              if (userSnap.exists) {
-                final currentBalance =
-                    (userSnap.data()?['resicoin_balance'] as num?)?.toInt() ??
-                    0;
-
-                tx.update(userRef, {
-                  'resicoin_balance': currentBalance + totalCoins,
-                  'updated_at': FieldValue.serverTimestamp(),
-                });
-
-                tx.set(db.collection('resicoin_transactions').doc(), {
-                  'user_id': uid,
-                  'type': 'earn_pickup',
-                  'amount': totalCoins,
-                  'status': 'completed',
-                  'request_id': requestId,
-                  'created_at': FieldValue.serverTimestamp(),
-                });
-
-                pickupUpdates['rewards_credited'] = true;
-                debugPrint(
-                  '[TrackingSimulator] ✓ Reward $totalCoins koin dikreditkan ke $uid',
-                );
-              }
-            } else {
-              pickupUpdates['rewards_credited'] = rewardsCredited ?? false;
-            }
-
             tx.update(docRef, pickupUpdates);
           });
         } catch (e) {
