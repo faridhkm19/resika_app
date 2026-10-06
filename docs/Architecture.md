@@ -1,17 +1,22 @@
 # Architecture Document
-## Resika App — Wave 2
+## Resika App Wave 2
 
 ---
 
 ## 1. Gambaran Umum Arsitektur
 
-Resika App dibangun menggunakan **Flutter** dengan pendekatan **Screen-Based Layering**, pola yang umum dan efektif untuk skala proyek mobile tingkat menengah. Ide dasarnya sederhana: setiap layar bertanggung jawab atas tampilan dan logika fetch data-nya sendiri, sementara komponen UI yang dipakai berulang dipisahkan ke folder `widgets/` agar tidak ditulis ulang di setiap layar.
+Resika App dibangun menggunakan **Flutter** dengan pendekatan **Feature-Based Architecture** (Arsitektur Berbasis Fitur), pola yang sangat efektif untuk skala proyek mobile tingkat menengah hingga besar. Ide dasarnya adalah mengelompokkan kode berdasarkan fitur bisnis (misalnya autentikasi, penjemputan, daur ulang), bukan berdasarkan tipe teknis secara keseluruhan.
+
+Setiap fitur memiliki struktur berlapis yang memisahkan tanggung jawab:
+- **Data Layer (Repository):** Bertanggung jawab atas interaksi dengan layanan eksternal (Firestore, Supabase) dan operasi asinkron.
+- **Domain Layer (Model):** Berisi representasi data atau struktur objek.
+- **Presentation Layer (Providers, Screens, Widgets):** Menggunakan **Riverpod** untuk state management yang aman dan dapat diprediksi, memisahkan logika UI dari UI itu sendiri.
 
 Arsitektur ini dipilih karena beberapa pertimbangan praktis:
 
-1. **Mudah ditelusuri.** Ketika ada bug di layar tertentu, langsung bisa masuk ke file screen yang bersangkutan tanpa perlu menelusuri banyak lapisan abstraksi.
-2. **Cepat untuk dibangun.** Di tahap awal MVP, kecepatan iterasi lebih penting daripada pemisahan lapisan yang sempurna.
-3. **Cocok untuk tim kecil.** Tidak membutuhkan konvensi kompleks yang harus dipahami dan diikuti oleh banyak orang.
+1. **Modular dan mudah dikembangkan:** Saat fitur bertambah, kode tidak tercampur aduk dan mudah dipelihara.
+2. **Mudah diuji dan diprediksi:** Penggunaan Riverpod dan pola Repository membuat aplikasi lebih mudah dilacak alur datanya.
+3. **Keterbacaan yang tinggi:** Pengembang baru dapat langsung mengerti struktur dengan melihat direktori fitur.
 
 Untuk keperluan backend, Resika App mengadopsi pendekatan **BaaS (Backend as a Service)** dengan dua layanan cloud: **Firebase** untuk autentikasi, database, dan notifikasi, serta **Supabase** khusus untuk penyimpanan file foto. Tidak ada server custom yang dikelola secara mandiri; seluruh infrastruktur backend dikelola oleh penyedia layanan tersebut.
 
@@ -29,99 +34,51 @@ Dua layanan cloud yang berfungsi sebagai backend:
 - **Firebase** (Google): menangani autentikasi pengguna, database Firestore, dan push notification via FCM.
 - **Supabase**: menangani penyimpanan file foto sampah dan foto profil, menggantikan Firebase Storage yang membutuhkan Blaze Plan (kartu kredit).
 
-**Lapisan Service (Client-Side)**
-Logika bisnis yang lebih kompleks dipisahkan ke dalam kelas service di `lib/services/`. Di Wave 1, ada dua service:
-- `TrackingSimulator`: mengelola simulasi pergerakan kendaraan di background dengan multi-timer asinkron.
-- `RecyclingRewardService`: memproses reward daur ulang secara atomik via Firestore Transaction, sebagai pengganti sementara Cloud Function yang belum di-deploy.
+**Lapisan Service dan State (Client-Side)**
+Logika bisnis, akses data, dan manajemen state dipisahkan menggunakan pola Repository dan State Management **Riverpod**:
+- **Repositories (Data Layer):** Bertanggung jawab mengambil dan menyimpan data dari Firebase atau Supabase (contoh: `AuthRepository`, `PickupRepository`).
+- **Providers (State Layer):** Mengelola state aplikasi dan logika bisnis, memastikan UI selalu sinkron dengan data (contoh: `auth_providers.dart`, `pickup_notifiers.dart`).
+- **Services:** Menangani logika spesifik seperti `TrackingSimulator` untuk simulasi pergerakan kendaraan.
 
-Pemisahan ini penting agar logika yang kompleks tidak tercampur dengan kode UI layar.
+Pemisahan ini penting agar logika yang kompleks tidak tercampur dengan kode UI layar, sekaligus memastikan data dapat digunakan ulang di berbagai layar tanpa harus melakukan pemanggilan ulang ke database.
 
 ---
 
-## 3. Struktur Folder Project
+### 3. Struktur Folder Project
 
 ```
 resika_app/
 ├── lib/
-│   ├── main.dart                     <- Entry point: inisialisasi Firebase + Supabase, router sesi via authStateChanges
-│   ├── firebase_options.dart         <- Konfigurasi Firebase per platform (auto-generated)
-│   ├── services/                     <- Service & Background Logic — 2 file
-│   │   ├── tracking_simulator.dart   <- Simulator GPS bolak-balik TPS-User, background listener, multi-timer
-│   │   └── recycling_reward_service.dart <- Firestore Transaction atomik untuk reward daur ulang
-│   ├── screens/                      <- Semua layar aplikasi (View + Logic) — 32 file
-│   │   ├── onboarding_screen.dart
-│   │   ├── sign_up_login_sheet.dart  <- Bottom sheet dari Onboarding (entry point sign up #1)
-│   │   ├── role_selection_screen.dart <- Menampilkan 3 role; hanya Resident yang enabled
-│   │   ├── sign_up_phone_screen.dart
-│   │   ├── sign_up_otp_screen.dart   <- OTP simulasi; kode digenerate random & dioper via constructor
-│   │   ├── sign_up_email_screen.dart
-│   │   ├── sign_up_password_screen.dart
-│   │   ├── sign_up_pin_screen.dart   <- Buat PIN 6-digit (SHA-256 hash → Firestore pin_hash), single-screen 2 langkah
-│   │   ├── verify_success_screen.dart
-│   │   ├── login_screen.dart         <- Entry point sign up #2 via tombol "Create New Account"
-│   │   ├── login_success_screen.dart
-│   │   ├── complete_biodata_screen.dart
-│   │   ├── personal_info_screen.dart <- Layar edit informasi personal pengguna
-│   │   ├── setting_goals_screen.dart
-│   │   ├── main_navigation_screen.dart <- 3 Tab Navigasi, inisialisasi listener global tracking
-│   │   ├── home_screen.dart          <- Beranda: header gradien realtime, banner lokal WebP, grid layanan, search
-│   │   ├── activity_screen.dart      <- 3 Tab (Riwayat, Proses, Jadwal) dengan filter kendaraan & status
-│   │   ├── profile_screen.dart       <- Tampilan profil fungsional dengan level dan menu edit
-│   │   ├── waste_bank_directory_screen.dart
-│   │   ├── waste_bank_full_map_screen.dart
-│   │   ├── pickup_waste_screen.dart
-│   │   ├── pickup_location_screen.dart
-│   │   ├── pickup_address_map_screen.dart <- Peta interaktif pemilihan alamat (Nominatim geocoding, GPS, reverse geocoding)
-│   │   ├── pickup_booking_success_screen.dart <- Status pending_acceptance real-time via StreamBuilder
-│   │   ├── live_tracking_screen.dart  <- Peta pelacakan real-time, rute dinamis, dialog pembatalan
-│   │   ├── recycling_screen.dart     <- Level progress per-level, FAB kamera, indikator daur ulang per level
-│   │   ├── recycling_report_screen.dart <- Formulir laporan: foto fullscreen + card overlay (dropdown 7 kategori)
-│   │   ├── recycling_pending_screen.dart <- Status verifikasi real-time via StreamBuilder (pending/approved/rejected)
-│   │   ├── resi_coin_screen.dart     <- Saldo ResiCoin (realtime stream), breakdown per kategori, riwayat transaksi
-│   │   ├── voucher_screen.dart       <- Daftar voucher aktif dari `vouchers`, penukaran koin dengan Firestore Transaction
-│   │   ├── transfer_resicoin_screen.dart <- Transfer koin antar pengguna via nomor HP, Firestore Transaction atomik
-│   │   ├── green_tips_list_screen.dart <- Daftar Tips Hijau dengan filter kategori
-│   │   ├── green_tip_detail_screen.dart <- Halaman baca detail Tips Hijau
-│   │   ├── operator_navigation_screen.dart <- Shell operator 5-tab (Wave 2): Beranda, Penjemputan, Daur Ulang, Users, Profil; inisialisasi FCM
-│   │   ├── operator_home_screen.dart   <- Dashboard metrik real-time: 4 kartu statistik + jadwal penjemputan hari ini
-│   │   ├── operator_pickup_list_screen.dart <- Daftar semua pickup request dengan filter chip status (Semua/Menunggu/Berjalan/Selesai)
-│   │   ├── operator_pickup_detail_screen.dart <- Detail pickup: thumbnail foto sampah, info warga, jadwal, pilih kendaraan, update status
-│   │   ├── operator_recycling_list_screen.dart <- 2 tab (Menunggu/Riwayat), thumbnail CachedNetworkImage 64×64, chip status
-│   │   ├── operator_recycling_detail_screen.dart <- Foto 220px fullscreen, badge status real-time, Setujui + Tolak (bottom sheet alasan)
-│   │   ├── operator_users_screen.dart  <- 2 sub-tab (Pengguna/Kurir), search bar rounded pill, filter local memory
-│   │   ├── operator_profile_screen.dart <- Header gradien, avatar, badge Operator, menu tile, logout dengan dialog konfirmasi
-│   │   └── operator_edit_profile_screen.dart <- Edit nama & HP, email read-only, simpan ke Firestore dengan merge
-│   └── widgets/                      <- Komponen UI reusable — 7 file
-
-│       ├── gradient_continue_button.dart
-│       ├── resika_text_field.dart
-│       ├── resika_page_header.dart
-│       ├── resika_back_button.dart
-│       ├── resika_help_button.dart
-│       ├── resika_selectable_option.dart
-│       └── pickup_summary_sheet.dart  <- PickupSummarySheet, _VehicleSelectorSheet, _PaymentSelectorSheet
+│   ├── core/                           <- Kode fundamental lintas fitur
+│   │   ├── error/                      <- Custom exceptions
+│   │   ├── providers/                  <- Registrasi global Riverpod providers
+│   │   └── utils/                      <- Fungsi utilitas umum (enums, konversi tanggal)
+│   ├── features/                       <- Modul fitur utama aplikasi
+│   │   ├── auth/                       <- Autentikasi dan identitas pengguna
+│   │   │   ├── data/                   <- Repository dan akses Firebase Auth
+│   │   │   ├── domain/                 <- Model pengguna
+│   │   │   └── providers/              <- State management autentikasi
+│   │   ├── content/                    <- Fitur konten (Edukasi, Level, Tiket Bantuan)
+│   │   ├── pickup/                     <- Pemesanan penjemputan sampah
+│   │   ├── recycling/                  <- Laporan daur ulang
+│   │   ├── resicoin/                   <- Manajemen saldo dan transaksi ResiCoin
+│   │   ├── voucher/                    <- Master data dan penukaran voucher
+│   │   └── waste_bank/                 <- Direktori bank sampah
+│   ├── screens/                        <- Semua halaman utama aplikasi (UI Layer)
+│   ├── widgets/                        <- Komponen UI reusable lintas halaman
+│   ├── firebase_options.dart           <- Konfigurasi Firebase per platform
+│   └── main.dart                       <- Entry point: inisialisasi Firebase, Supabase, dan ProviderScope
 ├── assets/
-│   ├── icons/                        <- Ikon layanan di HomeScreen (6 file PNG)
-│   │   ├── Logo Resika App.png
-│   │   ├── pick_up.png
-│   │   ├── recycling.png
-│   │   ├── resi_coins.png
-│   │   ├── waste_bank.png
-│   │   └── green_tips.png
-│   └── banner/                       <- Gambar banner carousel lokal (5 file WebP)
-│       ├── gambardaurulang.webp
-│       ├── gambargogreen.webp
-│       ├── gambarlingkungan.webp
-│       ├── gambarsampahplastik.webp
-│       └── gambarzerowaste.webp
-├── android/                          <- Konfigurasi platform Android
-├── ios/                              <- Konfigurasi platform iOS
-├── pubspec.yaml                      <- Dependency management
-├── firebase.json                     <- Konfigurasi Firebase CLI
-└── analysis_options.yaml             <- Aturan lint Dart
+│   ├── icons/                          <- Ikon layanan di HomeScreen (6 file PNG)
+│   └── banner/                         <- Gambar banner carousel lokal (5 file WebP)
+├── android/                            <- Konfigurasi platform Android
+├── ios/                                <- Konfigurasi platform iOS
+├── pubspec.yaml                        <- Dependency management
+├── firebase.json                       <- Konfigurasi Firebase CLI
+└── analysis_options.yaml               <- Aturan lint Dart
 ```
 
-Pemisahan `screens/` dan `widgets/` mengikuti prinsip reusability yang sederhana: kalau sebuah komponen UI muncul di lebih dari satu layar, ia dipindahkan ke `widgets/`. Kalau hanya dipakai di satu layar, ia tetap berada di dalam file screen yang bersangkutan sebagai widget private.
+Pemisahan ini mengikuti prinsip modularitas. Setiap fitur memiliki ruang lingkup sendiri yang mencakup data, domain, dan providers. Hal ini membuat aplikasi lebih skalabel dan lebih mudah dikelola ketika proyek semakin membesar. Komponen visual dasar yang dipakai di banyak tempat tetap berada di folder `widgets/`.
 
 ---
 
@@ -138,6 +95,7 @@ Pemisahan `screens/` dan `widgets/` mengikuti prinsip reusability yang sederhana
 
 | Package | Versi | Fungsi |
 |---|---|---|
+| `flutter_riverpod` | ^2.6.1 | State management dan injeksi dependensi pola Provider |
 | `firebase_core` | ^4.11.0 | Inisialisasi Firebase di Flutter |
 | `firebase_auth` | ^6.5.4 | Autentikasi pengguna (email/password) |
 | `cloud_firestore` | ^6.6.0 | Database NoSQL utama |
@@ -191,7 +149,7 @@ Setelah inisialisasi selesai, `MyApp` menggunakan `StreamBuilder<User?>` yang me
 
 Pendekatan ini memastikan pengguna yang sesinya masih aktif tidak perlu login ulang setiap kali membuka aplikasi.
 
-**Catatan:** `main.dart` sudah bersih dari boilerplate template Flutter — class `MyHomePage` dan `_MyHomePageState` sudah dihapus, dan app title sudah diset ke `'Resika'`.
+**Catatan:** `main.dart` sudah bersih dari boilerplate template Flutter, class `MyHomePage` dan `_MyHomePageState` sudah dihapus, dan app title sudah diset ke `'Resika'`.
 
 ### 5.2 Navigasi
 
@@ -205,36 +163,27 @@ Resika App menggunakan navigasi berbasis `Navigator` bawaan Flutter tanpa packag
 
 **Dua entry point untuk Sign Up:** ada dua jalur yang bisa membawa pengguna ke alur pendaftaran. Pertama lewat `SignUpLoginSheet` (bottom sheet yang muncul dari halaman Onboarding), dan kedua lewat tombol "Create New Account" di `LoginScreen` yang langsung mengarah ke `RoleSelectionScreen`. Keduanya bermuara ke alur sign up yang sama.
 
-### 5.3 Akses Data Firestore
+### 5.3 Akses Data Firestore Melalui Repository
 
-Setiap layar yang membutuhkan data dari Firestore mengakses langsung melalui `FirebaseFirestore.instance` tanpa lapisan abstraksi tambahan. Pola ini dipilih untuk kesederhanaan di tahap MVP. Beberapa contoh query yang dipakai:
+Aplikasi sekarang mengakses Firestore menggunakan Repository Pattern. Hal ini memisahkan logika kueri data dari antarmuka pengguna, membuat layar lebih ringan. Alih-alih memanggil `FirebaseFirestore.instance` secara langsung, UI menggunakan Riverpod untuk membaca provider dari repository. Beberapa contohnya adalah sebagai berikut:
 
-**Fetch dengan filter:**
+**Fetch semua data menggunakan metode repository:**
 ```dart
-final snapshot = await FirebaseFirestore.instance
-    .collection('waste_banks')
-    .where('is_active', isEqualTo: true)
-    .get();
+final banks = await ref.read(wasteBankRepositoryProvider).getActiveWasteBanks();
 ```
 
-**Validasi keunikan dengan limit:**
+**Mendapatkan data pengguna saat ini:**
 ```dart
-final snapshot = await FirebaseFirestore.instance
-    .collection('users')
-    .where('phone_number', isEqualTo: fullPhone)
-    .limit(1)
-    .get();
+final user = ref.read(authRepositoryProvider).currentUser;
 ```
 
-**Simpan dokumen dengan server timestamp:**
+**Simpan dokumen secara asinkron lewat repository:**
 ```dart
-await FirebaseFirestore.instance.collection('pickup_requests').add({
-  'user_id': uid,
-  'waste_items': wasteItems,
-  'created_at': FieldValue.serverTimestamp(),
-  'status': 'pending_acceptance',
-});
+await ref.read(pickupRepositoryProvider).createPickupRequest(requestModel);
 ```
+
+**Penanganan State:**
+Untuk manajemen status seperti memuat data atau operasi, UI bergantung pada state management yang disinkronisasi oleh notifier, seperti yang terlihat pada `AsyncValue` dari Riverpod untuk render status pemuatan, sukses, atau gagal dengan elegan.
 
 **Penanganan Missing Index (Composite Index):**
 Pada query yang kompleks (seperti memfilter beberapa field berbeda dan melakukan ordering secara bersamaan), Firestore mewajibkan pembuatan Composite Index. Untuk skala MVP (seperti pada `ActivityScreen`), guna menghindari error missing index di sisi pengguna, aplikasi melakukan query dasar (`where('user_id')`) dari Firestore, lalu melakukan filtering lanjutan (berdasarkan tab/status kendaraan) serta sorting (berdasarkan `created_at`) di dalam local memory (Dart) menggunakan method bawaan `.where()` dan `.sort()`. Mengingat data riwayat per-pengguna tidak mencapai jutaan baris, pendekatan ini jauh lebih praktis dan aman.
@@ -275,20 +224,20 @@ Dua hal penting dari alur ini yang perlu diperhatikan:
 
 Alur ini didesain agar proses upload foto tidak memblokir tampilan. Foto tampil instan sementara upload berjalan di background.
 
-1. **RecyclingScreen — FAB Kamera diklik**: Method `_openCamera()` memanggil `ImagePicker().pickImage(source: ImageSource.camera)`. Selama kamera terbuka, FAB menampilkan `CircularProgressIndicator` kecil. Setelah foto diambil, navigasi langsung ke `RecyclingReportScreen`.
+1. **RecyclingScreen, FAB Kamera diklik**: Method `_openCamera()` memanggil `ImagePicker().pickImage(source: ImageSource.camera)`. Selama kamera terbuka, FAB menampilkan `CircularProgressIndicator` kecil. Setelah foto diambil, navigasi langsung ke `RecyclingReportScreen`.
 
-2. **RecyclingReportScreen — Foto tampil instan**: Foto di-render dengan `Image.file(File(path))` tanpa perlu membaca bytes terlebih dahulu. Upload ke Supabase Storage berjalan di background via `_uploadFoto()`. Indikator kecil "Mengupload foto ke server..." muncul selama proses berlangsung.
+2. **RecyclingReportScreen, Foto tampil instan**: Foto di-render dengan `Image.file(File(path))` tanpa perlu membaca bytes terlebih dahulu. Upload ke Supabase Storage berjalan di background via `_uploadFoto()`. Indikator kecil "Mengupload foto ke server..." muncul selama proses berlangsung.
 
-3. **RecyclingReportScreen — Isi formulir**: Pengguna memilih **Bahan Dasar** dari 7 kategori via bottom sheet dropdown, dan mengisi **Deskripsi Barang** (opsional). Tombol Send (gradien) menjadi aktif setelah upload selesai dan kategori sudah dipilih.
+3. **RecyclingReportScreen, Isi formulir**: Pengguna memilih **Bahan Dasar** dari 7 kategori via bottom sheet dropdown, dan mengisi **Deskripsi Barang** (opsional). Tombol Send (gradien) menjadi aktif setelah upload selesai dan kategori sudah dipilih.
 
-4. **RecyclingReportScreen — Kirim laporan**: Dokumen disimpan ke Firestore collection `recycling_reports` dengan `verification_status: 'pending'`. Navigasi ke `RecyclingPendingScreen` dengan `reportId` dokumen yang baru dibuat.
+4. **RecyclingReportScreen, Kirim laporan**: Dokumen disimpan ke Firestore collection `recycling_reports` dengan `verification_status: 'pending'`. Navigasi ke `RecyclingPendingScreen` dengan `reportId` dokumen yang baru dibuat.
 
-5. **RecyclingPendingScreen — Status real-time**: `StreamBuilder` mendengarkan perubahan dokumen `recycling_reports/{reportId}`. Tampilan berubah otomatis saat operator mengubah `verification_status` di Firebase Console:
+5. **RecyclingPendingScreen, Status real-time**: `StreamBuilder` mendengarkan perubahan dokumen `recycling_reports/{reportId}`. Tampilan berubah otomatis saat operator mengubah `verification_status` di Firebase Console:
    - `pending` → icon berputar, teks menunggu
    - `approved` → animasi checkmark, banner ResiCoin; `RecyclingRewardService.processApproval()` dipanggil untuk memproses reward secara atomik
    - `rejected` → icon merah, saran mencoba ulang
 
-6. **RecyclingRewardService — Atomik reward**: Satu Firestore Transaction melakukan: baca laporan (guard idempotency), baca data user, hitung level tanaman saat approval, increment `recycling_breakdown[category]`, tambah `resicoin_balance`, dan catat ke `resicoin_transactions`. Jika `coin_awarded > 0`, transaksi dibatalkan untuk mencegah reward duplikat.
+6. **RecyclingRewardService, Atomik reward**: Satu Firestore Transaction melakukan: baca laporan (guard idempotency), baca data user, hitung level tanaman saat approval, increment `recycling_breakdown[category]`, tambah `resicoin_balance`, dan catat ke `resicoin_transactions`. Jika `coin_awarded > 0`, transaksi dibatalkan untuk mencegah reward duplikat.
 
 **Catatan desain penting:** `StackFit.expand` pada `RecyclingReportScreen` memaksa semua child non-positioned meluas ke seluruh layar. Semua widget overlay (header, card bawah) harus dibungkus `Positioned` agar tidak salah posisi akibat `StackFit.expand`.
 
@@ -311,7 +260,7 @@ RecyclingScreen
 
 Setelah login berhasil, pengguna masuk ke layar navigasi utama yang sesuai dengan role-nya. Untuk **resident**, shell utama adalah `MainNavigationScreen` dengan 3 tab. Untuk **operator**, shell utama adalah `OperatorNavigationScreen` dengan 5 tab. Keduanya menggunakan floating pill navigation bar custom berbasis `IndexedStack`.
 
-**Navigasi Resident (MainNavigationScreen) — 3 Tab:**
+**Navigasi Resident (MainNavigationScreen), 3 Tab:**
 
 | Index | Tab | Screen | Icon | Status |
 |---|---|---|---|---|
@@ -319,7 +268,7 @@ Setelah login berhasil, pengguna masuk ke layar navigasi utama yang sesuai denga
 | 1 | Activity | `ActivityScreen` | `Icons.event_note` (Material) | Selesai |
 | 2 | Profile | `ProfileScreen` | `Icons.person` (Material) | Selesai |
 
-**Navigasi Operator (OperatorNavigationScreen) — 5 Tab:**
+**Navigasi Operator (OperatorNavigationScreen), 5 Tab:**
 
 | Index | Tab | Screen | Icon | Status |
 |---|---|---|---|---|
@@ -342,7 +291,7 @@ Layar-layar seperti `WasteBankDirectoryScreen`, `PickupWasteScreen`, dan seterus
 Security Rules Firestore dikonfigurasi mengikuti prinsip least privilege:
 - Collection `users`: setiap pengguna hanya bisa membaca dan menulis dokumen dengan `userId` miliknya sendiri.
 - Collection `pickup_requests`: pengguna hanya bisa membuat dokumen dengan `user_id` miliknya, dan hanya bisa membaca dokumen miliknya. **Operator** (diidentifikasi via fungsi `isOperator()` yang meng-`get()` dokumen `users/{uid}` dan mengecek field `role == 'operator'`) mendapat akses baca dan tulis ke seluruh koleksi.
-- Collection `recycling_reports`: aturan identik dengan `pickup_requests` — pengguna hanya bisa baca miliknya, operator bisa baca semua dan update status verifikasi.
+- Collection `recycling_reports`: aturan identik dengan `pickup_requests`: pengguna hanya bisa baca miliknya, operator bisa baca semua dan update status verifikasi.
 - Collection master data (`waste_banks`, `vouchers`, `level_config`, `green_tips`): bisa dibaca semua pengguna terautentikasi, tapi tidak bisa ditulis dari client.
 - Collection `resicoin_transactions`: hanya bisa ditulis lewat Cloud Function dengan Admin SDK (atau via `RecyclingRewardService` di Wave 1).
 
@@ -367,15 +316,15 @@ Operasi yang melibatkan uang virtual (ResiCoin) tidak divalidasi murni di client
 
 ## 10. Rencana Pengembangan Arsitektur ke Depan
 
-Arsitektur screen-based yang dipakai di Wave 1 sudah cukup untuk skala MVP, tapi ada beberapa hal yang perlu diperhatikan saat aplikasi berkembang ke Wave berikutnya:
+Pada Wave 2, arsitektur berhasil ditingkatkan untuk merespons pertumbuhan proyek:
 
-**State Management yang Lebih Terstruktur.** Saat jumlah layar bertambah dan data perlu dibagi antar layar yang tidak memiliki hubungan langsung (misalnya saldo koin yang harus update di beberapa tempat sekaligus), pendekatan oper-lewat-constructor akan mulai terasa kaku. Perpindahan ke **Riverpod** atau **Provider** perlu dipertimbangkan di Wave 2 atau 3.
+**State Management yang Lebih Terstruktur.** Aplikasi telah sukses bermigrasi menggunakan **Riverpod**. Seluruh manajemen state di berbagai layer dikelola secara aman, dapat diprediksi, dan memisahkan logika UI secara sempurna.
 
-**Cloud Functions untuk Logika Kritis.** `RecyclingRewardService` dan `transfer_resicoin_screen.dart` saat ini menjalankan Firestore Transaction langsung dari client. Di Wave 2, logika ini sebaiknya dipindahkan ke Cloud Function dengan Admin SDK untuk keamanan yang lebih ketat dan validasi saldo yang tidak bisa dimanipulasi dari APK.
+**Repository Pattern untuk Firestore.** Seluruh akses data langsung dari UI ke Firestore telah dihilangkan dan diganti dengan abstraksi menggunakan kelas-kelas Repositori per fitur (misalnya `AuthRepository`, `PickupRepository`). Hal ini membantu manajemen akses data dan memudahkan proses debugging serta pengembangan ke depannya.
 
-**Repository Pattern untuk Firestore.** Saat ini setiap layar mengakses Firestore langsung. Kalau suatu saat ada kebutuhan untuk testing atau mengganti sumber data, abstraksi lewat repository class akan sangat membantu.
+**Pemisahan Model Class.** Seluruh field-field Firestore sudah di-map ke model data fungsional dengan representasi `fromJson` dan `toJson`, diletakkan di layer Domain per fitur.
 
-**Pemisahan Model Class.** Field-field Firestore saat ini di-map manual dari `Map<String, dynamic>`. Membuat class model (misalnya `UserModel`, `PickupRequestModel`) dengan method `fromFirestore()` dan `toMap()` akan membuat kode lebih bersih dan mudah diuji.
+**Cloud Functions untuk Logika Kritis.** Beberapa logika kritis (seperti transaksi ResiCoin) saat ini masih menggunakan Firestore Transaction langsung di client karena batasan akun Firebase (Spark Plan). Pemindahan sistem ini sepenuhnya ke Cloud Function menggunakan Admin SDK adalah area pengembangan jika batasan anggaran platform ditingkatkan ke depannya.
 
 ---
 

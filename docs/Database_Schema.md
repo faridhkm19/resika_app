@@ -1,5 +1,5 @@
 # Database Schema
-## Resika App — Wave 1 MVP
+## Resika App Wave 1 MVP
 
 ---
 
@@ -48,7 +48,7 @@ Beberapa field di database ini mendukung fitur yang disimulasikan, bukan berjala
 
 ### 4.1 Collection `users`
 
-**Path:** `/users/{userId}` — `userId` mengikuti UID dari Firebase Authentication.
+**Path:** `/users/{userId}`, `userId` mengikuti UID dari Firebase Authentication.
 
 Ini adalah collection paling sentral. Hampir semua fitur berawal dari sini untuk mendapatkan identitas pengguna yang sedang login.
 
@@ -70,7 +70,7 @@ Ini adalah collection paling sentral. Hampir semua fitur berawal dari sini untuk
 | `recycling_level` | number | Level saat ini, mengacu ke collection `level_config` |
 | `resicoin_balance` | number | Saldo koin saat ini (di-denormalisasi di sini untuk akses cepat) |
 | `recycling_breakdown` | map | Breakdown jumlah item per kategori: `{plastic: 4, paper: 2, cardboard: 1, glass: 1}` |
-| `role` | string | `"resident"` — disiapkan untuk `"community"` dan `"operator"` di Wave berikutnya |
+| `role` | string | `"resident"`, disiapkan untuk `"community"` dan `"operator"` di Wave berikutnya |
 | `phone_verified` | boolean | Penanda bahwa OTP simulasi sudah dilewati saat Sign Up |
 | `created_at` | timestamp | Waktu akun dibuat |
 | `updated_at` | timestamp | Waktu terakhir profil diubah |
@@ -132,7 +132,7 @@ Top-level collection (bukan subcollection user) supaya operator bisa melakukan q
 | `waste_photo_urls` | array`<string>` | URL foto sampah di Supabase Storage |
 | `price_estimate` | number | Total estimasi harga berdasarkan ukuran sampah |
 | `payment_method` | string | `"e_wallet"` / `"bank_transfer"` / `"cod"` |
-| `payment_status` | string | `"pending"` / `"simulated_success"` — COD tetap `pending` sampai dibayar fisik |
+| `payment_status` | string | `"pending"` / `"simulated_success"`, COD tetap `pending` sampai dibayar fisik |
 | `is_payment_simulated` | boolean | `true` untuk e_wallet/bank_transfer (Wave 1), `false` untuk COD |
 | `status` | string | `"draft"` / `"scheduled"` / `"pending_acceptance"` / `"in_process"` / `"delayed"` / `"finished"` / `"cancelled"` |
 | `assigned_operator_id` | string atau null | Diisi setelah operator menerima request (null di Wave 1) |
@@ -190,7 +190,7 @@ Dokumen dibuat oleh `recycling_report_screen.dart` setelah pengguna memotret bar
 | `item_category` | string | Salah satu dari: `Plastic` / `Paper` / `Cardboard` / `Glass` / `Metal` / `Electronic` / `Textile` |
 | `photo_url` | string | URL publik foto barang daur ulang di Supabase Storage (bucket `resika-photo`) |
 | `description` | string | Keterangan dari pengguna (opsional, bisa kosong) |
-| `verification_status` | string | `"pending"` / `"approved"` / `"rejected"` — diubah manual oleh operator via Firebase Console di Wave 1 |
+| `verification_status` | string | `"pending"` / `"approved"` / `"rejected"`, diubah manual oleh operator via Firebase Console di Wave 1 |
 | `verified_by` | string atau null | ID atau nama operator yang memverifikasi |
 | `coin_awarded` | number | Jumlah ResiCoin yang diberikan setelah disetujui (0 jika belum atau ditolak) |
 | `submitted_at` | timestamp | Waktu laporan dikirim menggunakan `FieldValue.serverTimestamp()` |
@@ -204,11 +204,11 @@ Dokumen dibuat oleh `recycling_report_screen.dart` setelah pengguna memotret bar
 | `approved` | Icon ✅ pop animation (gradien), teks "Laporan Disetujui! 🎉" + banner ResiCoin | Operator menerima laporan, koin diberikan via Firestore Transaction client-side |
 | `rejected` | Icon ❌ statis (merah), teks "Laporan Ditolak" | Foto tidak sesuai atau barang tidak memenuhi syarat |
 
-**Cara operator mengubah status (Wave 1 — via Firebase Console):**
+**Cara operator mengubah status (Wave 1, via Firebase Console):**
 1. Buka Firestore → collection `recycling_reports` → pilih dokumen
 2. Edit field `verification_status` → ubah ke `approved` atau `rejected`
 3. Isi juga `verified_by` (nama operator), `verified_at` (timestamp), dan `coin_awarded` (jumlah koin)
-4. Klik **Update** — aplikasi pengguna berubah real-time otomatis via `StreamBuilder`
+4. Klik **Update**, aplikasi pengguna berubah real-time otomatis via `StreamBuilder`
 
 Ketika operator menyetujui laporan, `RecyclingRewardService` di sisi client dipanggil untuk menambahkan koin ke `resicoin_balance` pengguna dan memperbarui `recycling_breakdown` secara atomik menggunakan Firestore Transaction.
 
@@ -321,83 +321,59 @@ green_tips   (top-level, master data / CMS)
 
 ---
 
-## 6. Contoh Query dari Kode Aktual
+## 6. Contoh Akses Data dari Kode Aktual (Menggunakan Repository)
 
-Berikut beberapa query yang sudah benar-benar ada di dalam kodebase, bukan contoh hipotetis:
+Aplikasi kini menggunakan **Repository Pattern** dan **Riverpod** sehingga akses ke Firestore diabstraksi menjadi pemanggilan metode. Berikut adalah contoh dari kode aktual:
 
-**Fetch data pengguna yang sedang login (HomeScreen):**
+**Mendapatkan pengguna yang sedang login (HomeScreen):**
 ```dart
-final doc = await FirebaseFirestore.instance
-    .collection('users')
-    .doc(FirebaseAuth.instance.currentUser?.uid)
-    .get();
+// Diakses langsung lewat provider tanpa perlu query ke Firestore
+final user = ref.read(authRepositoryProvider).currentUser;
 ```
 
 **Fetch bank sampah aktif (WasteBankDirectoryScreen):**
 ```dart
-final snapshot = await FirebaseFirestore.instance
-    .collection('waste_banks')
-    .where('is_active', isEqualTo: true)
-    .get();
+final banks = await ref.read(wasteBankRepositoryProvider).getActiveWasteBanks();
 ```
 
 **Validasi keunikan nomor telepon saat Sign Up (SignUpPhoneScreen):**
 ```dart
-final snapshot = await FirebaseFirestore.instance
-    .collection('users')
-    .where('phone_number', isEqualTo: fullPhone)
-    .limit(1)
-    .get();
+final isAvailable = await ref.read(authRepositoryProvider).checkPhoneAvailability(fullPhone);
 ```
 
 **Simpan dokumen pickup request (PickupSummarySheet):**
 ```dart
-final docRef = await FirebaseFirestore.instance
-    .collection('pickup_requests')
-    .add({
-      'user_id': uid,
-      'user_name': fullName,
-      'waste_items': wasteItems,           // List<Map<String, String>>
-      'waste_photo_urls': wastePhotoUrls,  // List<String>
-      'vehicle_type': vehicleType,
-      'price_estimate': vehiclePrice,
-      'payment_method': paymentMethod,
-      'payment_status': paymentStatus,     // 'pending' atau 'simulated_success'
-      'is_payment_simulated': isSimulated,
-      'status': 'pending_acceptance',      // Status awal; baru berubah ke 'scheduled' setelah operator accept
-      'assigned_operator_id': null,
-      'scheduled_date': Timestamp.fromDate(combinedDateTime),
-      'created_at': FieldValue.serverTimestamp(),
-      'updated_at': FieldValue.serverTimestamp(),
-    });
+final requestModel = PickupRequestModel(
+  userId: uid,
+  userName: fullName,
+  wasteItems: wasteItems,
+  wastePhotoUrls: wastePhotoUrls,
+  // ... parameter lain
+);
+await ref.read(pickupRepositoryProvider).createPickupRequest(requestModel);
 ```
 
 **Simpan laporan daur ulang (RecyclingReportScreen):**
 ```dart
-final docRef = await FirebaseFirestore.instance
-    .collection('recycling_reports')
-    .add({
-      'user_id'            : user.uid,
-      'user_name'          : userName,
-      'item_category'      : selectedKategori.id,   // e.g. 'Glass'
-      'photo_url'          : photoUrl,               // URL Supabase Storage
-      'description'        : descController.text.trim(),
-      'verification_status': 'pending',
-      'verified_by'        : null,
-      'coin_awarded'       : 0,
-      'submitted_at'       : FieldValue.serverTimestamp(),
-      'verified_at'        : null,
-    });
+final reportModel = RecyclingReportModel(
+  userId: user.uid,
+  userName: userName,
+  itemCategory: selectedKategori.id,
+  photoUrl: photoUrl,
+  // ... parameter lain
+);
+await ref.read(recyclingRepositoryProvider).submitReport(reportModel);
 ```
 
 **Stream real-time status laporan (RecyclingPendingScreen):**
 ```dart
-FirebaseFirestore.instance
-    .collection('recycling_reports')
-    .doc(reportId)
-    .snapshots();
-// Aplikasi merespons otomatis saat operator mengubah verification_status
-// di Firebase Console tanpa perlu refresh manual.
+ref.watch(recyclingReportStreamProvider(reportId)).when(
+  data: (report) {
+    // Render UI berdasarkan status laporan secara realtime
+  },
+  loading: () => const CircularProgressIndicator(),
+  error: (err, stack) => Text('Error: $err'),
+);
 ```
 
 ---

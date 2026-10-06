@@ -1,5 +1,5 @@
 # Product Requirements Document (PRD)
-## Resika App — Wave 1 MVP
+## Resika App Wave 1 MVP
 
 ---
 
@@ -263,23 +263,28 @@ Layar `RoleSelectionScreen` menampilkan tiga kartu peran: **Resident**, **Commun
 
 **Fondasi Role Operator (Tahap 9–10)**
 - Routing berbasis role di `main.dart` dan `login_screen.dart` dengan normalisasi case-insensitive (`.trim().toLowerCase()`)
-- `OperatorNavigationScreen` — 5-tab shell (Beranda, Penjemputan, Daur Ulang, Users, Profil); inisialisasi FCM (`requestPermission`, simpan `fcm_token`, listener foreground)
-- `OperatorHomeScreen` — dashboard metrik real-time dengan 4 kartu statistik (`pending_acceptance`, `in_process`, `pending` verifikasi daur ulang, selesai hari ini), header gradien konsisten dengan `HomeScreen` warga, dan jadwal penjemputan hari ini
-- `OperatorPickupListScreen` — daftar semua penjemputan dari seluruh warga dengan filter chip status (Semua / Menunggu / Berjalan / Selesai)
-- `OperatorPickupDetailScreen` — detail penjemputan lengkap: carousel foto sampah yang bisa dibuka fullscreen, info warga dengan tombol hubungi, jadwal & lokasi, detail item sampah; aksi kontekstual berdasarkan status: pilih kendaraan + Terima/Tolak Request (saat `pending_acceptance`), Tandai Selesai (saat `in_process`)
+- `OperatorNavigationScreen`: 5-tab shell (Beranda, Penjemputan, Daur Ulang, Users, Profil); inisialisasi FCM (`requestPermission`, simpan `fcm_token`, listener foreground)
+- `OperatorHomeScreen`: dashboard metrik real-time dengan 4 kartu statistik (`pending_acceptance`, `in_process`, `pending` verifikasi daur ulang, selesai hari ini), header gradien konsisten dengan `HomeScreen` warga, dan jadwal penjemputan hari ini
+- `OperatorPickupListScreen`: daftar semua penjemputan dari seluruh warga dengan filter chip status (Semua / Menunggu / Berjalan / Selesai)
+- `OperatorPickupDetailScreen`: detail penjemputan lengkap: carousel foto sampah yang bisa dibuka fullscreen, info warga dengan tombol hubungi, jadwal & lokasi, detail item sampah; aksi kontekstual berdasarkan status: pilih kendaraan + Terima/Tolak Request (saat `pending_acceptance`), Tandai Selesai (saat `in_process`)
 
 **Perbaikan Security Rules**
 - Firestore Security Rules diperbarui dengan fungsi `isOperator()` berbasis `get()` untuk memberi akses baca/tulis operator ke seluruh koleksi `pickup_requests` dan `recycling_reports`
 
 **Verifikasi Daur Ulang, Direktori Users & Profil Operator (Tahap 11)**
-- `OperatorRecyclingListScreen` — 2 tab (Menunggu/Riwayat), thumbnail `CachedNetworkImage` 64×64, chip status berwarna, filter local memory
-- `OperatorRecyclingDetailScreen` — foto 220px fullscreen via `Dialog`, badge status real-time, tombol **Setujui** (memanggil `RecyclingRewardService.processApproval()`) + tombol **Tolak** (bottom sheet alasan opsional)
-- `OperatorUsersScreen` — 2 sub-tab (Pengguna `role:resident` / Kurir `role:courier`), search bar rounded pill identik dengan `HomeScreen`, filter local memory berdasarkan nama atau nomor HP
-- `OperatorProfileScreen` — header gradien dengan badge pill "Operator", 3 menu tile (Informasi Akun, Notifikasi, Bantuan), tombol Keluar merah
-- `OperatorEditProfileScreen` — edit Nama & Nomor HP, email read-only, simpan ke Firestore dengan `SetOptions(merge: true)`
+- `OperatorRecyclingListScreen`: 2 tab (Menunggu/Riwayat), thumbnail `CachedNetworkImage` 64×64, chip status berwarna, filter local memory
+- `OperatorRecyclingDetailScreen`: foto 220px fullscreen via `Dialog`, badge status real-time, tombol **Setujui** (memanggil `RecyclingRewardService.processApproval()`) + tombol **Tolak** (bottom sheet alasan opsional)
+- `OperatorUsersScreen`: 2 sub-tab (Pengguna `role:resident` / Kurir `role:courier`), search bar rounded pill identik dengan `HomeScreen`, filter local memory berdasarkan nama atau nomor HP
+- `OperatorProfileScreen`: header gradien dengan badge pill "Operator", 3 menu tile (Informasi Akun, Notifikasi, Bantuan), tombol Keluar merah
+- `OperatorEditProfileScreen`: edit Nama & Nomor HP, email read-only, simpan ke Firestore dengan `SetOptions(merge: true)`
 
 **Penyesuaian Home Screen Resident (Tahap 11)**
 - Search bar `HomeScreen` direfaktorisasi dari `showSearch` + `_ServiceSearchDelegate` menjadi **inline `TextField` aktif**: filter grid layanan di local memory, banner disembunyikan saat ada query, judul berubah ke "Hasil Pencarian", tombol clear `×` muncul saat ada teks
+
+**Migrasi Arsitektur dan State Management (Tahap Lanjutan)**
+- Aplikasi telah bermigrasi dari Screen-Based Layering ke **Feature-Based Architecture**.
+- Penggunaan **Riverpod** untuk state management yang konsisten, aman, dan dapat diprediksi.
+- Implementasi **Repository Pattern** untuk seluruh akses data Firestore, sehingga UI tidak memanggil `FirebaseFirestore.instance` secara langsung, melainkan lewat abstraksi repository (misalnya `AuthRepository`, `PickupRepository`).
 
 ---
 

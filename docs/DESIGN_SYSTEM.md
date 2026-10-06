@@ -1,5 +1,5 @@
 # Design System
-## Resika App — Wave 1 MVP
+## Resika App Wave 1 MVP
 
 ---
 
@@ -190,7 +190,7 @@ Kartu selectable yang dipakai di `SettingGoalsScreen` untuk memilih goal. Menamp
 
 ### 6.7 PickupSummarySheet
 
-**File:** `lib/widgets/pickup_summary_sheet.dart`
+**File:** `lib/features/pickup/widgets/pickup_summary_sheet.dart`
 
 Ini bukan satu widget, tapi satu file yang berisi tiga class berbeda. Dipanggil via `showModalBottomSheet` dari `PickupLocationScreen`.
 
@@ -290,16 +290,16 @@ Seluruh layar operator mengikuti aturan konsistensi yang sama dengan layar warga
 Menggunakan `BottomNavigationBar` bawaan Flutter dengan 5 tab: Beranda (`Icons.home`), Penjemputan (`Icons.local_shipping_outlined`), Daur Ulang (`Icons.recycling`), Users (`Icons.people_outline`), Profile (`Icons.person_outline`). Tab aktif menggunakan warna `_kBlue`.
 
 **OperatorHomeScreen (Beranda Operator):**
-- Header: identik dengan `HomeScreen` warga — `Container` dengan `LinearGradient` biru ke hijau (kiri ke kanan), `SafeArea(bottom: false)`, padding `fromLTRB(20, 12, 20, 24)`, avatar profil operator, sapaan "Selamat Datang / Halo, [nama]", dan ikon notifikasi dengan dot merah.
+- Header: identik dengan `HomeScreen` warga: `Container` dengan `LinearGradient` biru ke hijau (kiri ke kanan), `SafeArea(bottom: false)`, padding `fromLTRB(20, 12, 20, 24)`, avatar profil operator, sapaan "Selamat Datang / Halo, [nama]", dan ikon notifikasi dengan dot merah.
 - Grid metrik: `GridView.count` 2 kolom, `childAspectRatio: 1.05`, 4 kartu statistik. Setiap kartu menggunakan pola modern: ikon di dalam "badge" bersudut tumpul (opacity 10% dari warna kartu), angka besar `34px w800`, judul abu-abu `13px w600`, watermark ikon raksasa `80px` di sudut kanan bawah dengan opacity 6%, dan *glowing shadow* sesuai warna kartu.
 - Kartu biru (`_kBlue`): Pengajuan Baru, Sedang Berjalan, Menunggu Verifikasi. Kartu hijau (`_kGreen`): Selesai Hari Ini.
 
 **OperatorPickupListScreen:**
-- Header: `Container` dengan `LinearGradient` (kiri ke kanan) + `SafeArea(bottom: false)` — judul "Daftar Penjemputan" di tengah. Pola identik dengan `ActivityScreen`.
+- Header: `Container` dengan `LinearGradient` (kiri ke kanan) + `SafeArea(bottom: false)`: judul "Daftar Penjemputan" di tengah. Pola identik dengan `ActivityScreen`.
 - Filter tab status (Semua / Menunggu / Berjalan / Selesai) menggunakan `SingleChildScrollView` horizontal dengan chip pilihan.
 
 **OperatorPickupDetailScreen:**
-- Header: `SafeArea(bottom: false)` + `Padding(fromLTRB(24, 8, 24, 0))` + `ResikaPageHeader` — identik dengan `RecyclingScreen`.
+- Header: `SafeArea(bottom: false)` + `Padding(fromLTRB(24, 8, 24, 0))` + `ResikaPageHeader`: identik dengan `RecyclingScreen`.
 - Card thumbnail foto sampah: muncul setelah badge status, sebelum informasi warga. Berisi label section dengan ikon `photo_library_outlined` dalam badge hijau, teks "Foto Sampah", jumlah foto, dan horizontal scroll `ListView` thumbnail berukuran 110×110px. Foto dapat dibuka fullscreen via `Dialog`.
 - Badge status, info warga + tombol hubungi, jadwal & lokasi, detail item sampah, dan tombol update status mengikuti pola yang sudah ada.
 
@@ -331,7 +331,7 @@ Konsistensi pola ini membuat pengguna tidak perlu beradaptasi ulang saat berpind
 | `resi_coins.png` | ResiCoins | Kartu grid HomeScreen |
 | `waste_bank.png` | Waste Bank | Kartu grid HomeScreen |
 | `green_tips.png` | Green Tips | Kartu grid HomeScreen |
-| `Logo Resika App.png` | — | Logo aplikasi |
+| `Logo Resika App.png` |, | Logo aplikasi |
 
 Ukuran render: 80x80px dengan `BoxFit.contain`. Tidak dipakai di NavBar.
 
