@@ -1,3 +1,4 @@
+import 'package:resika_app/core/utils/snackbar_utils.dart';
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -109,14 +110,7 @@ class _TransferDetailScreenState extends ConsumerState<TransferDetailScreen> {
   }
 
   void _showErrorSnackBar(String message) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content        : Text(message),
-        backgroundColor: Colors.red.shade600,
-        behavior       : SnackBarBehavior.floating,
-        shape          : RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-      ),
-    );
+    SnackbarUtils.showCustomSnackBar(context, message, isError: true);
   }
 
   Future<bool> _showConfirmDialog(int amount) async {
@@ -269,20 +263,7 @@ class _TransferDetailScreenState extends ConsumerState<TransferDetailScreen> {
                       debugPrint('Captured transfer proof PNG bytes length: ${pngBytes?.length ?? 0}');
                     }
                     if (ctx.mounted) {
-                      ScaffoldMessenger.of(ctx).showSnackBar(
-                        SnackBar(
-                          content: const Row(
-                            children: [
-                              Icon(Icons.check_circle_rounded, color: Colors.white),
-                              SizedBox(width: 10),
-                              Text('Bukti transfer berhasil disimpan!'),
-                            ],
-                          ),
-                          backgroundColor: _kGreen,
-                          behavior: SnackBarBehavior.floating,
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                        ),
-                      );
+                      SnackbarUtils.showCustomSnackBar(ctx, 'Bukti transfer berhasil disimpan!', isError: false);
                     }
                   } catch (e) {
                     debugPrint('Error saving invoice image: $e');

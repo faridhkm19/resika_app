@@ -1,3 +1,4 @@
+import 'package:resika_app/core/utils/snackbar_utils.dart';
 import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -107,14 +108,7 @@ class _VoucherScreenState extends ConsumerState<VoucherScreen> {
         _isRedeeming = false;
         _redeemingId = null;
       });
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content        : Text('Penukaran gagal: ${e.toString().replaceAll('Exception: ', '')}'),
-          backgroundColor: Colors.red.shade600,
-          behavior       : SnackBarBehavior.floating,
-          shape          : RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-        ),
-      );
+      SnackbarUtils.showCustomSnackBar(context, 'Penukaran gagal: ${e.toString().replaceAll('Exception: ', '')}', isError: true);
     }
   }
 

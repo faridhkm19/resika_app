@@ -1,3 +1,4 @@
+import 'package:resika_app/core/utils/snackbar_utils.dart';
 import 'dart:async';
 import 'dart:convert';
 
@@ -240,11 +241,7 @@ class _PickupAddressMapScreenState extends ConsumerState<PickupAddressMapScreen>
       if (permission == LocationPermission.denied ||
           permission == LocationPermission.deniedForever) {
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Izin lokasi diperlukan untuk menggunakan fitur ini.'),
-            ),
-          );
+          SnackbarUtils.showCustomSnackBar(context, 'Izin lokasi diperlukan untuk menggunakan fitur ini.', isError: false);
         }
         return;
       }
@@ -269,9 +266,7 @@ class _PickupAddressMapScreenState extends ConsumerState<PickupAddressMapScreen>
       await _reverseGeocode(point);
     } catch (_) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Gagal mendapatkan lokasi. Pastikan GPS aktif.')),
-      );
+      SnackbarUtils.showCustomSnackBar(context, 'Gagal mendapatkan lokasi. Pastikan GPS aktif.', isError: true);
     } finally {
       if (mounted) setState(() => _isLoadingLocation = false);
     }

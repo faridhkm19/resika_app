@@ -1,3 +1,4 @@
+import 'package:resika_app/core/utils/snackbar_utils.dart';
 import 'package:flutter/material.dart';
 
 import '../features/content/domain/green_tip_model.dart';
@@ -170,9 +171,7 @@ class GreenTipDetailScreen extends StatelessWidget {
                     height: 52,
                     child: ElevatedButton.icon(
                       onPressed: () {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(content: Text('Fitur bagikan segera hadir!')),
-                        );
+                        SnackbarUtils.showCustomSnackBar(context, 'Fitur bagikan segera hadir!', isError: false);
                       },
                       icon: const Icon(Icons.share_rounded),
                       label: const Text(

@@ -1,3 +1,4 @@
+import 'package:resika_app/core/utils/snackbar_utils.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -87,15 +88,7 @@ class _OperatorEditProfileScreenState
       });
 
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: const Text('Profil berhasil diperbarui!'),
-            backgroundColor: _kGreen,
-            behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(10)),
-          ),
-        );
+        SnackbarUtils.showCustomSnackBar(context, 'Profil berhasil diperbarui!', isError: false);
       }
     } catch (e) {
       if (mounted) setState(() => _errorMessage = 'Gagal menyimpan: $e');

@@ -1,3 +1,4 @@
+import 'package:resika_app/core/utils/snackbar_utils.dart';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -88,12 +89,7 @@ class _RecyclingReportScreenState extends ConsumerState<RecyclingReportScreen> {
     } catch (e) {
       debugPrint('RecyclingReportScreen: upload foto gagal -- $e');
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content        : const Text('Gagal mengupload foto. Periksa koneksi internet.'),
-          backgroundColor: Colors.red.shade600,
-          behavior       : SnackBarBehavior.floating,
-          shape          : RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-        ));
+        SnackbarUtils.showCustomSnackBar(context, 'Gagal mengupload foto. Periksa koneksi internet.', isError: true);
       }
     } finally {
       if (mounted) setState(() => _isUploading = false);
@@ -190,12 +186,7 @@ class _RecyclingReportScreenState extends ConsumerState<RecyclingReportScreen> {
       debugPrint('RecyclingReportScreen: gagal kirim laporan -- $e');
       if (mounted) {
         setState(() => _isSubmitting = false);
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content        : const Text('Gagal mengirim laporan. Silakan coba lagi.'),
-          backgroundColor: Colors.red.shade600,
-          behavior       : SnackBarBehavior.floating,
-          shape          : RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-        ));
+        SnackbarUtils.showCustomSnackBar(context, 'Gagal mengirim laporan. Silakan coba lagi.', isError: true);
       }
     }
   }

@@ -1,3 +1,4 @@
+import 'package:resika_app/core/utils/snackbar_utils.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -64,17 +65,11 @@ class _OperatorRecyclingDetailScreenState
         category : category.value,
       );
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Laporan berhasil disetujui. Reward telah diberikan.'),
-          ),
-        );
+        SnackbarUtils.showCustomSnackBar(context, 'Laporan berhasil disetujui. Reward telah diberikan.', isError: false);
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Gagal menyetujui laporan: $e')),
-        );
+        SnackbarUtils.showCustomSnackBar(context, 'Gagal menyetujui laporan: $e', isError: true);
       }
     } finally {
       if (mounted) setState(() => _isLoading = false);
@@ -189,16 +184,12 @@ class _OperatorRecyclingDetailScreenState
           verifiedBy: uid,
         );
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Laporan berhasil ditolak.')),
-          );
+          SnackbarUtils.showCustomSnackBar(context, 'Laporan berhasil ditolak.', isError: false);
           Navigator.of(context).pop();
         }
       } catch (e) {
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Gagal menolak laporan: $e')),
-          );
+          SnackbarUtils.showCustomSnackBar(context, 'Gagal menolak laporan: $e', isError: true);
         }
       } finally {
         if (mounted) setState(() => _isLoading = false);

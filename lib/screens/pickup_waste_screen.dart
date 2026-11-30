@@ -1,3 +1,4 @@
+import 'package:resika_app/core/utils/snackbar_utils.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
@@ -96,18 +97,9 @@ class _PickupWasteScreenState extends ConsumerState<PickupWasteScreen> {
     } catch (e) {
       debugPrint('PickupWasteScreen: upload foto gagal — $e');
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: const Text(
+        SnackbarUtils.showCustomSnackBar(context, 
               'Gagal mengupload foto. Periksa koneksi internet Anda.',
-            ),
-            backgroundColor: Colors.red.shade600,
-            behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(10),
-            ),
-          ),
-        );
+             isError: true);
       }
     } finally {
       if (mounted) setState(() => isUploadingPhoto = false);
