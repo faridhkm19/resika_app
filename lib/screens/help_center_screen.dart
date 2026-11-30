@@ -22,7 +22,7 @@ class HelpCenterScreen extends StatelessWidget {
             const Expanded(
               child: Center(
                 child: Text(
-                  'Halaman Pusat Bantuan sedang dalam pengembangan.',
+                  'Fitur ini sedang dalam pengembangan.\nSegera hadir untuk Anda!',
                   style: TextStyle(
                     fontSize: 14,
                     color: Color(0xFF888888),

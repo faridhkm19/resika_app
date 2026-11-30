@@ -6,7 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../features/auth/providers/auth_providers.dart';
 import '../features/auth/domain/user_model.dart';
 import '../widgets/loading_widgets.dart';
-import 'help_center_screen.dart';
+import '../core/utils/dialog_utils.dart';
 import 'onboarding_screen.dart';
 import 'operator_edit_profile_screen.dart';
 
@@ -397,12 +397,10 @@ class _OperatorProfileScreenState extends ConsumerState<OperatorProfileScreen> {
             ),
             _buildDivider(),
             _buildMenuTile(
-              icon: Icons.help_outline_rounded,
+              icon: Icons.support_agent_rounded,
               title: 'Bantuan',
               subtitle: 'Pusat bantuan dan FAQ',
-              onTap: () => Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => const HelpCenterScreen()),
-              ),
+              onTap: () => DialogUtils.showHelpCenterInfo(context),
               isLast: false,
             ),
             _buildDivider(),

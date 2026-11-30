@@ -1,3 +1,4 @@
+import 'package:resika_app/core/utils/snackbar_utils.dart';
 import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -13,6 +14,7 @@ import '../features/auth/providers/auth_providers.dart';
 import '../features/resicoin/providers/resicoin_notifiers.dart';
 import '../features/pickup/services/tracking_simulator.dart';
 import '../core/utils/app_enums.dart';
+import '../core/utils/dialog_utils.dart';
 
 const Color _kBlue = Color(0xFF5DA1D2);
 
@@ -171,13 +173,7 @@ class _LiveTrackingScreenState extends ConsumerState<LiveTrackingScreen> {
                     userId: uid,
                   );
               if (coinsAwarded > 0 && mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text('Penjemputan selesai! +$coinsAwarded ResiCoins ditambahkan.'),
-                    backgroundColor: const Color(0xFF66B054),
-                    behavior: SnackBarBehavior.floating,
-                  ),
-                );
+                SnackbarUtils.showCustomSnackBar(context, 'Penjemputan selesai! +$coinsAwarded ResiCoins ditambahkan.', isError: false);
               }
             }
           }
@@ -1011,9 +1007,7 @@ class _LiveTrackingScreenState extends ConsumerState<LiveTrackingScreen> {
                 GestureDetector(
                   onTap: () {
                     Clipboard.setData(ClipboardData(text: widget.requestId));
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('ID pesanan disalin')),
-                    );
+                    SnackbarUtils.showCustomSnackBar(context, 'ID pesanan disalin', isError: false);
                   },
                   child: Icon(
                     Icons.copy_outlined,
@@ -1058,6 +1052,7 @@ class _LiveTrackingScreenState extends ConsumerState<LiveTrackingScreen> {
             SizedBox(
               child: ElevatedButton.icon(
                 onPressed: () {
+                  DialogUtils.showHelpCenterInfo(context);
                 },
                 icon: const Icon(Icons.headset_mic_outlined, size: 16),
                 label: const Text('Buka Pusat Bantuan'),
@@ -1134,15 +1129,11 @@ class _LiveTrackingScreenState extends ConsumerState<LiveTrackingScreen> {
             .cancelPickup(widget.requestId);
 
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Penjemputan berhasil dibatalkan.')),
-          );
+          SnackbarUtils.showCustomSnackBar(context, 'Penjemputan berhasil dibatalkan.', isError: false);
         }
       } catch (e) {
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Gagal membatalkan: $e')),
-          );
+          SnackbarUtils.showCustomSnackBar(context, 'Gagal membatalkan: $e', isError: true);
         }
       }
     }

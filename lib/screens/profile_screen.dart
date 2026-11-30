@@ -1,3 +1,4 @@
+import 'package:resika_app/core/utils/snackbar_utils.dart';
 import 'dart:typed_data';
 
 import 'package:firebase_auth/firebase_auth.dart';
@@ -10,7 +11,7 @@ import '../features/auth/domain/user_model.dart';
 import '../features/auth/providers/auth_providers.dart';
 import '../features/auth/providers/auth_notifiers.dart';
 import '../widgets/loading_widgets.dart';
-import 'help_center_screen.dart';
+import '../core/utils/dialog_utils.dart';
 import 'my_vouchers_screen.dart';
 import 'onboarding_screen.dart';
 import 'personal_info_screen.dart';
@@ -198,28 +199,12 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
 
       // currentUserProvider otomatis memperbarui tampilan karena berbasis stream
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: const Text('Foto profil berhasil diperbarui!'),
-            backgroundColor: const Color(0xFF66B054),
-            behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(10)),
-          ),
-        );
+        SnackbarUtils.showCustomSnackBar(context, 'Foto profil berhasil diperbarui!', isError: false);
       }
     } catch (e) {
       debugPrint('ProfileScreen: upload foto gagal — $e');
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Gagal mengupload foto: $e'),
-            backgroundColor: Colors.red.shade600,
-            behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(10)),
-          ),
-        );
+        SnackbarUtils.showCustomSnackBar(context, 'Gagal mengupload foto: $e', isError: true);
       }
     } finally {
       if (mounted) setState(() => _isUploadingPhoto = false);
@@ -680,9 +665,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       _ProfileMenuItem(
         icon: Icons.help_outline_rounded,
         label: 'Pusat Bantuan',
-        onTap: () => Navigator.of(context).push(
-          MaterialPageRoute(builder: (_) => const HelpCenterScreen()),
-        ),
+        onTap: () => DialogUtils.showHelpCenterInfo(context),
       ),
       _ProfileMenuItem(
         icon: Icons.settings_outlined,
