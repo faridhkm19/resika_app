@@ -10,8 +10,7 @@ import '../widgets/loading_widgets.dart';
 import '../widgets/resika_page_header.dart';
 import '../widgets/resika_text_field.dart';
 
-const Color _kBlue  = Color(0xFF5DA1D2);
-const Color _kGreen = Color(0xFF66B054);
+const Color _kBlue = Color(0xFF5DA1D2);
 
 class OperatorEditProfileScreen extends ConsumerStatefulWidget {
   const OperatorEditProfileScreen({super.key});
