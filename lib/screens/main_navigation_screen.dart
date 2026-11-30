@@ -1,3 +1,4 @@
+import 'package:resika_app/core/utils/snackbar_utils.dart';
 import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -92,15 +93,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
 
   void _showNotification(String message) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message),
-        behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-        backgroundColor: const Color(0xFF66B054), // Hijau Resika
-        duration: const Duration(seconds: 4),
-      ),
-    );
+    SnackbarUtils.showCustomSnackBar(context, message, isError: false);
   }
 
   @override
@@ -156,17 +149,21 @@ class _FloatingNavBar extends StatelessWidget {
   final int currentIndex;
   final ValueChanged<int> onTap;
 
-  static const double _circleSize  = 56.0;
-  static const double _barPadding  = 10.0;
-  static const double _itemGap     = 10.0;
-
   @override
   Widget build(BuildContext context) { 
+    final screenWidth = MediaQuery.of(context).size.width;
+    // Gunakan 390.0 sebagai referensi lebar layar standar (misal iPhone 12)
+    final double scale = (screenWidth / 390.0).clamp(0.8, 1.3);
+
+    final double circleSize = 56.0 * scale;
+    final double barPadding = 10.0 * scale;
+    final double itemGap    = 10.0 * scale;
+    final double iconSize   = 26.0 * scale;
     return Center(
       child: Container(
-        padding: const EdgeInsets.symmetric(
-          horizontal: _barPadding,
-          vertical:   _barPadding,
+        padding: EdgeInsets.symmetric(
+          horizontal: barPadding,
+          vertical:   barPadding,
         ),
         decoration: BoxDecoration(
           color:        Colors.grey.shade200.withValues(alpha: 0.85),
@@ -177,13 +174,14 @@ class _FloatingNavBar extends StatelessWidget {
           children: List.generate(_tabs.length, (i) {
             final bool isActive = i == currentIndex;
             return Padding(
-              padding: const EdgeInsets.symmetric(horizontal: _itemGap / 2),
+              padding: EdgeInsets.symmetric(horizontal: itemGap / 2),
               child: GestureDetector(
                 onTap: () => onTap(i),
                 child: _TabCircle(
                   icon:     _tabs[i].icon,
                   isActive: isActive,
-                  size:     _circleSize,
+                  size:     circleSize,
+                  iconSize: iconSize,
                 ),
               ),
             );
@@ -199,11 +197,13 @@ class _TabCircle extends StatelessWidget {
     required this.icon,
     required this.isActive,
     required this.size,
+    required this.iconSize,
   });
 
   final IconData icon;
   final bool isActive;
   final double size;
+  final double iconSize;
 
   @override
   Widget build(BuildContext context) {
@@ -251,7 +251,7 @@ class _TabCircle extends StatelessWidget {
               child: Icon(
                 icon,
                 key: ValueKey<bool>(isActive),
-                size: 26,
+                size: iconSize,
                 color: isActive ? Colors.white : Colors.black54,
               ),
             ),
