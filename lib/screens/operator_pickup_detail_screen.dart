@@ -1,3 +1,4 @@
+import 'package:resika_app/core/utils/snackbar_utils.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -10,6 +11,7 @@ import '../features/pickup/providers/pickup_providers.dart';
 import '../features/pickup/providers/pickup_notifiers.dart';
 import '../features/pickup/domain/waste_item_model.dart';
 import '../features/pickup/services/tracking_simulator.dart';
+import '../features/resicoin/providers/resicoin_notifiers.dart';
 import '../widgets/loading_widgets.dart';
 import '../widgets/resika_page_header.dart';
 
@@ -43,12 +45,7 @@ class _OperatorPickupDetailScreenState extends ConsumerState<OperatorPickupDetai
   Future<void> _acceptRequest() async {
     if (_isLoading) return;
     if (_selectedVehicle.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Pilih jenis kendaraan terlebih dahulu'),
-          backgroundColor: Color(0xFFE57373),
-        ),
-      );
+      SnackbarUtils.showCustomSnackBar(context, 'Pilih jenis kendaraan terlebih dahulu', isError: false);
       return;
     }
     setState(() => _isLoading = true);
@@ -66,17 +63,11 @@ class _OperatorPickupDetailScreenState extends ConsumerState<OperatorPickupDetai
 
       TrackingSimulator.instance.startForRequest(widget.requestId);
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Request diterima. Penjemputan sedang berjalan.'),
-          ),
-        );
+        SnackbarUtils.showCustomSnackBar(context, 'Request diterima. Penjemputan sedang berjalan.', isError: false);
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Gagal menerima request. Coba lagi.')),
-        );
+        SnackbarUtils.showCustomSnackBar(context, 'Gagal menerima request. Coba lagi.', isError: true);
       }
     } finally {
       if (mounted) setState(() => _isLoading = false);
@@ -177,16 +168,12 @@ class _OperatorPickupDetailScreenState extends ConsumerState<OperatorPickupDetai
           reason: reasonController.text.trim(),
         );
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Request berhasil ditolak.')),
-          );
+          SnackbarUtils.showCustomSnackBar(context, 'Request berhasil ditolak.', isError: false);
           Navigator.of(context).pop();
         }
       } catch (e) {
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Gagal menolak request. Coba lagi.')),
-          );
+          SnackbarUtils.showCustomSnackBar(context, 'Gagal menolak request. Coba lagi.', isError: true);
         }
       } finally {
         if (mounted) setState(() => _isLoading = false);
@@ -199,21 +186,31 @@ class _OperatorPickupDetailScreenState extends ConsumerState<OperatorPickupDetai
     if (_isLoading) return;
     setState(() => _isLoading = true);
     try {
+      final pickup = ref.read(pickupDetailProvider(widget.requestId)).valueOrNull;
+      
       await ref.read(pickupActionsProvider.notifier).markFinished(widget.requestId);
       
       // Invalidate provider agar halaman memuat ulang status terbaru (Selesai)
       ref.invalidate(pickupDetailProvider(widget.requestId));
 
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Penjemputan berhasil ditandai selesai.')),
+      int coinsAwarded = 0;
+      if (pickup != null && pickup.userId.isNotEmpty) {
+        coinsAwarded = await ref.read(resiCoinActionsProvider.notifier).earnPickupReward(
+          requestId: widget.requestId,
+          userId: pickup.userId,
         );
+      }
+
+      if (mounted) {
+        String msg = 'Penjemputan berhasil ditandai selesai.';
+        if (coinsAwarded > 0) {
+          msg += ' +$coinsAwarded ResiCoins diberikan ke warga.';
+        }
+        SnackbarUtils.showCustomSnackBar(context, msg, isError: false);
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Gagal memperbarui status. Coba lagi.')),
-        );
+        SnackbarUtils.showCustomSnackBar(context, 'Gagal memperbarui status. Coba lagi.', isError: true);
       }
     } finally {
       if (mounted) setState(() => _isLoading = false);
@@ -229,16 +226,12 @@ class _OperatorPickupDetailScreenState extends ConsumerState<OperatorPickupDetai
         await launchUrl(telUri);
       } else {
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Tidak dapat membuka aplikasi telepon')),
-          );
+          SnackbarUtils.showCustomSnackBar(context, 'Tidak dapat membuka aplikasi telepon', isError: false);
         }
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Terjadi kesalahan saat memanggil')),
-        );
+        SnackbarUtils.showCustomSnackBar(context, 'Terjadi kesalahan saat memanggil', isError: false);
       }
     }
   }
